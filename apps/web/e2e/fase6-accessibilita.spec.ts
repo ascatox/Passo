@@ -48,8 +48,12 @@ async function inspect(page: Page): Promise<Problems> {
   await page.waitForTimeout(50);
 
   // Focus visibile: si percorre la pagina con Tab, ogni elemento raggiunto ha un contorno.
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  await page.locator("body").focus();
+  // Si parte dal titolo della pagina: in WebKit, dopo un clic su un pulsante (che Safari non mette a fuoco) il Tab
+  // riparte da quel pulsante ed esce dal documento senza rientrare.
+  await page.evaluate(() => {
+    (document.activeElement as HTMLElement | null)?.blur();
+    document.getElementById("page-title")?.focus();
+  });
   const focus: string[] = [];
   const seen = new Set<string>();
   let outside = 0;
