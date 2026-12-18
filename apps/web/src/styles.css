@@ -119,7 +119,7 @@ html[data-text-size="XLARGE"] { font-size: 125%; }
 
 main.login { max-width: 28rem; margin: 2rem auto; padding: 0 1.25rem; }
 main.login form { margin-top: 1rem; }
-.tabs { display: flex; gap: 0.25rem; }
+.tabs { display: flex; flex-wrap: wrap; gap: 0.25rem; min-width: 0; }
 .tab { background: none; border: 2px solid transparent; color: var(--action); font-weight: 600; }
 .tab[aria-current="page"] { border-color: var(--action); background: #fff; color: var(--ink); }
 
