@@ -204,3 +204,103 @@ export interface SameAsResult {
   kept: AgendaItem;
   conflict: ConflictView | null;
 }
+
+// --- Pianificazione (B11, B12) ---------------------------------------------------------
+
+export interface TimeInterval { start: string; end: string }
+
+export type BlockType = "WORK" | "BREAK" | "MARGIN" | "PINNED" | "UNAVAILABLE";
+export type BlockState = "PENDING" | "IN_PROGRESS" | "DONE" | "SKIPPED";
+export type OrderReason = "EARLIEST_DEADLINE" | "NO_DEADLINE" | "USER_ORDER";
+export type PlanOrder = "AUTO" | "AS_GIVEN";
+export type PlanIssueCode = "DEADLINE_CONFLICT" | "BREAK_NOT_PLACED" | "PINNED_CONFLICT" | "ACTUAL_OVERLAPS_PINNED";
+export type PlanChangeType = "MOVED" | "SHORTENED" | "REMOVED" | "ADDED" | "BREAKS" | "BREAK_ABSORBED"
+  | "MARGIN_CONSUMED";
+
+export interface PlanItemInput { commitmentId: string; minutes: number; splittable: boolean }
+export interface PinnedInput { label: string; start: string; end: string }
+
+export interface PlanBlock {
+  seq: number;
+  start: string;
+  end: string;
+  minutes: number;
+  type: BlockType;
+  commitmentId: string | null;
+  label: string | null;
+  reason: OrderReason | null;
+  deadline: string | null;
+  state: BlockState;
+  actualStart: string | null;
+  actualEnd: string | null;
+}
+
+export interface PlanIssue {
+  code: PlanIssueCode;
+  commitmentId?: string | null;
+  label?: string | null;
+  minutes?: number | null;
+  start?: string | null;
+  end?: string | null;
+}
+
+export interface PlanCarry {
+  commitmentId: string;
+  label: string;
+  minutes: number;
+  deadline: string | null;
+  suggestedDay: string | null;
+}
+
+export interface PlanChange {
+  type: PlanChangeType;
+  commitmentId?: string | null;
+  label?: string | null;
+  before: TimeInterval[];
+  after: TimeInterval[];
+  minutes?: number | null;
+}
+
+export interface PlanView {
+  id: string;
+  profileId: string;
+  day: string;
+  kind: "DAY" | "REPLAN";
+  status: "PROPOSED" | "ACTIVE" | "SUPERSEDED" | "REJECTED";
+  version: number;
+  basedOnId: string | null;
+  order: PlanOrder;
+  items: PlanItemInput[];
+  pinned: PinnedInput[];
+  blocks: PlanBlock[];
+  issues: PlanIssue[];
+  carry: PlanCarry[];
+  changes: PlanChange[];
+  marginMinutes: number;
+  marginConsumed: number;
+  inputsHash: string;
+  createdAt: string;
+  decidedAt: string | null;
+}
+
+export interface PlanCandidate {
+  commitmentId: string;
+  kind: DraftKind;
+  subject: string;
+  title: string;
+  due: Due;
+  deadline: string | null;
+  suggestedMinutes: number;
+}
+
+export interface PlanDay {
+  profileId: string;
+  day: string;
+  availability: TimeInterval[];
+  unavailable: TimeInterval[];
+  blockMinutes: number;
+  breakMinutes: number;
+  active: PlanView | null;
+  proposal: PlanView | null;
+  candidates: PlanCandidate[];
+}

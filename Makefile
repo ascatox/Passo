@@ -1,4 +1,4 @@
-# Passo · comandi (Sprint 1 e Fase 2, solo locale).
+# Passo · comandi (Sprint 1, Fase 2 e Fase 3, solo locale).
 # Prerequisiti: Docker con Compose v2 e make. Per check/test/e2e anche uv e Node 22.
 SHELL := /bin/bash
 -include .env

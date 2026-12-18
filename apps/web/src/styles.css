@@ -151,3 +151,34 @@ main.agenda section { margin: 1.25rem 0; }
 .evidence.full img { width: 100%; border: 1px solid var(--line); border-radius: 6px; }
 .evidence figcaption { color: var(--muted); font-size: 0.85rem; }
 .agenda-drafts { list-style: none; padding: 0; margin: 0; }
+
+/* --- Fase 3: Oggi, proposta e piano ---------------------------------------------------------- */
+main.today { padding: 1rem 1.25rem 3rem; max-width: 960px; margin: 0 auto; }
+main.today section { margin: 1.25rem 0; }
+main.today h2 { font-size: 1.2rem; margin-bottom: 0.5rem; }
+main.today h3 { font-size: 1.05rem; margin: 0.75rem 0 0.25rem; }
+button.small { min-height: 44px; padding: 0.3rem 0.75rem; font-size: 0.95rem; }
+.plan-blocks { list-style: none; padding: 0; margin: 0.5rem 0; }
+.plan-block { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1rem; padding: 0.5rem 0.75rem;
+  margin-bottom: 0.4rem; background: #fff; border: 1px solid var(--line); border-left-width: 6px; border-radius: 8px; }
+.plan-block.work { border-left-color: var(--action); }
+.plan-block.break { border-left-color: var(--confirm); background: #fbfdfc; }
+.plan-block.pinned { border-left-color: var(--ink); border-style: solid; }
+.plan-block.unavailable { border-left-color: var(--muted); background: repeating-linear-gradient(135deg, #fff, #fff 8px, #f1f1ee 8px, #f1f1ee 16px); }
+.plan-block.margin { border-left-color: var(--line); border-style: dashed; }
+.plan-block.done .plan-what strong { text-decoration: line-through; text-decoration-thickness: 2px; }
+.plan-time { font-variant-numeric: tabular-nums; font-weight: 700; min-width: 7.5rem; }
+.plan-what { flex: 1 1 18rem; }
+.plan-reason { display: block; }
+.plan-state { font-weight: 600; }
+.plan-changes { background: var(--ivory); border-left: 4px solid var(--action); padding: 0.5rem 0.75rem 0.5rem 1.75rem; }
+.plan-residual ul { margin: 0.25rem 0; }
+.plan-order ol { padding-left: 1.5rem; }
+.plan-order li { display: flex; align-items: center; gap: 0.5rem; margin: 0.25rem 0; }
+.plan-order li span:first-child { min-width: 10rem; font-weight: 600; }
+.plan-candidates { list-style: none; padding: 0; margin: 0; }
+.plan-candidate { border-top: 1px solid var(--line); padding: 0.5rem 0; }
+.plan-candidate .field.inline input[type="number"] { width: 6rem; }
+fieldset { border: 1px solid var(--line); border-radius: 10px; padding: 0.5rem 1rem 1rem; margin: 0.75rem 0; }
+legend { font-weight: 700; padding: 0 0.25rem; }
+.replan { margin-top: 1rem; }
