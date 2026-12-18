@@ -30,11 +30,14 @@ class MissingHouseholdContext(RuntimeError):
 
 @dataclass(frozen=True)
 class Principal:
-    actor: str
+    """Identità verificata: `sub` del token di Supabase Auth."""
+
+    user_id: UUID
 
 
 @dataclass(frozen=True)
 class HouseholdContext:
+    user_id: UUID
     actor: str
     household_id: UUID
     household_label: str
@@ -78,7 +81,7 @@ class Database:
     def household_tx(self, principal: Principal) -> Iterator[tuple[psycopg.Cursor, HouseholdContext]]:
         """Risolve la membership dall'identità verificata, poi entra nel contesto della famiglia."""
         with self.connection() as conn, conn.transaction(), conn.cursor() as cur:
-            ctx = resolve_membership(cur, principal.actor)
+            ctx = resolve_membership(cur, principal.user_id)
             enter_household(cur, ctx.household_id)
             yield cur, ctx
 
@@ -90,16 +93,14 @@ class Database:
             yield cur
 
 
-def resolve_membership(cur: psycopg.Cursor, actor: str) -> HouseholdContext:
-    cur.execute("SELECT household_id, household_label, actor_known FROM app.resolve_membership(%s)", (actor,))
-    rows = cur.fetchall()
-    if not rows:
-        raise ApiError(401, ErrorCode.UNAUTHENTICATED)
-    active = [r for r in rows if r["household_id"] is not None]
-    if not active:
-        raise ApiError(403, ErrorCode.FORBIDDEN, "Nessuna famiglia attiva per questo profilo")
-    return HouseholdContext(actor=actor, household_id=active[0]["household_id"],
-                            household_label=active[0]["household_label"])
+def resolve_membership(cur: psycopg.Cursor, user_id: UUID) -> HouseholdContext:
+    """Membership letta a ogni richiesta: nessuna riga attiva (revocata o mai concessa) = 403 (TI06)."""
+    cur.execute("SELECT household_id, household_label, actor_handle FROM app.resolve_member(%s)", (user_id,))
+    row = cur.fetchone()
+    if row is None:
+        raise ApiError(403, ErrorCode.FORBIDDEN, "Nessuna famiglia attiva per questo account")
+    return HouseholdContext(user_id=user_id, actor=row["actor_handle"], household_id=row["household_id"],
+                            household_label=row["household_label"])
 
 
 def enter_household(cur: psycopg.Cursor, household_id: UUID) -> None:

@@ -1,6 +1,8 @@
-"""Seed ripetibile: due famiglie di prova, due profili, catalogo sintetico chiuso.
+"""Seed ripetibile: due famiglie di prova, due account adulti, due profili studente, catalogo chiuso.
 
 Eseguito due volte non crea duplicati (C1): la seconda esecuzione riporta solo righe invariate.
+Con PASSO_AUTH_URL impostato crea anche gli account in Supabase Auth locale (B08), con gli stessi id
+degli attori: il `sub` del token coincide con app.actor.id.
 """
 
 from __future__ import annotations
@@ -12,6 +14,7 @@ import time
 
 import psycopg
 
+from . import seed_auth
 from .config import owner_dsn, synthetic_dir
 
 HOUSEHOLDS = [
@@ -21,6 +24,11 @@ HOUSEHOLDS = [
 ACTORS = [
     ("00000000-0000-4000-8000-0000000000a1", "profilo-a", "Profilo A", "fam-1"),
     ("00000000-0000-4000-8000-0000000000b1", "profilo-b", "Profilo B", "fam-2"),
+]
+# Profili studente (RF01): solo uno pseudonimo. Nessuna disponibilità presunta (H2).
+PROFILES = [
+    ("00000000-0000-4000-8000-0000000000c1", "fam-1", "Profilo A"),
+    ("00000000-0000-4000-8000-0000000000c2", "fam-2", "Profilo B"),
 ]
 
 
@@ -68,6 +76,11 @@ def seed(dsn: str | None = None) -> dict[str, dict[str, int]]:
                 ON CONFLICT (household_id, actor_id) DO UPDATE SET revoked_at = NULL
                 WHERE app.member.revoked_at IS NOT NULL
                 RETURNING (xmax = 0)""", (slug_to_id[fam], aid)))
+        for pid, fam, alias in PROFILES:
+            count("app.student_profile", _upsert(cur, """
+                INSERT INTO app.student_profile (id, household_id, alias) VALUES (%s, %s, %s)
+                ON CONFLICT (id) DO NOTHING
+                RETURNING (xmax = 0)""", (pid, slug_to_id[fam], alias)))
         for c in cases:
             params = (c["id"], c["label"], c["file"], c["mime"], c["pages"], c["sha256"], c["received_on"],
                       c["transcript"], c["expected"])
@@ -89,6 +102,8 @@ def seed(dsn: str | None = None) -> dict[str, dict[str, int]]:
 def main() -> int:
     t0 = time.monotonic()
     stats = seed()
+    if seed_auth.configured():
+        stats.update(seed_auth.seed_users(ACTORS))
     for table, s in stats.items():
         print(f"{table:24s} inserite={s['inserted']} aggiornate={s['updated']} invariate={s['unchanged']}")
     print(f"seed completato in {time.monotonic() - t0:.2f} s")

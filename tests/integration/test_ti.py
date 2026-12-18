@@ -1,0 +1,144 @@
+"""B08 · test di isolamento tra due famiglie (architettura 0.2, §8, TI01–TI08).
+
+«Rossi» = Profilo A (Famiglia di prova 1), «Bianchi» = Profilo B (Famiglia di prova 2).
+TI07 (stessa connessione fisica) è in test_isolation.py, TI06 (revoca) in test_auth.py.
+Adattamenti: TI03 (riepiloghi) e TI04 (ricerca) riguardano percorsi che arrivano con B15 e B17;
+test_every_scoped_route_is_covered obbliga a includerli in CALLS appena esistono. TI05 (bucket) non ha ancora
+un bucket: i file escono solo dal core dopo il controllo di appartenenza (/v1/sources/{id}/pages/{n}).
+"""
+
+from __future__ import annotations
+
+import json
+import re
+
+from fastapi.routing import APIRoute
+
+from .conftest import CANARY, CASE_A, CASE_A2, PROFILE_A, Stack, new_key, owner_query
+
+PNG = b"\x89PNG"
+
+
+def build_household(stack: Stack, actor: str) -> dict[str, str]:
+    """Crea in una famiglia una risorsa per tipo: fonte, import, bozza, impegno, conflitto, prova, profilo."""
+    h = stack.login(actor)
+    trial = stack.api.post("/v1/trials", json={"caseId": CASE_A, "method": "ASSISTED", "orderIndex": 1},
+                           headers={**h, "Idempotency-Key": new_key()}).json()
+    view = stack.drain(h, stack.start_import(h, CASE_A, trial_id=trial["id"]).json()["id"])
+    exam, hw = view["drafts"]
+    first = stack.api.post(f"/v1/drafts/{exam['id']}/confirm",
+                           headers={**h, "Idempotency-Key": new_key(), "If-Match": str(exam["version"])}).json()
+    view2 = stack.drain(h, stack.start_import(h, CASE_A2).json()["id"])
+    d2 = view2["drafts"][0]
+    second = stack.api.post(f"/v1/drafts/{d2['id']}/confirm",
+                            headers={**h, "Idempotency-Key": new_key(), "If-Match": str(d2["version"])}).json()
+    conflict = stack.api.post(f"/v1/commitments/{first['commitment']['id']}/same-as",
+                              json={"otherId": second["commitment"]["id"]},
+                              headers={**h, "Idempotency-Key": new_key()}).json()["conflict"]
+    me = stack.api.get("/v1/me", headers=h).json()
+    return {"source_id": exam["sourceId"], "import_id": view["id"], "draft_id": hw["id"],
+            "commitment_id": first["commitment"]["id"], "other_id": second["commitment"]["id"],
+            "conflict_id": conflict["id"], "trial_id": trial["id"], "profile_id": me["profiles"][0]["id"]}
+
+
+def snapshot(stack: Stack) -> list:
+    """Stato della famiglia 1 da confrontare prima e dopo i tentativi della famiglia 2."""
+    q = """SELECT (SELECT json_agg(t ORDER BY t.id) FROM (SELECT id, status, version, due_date FROM app.commitment) t),
+                  (SELECT json_agg(t ORDER BY t.id) FROM (SELECT id, status, version, fields FROM ingest.draft) t),
+                  (SELECT json_agg(t ORDER BY t.id) FROM (SELECT id, status, resolution FROM ingest.conflict) t),
+                  (SELECT json_agg(t ORDER BY t.id) FROM (SELECT id, status FROM ingest.import_job) t),
+                  (SELECT json_agg(t ORDER BY t.id) FROM (SELECT id, version, availability_version, block_minutes
+                                                           FROM app.student_profile) t),
+                  (SELECT json_agg(t ORDER BY t.id) FROM (SELECT id, ended_at FROM lab.import_trial) t),
+                  (SELECT json_agg(t ORDER BY t.commitment_id) FROM (SELECT commitment_id, deadline, version
+                                                                     FROM app.work_item) t)"""
+    return list(owner_query(stack.owner_dsn, q)[0])
+
+
+# Ogni percorso /v1 con un identificativo di famiglia, con un corpo valido: la richiesta di un'altra famiglia
+# deve dare 404 (non 403: non si conferma l'esistenza dell'ID) e non deve cambiare nulla.
+CALLS: list[tuple[str, str, dict | None, dict[str, str]]] = [
+    ("GET", "/v1/sources/{source_id}/pages/{page}", None, {}),
+    ("GET", "/v1/imports/{import_id}", None, {}),
+    ("DELETE", "/v1/imports/{import_id}", None, {}),
+    ("GET", "/v1/drafts/{draft_id}", None, {}),
+    ("PATCH", "/v1/drafts/{draft_id}", {"title": "x"}, {"If-Match": "1"}),
+    ("POST", "/v1/drafts/{draft_id}/confirm", None, {"If-Match": "1"}),
+    ("POST", "/v1/drafts/{draft_id}/discard", None, {}),
+    ("POST", "/v1/drafts/{draft_id}/defer", None, {}),
+    ("PATCH", "/v1/commitments/{commitment_id}/preparation", {"deadline": "2026-12-10"}, {"If-Match": "1"}),
+    ("POST", "/v1/commitments/{commitment_id}/same-as", {"otherId": "{other_id}"}, {}),
+    ("POST", "/v1/commitments/{commitment_id}/distinct", {"otherId": "{other_id}"}, {}),
+    ("GET", "/v1/conflicts/{conflict_id}", None, {}),
+    ("POST", "/v1/conflicts/{conflict_id}/resolve", {"choice": "OTHER"}, {}),
+    ("GET", "/v1/trials/{trial_id}", None, {}),
+    ("PATCH", "/v1/trials/{trial_id}", {"action": "switch_to_manual"}, {}),
+    ("GET", "/v1/profiles/{profile_id}", None, {}),
+    ("PATCH", "/v1/profiles/{profile_id}", {"blockMinutes": 30}, {"If-Match": "1"}),
+    ("GET", "/v1/profiles/{profile_id}/availability", None, {}),
+    ("PUT", "/v1/profiles/{profile_id}/availability", {"slots": []}, {"If-Match": "1"}),
+    ("GET", "/v1/profiles/{profile_id}/availability/{day}", None, {}),
+]
+NOT_HOUSEHOLD_SCOPED = {"/v1/catalog/{case_id}/image", "/v1/catalog/{case_id}/transcript"}  # catalogo sintetico
+
+
+def _fill(template: str, ids: dict[str, str]) -> str:
+    return re.sub(r"\{(\w+)\}", lambda m: ids[m.group(1)], template)
+
+
+def test_every_scoped_route_is_covered(stack: Stack) -> None:
+    """Un nuovo percorso con un ID (es. riepiloghi TI03, ricerca TI04) non passa finché non entra in CALLS."""
+    scoped = {(m, r.path) for r in stack.api.app.routes if isinstance(r, APIRoute) and "{" in r.path
+              for m in r.methods if r.path.startswith("/v1/") and r.path not in NOT_HOUSEHOLD_SCOPED}
+    assert scoped == {(m, p) for m, p, _, _ in CALLS}
+
+
+def test_ti01_ti02_ti05_cross_household_access_is_404_and_changes_nothing(stack: Stack) -> None:
+    """TI01 pagine della fonte, TI02 job, TI05 file, più bozze, impegni, conflitti, prove e profili."""
+    rossi = build_household(stack, "profilo-a")
+    rossi |= {"page": "1", "day": "2026-12-14"}
+    h_rossi = stack.login("profilo-a")
+    page = stack.api.get(_fill("/v1/sources/{source_id}/pages/{page}", rossi), headers=h_rossi)
+    assert page.status_code == 200 and page.content.startswith(PNG)  # controllo positivo
+
+    before = snapshot(stack)
+    h_bianchi = stack.login("profilo-b")
+    for method, path, body, extra in CALLS:
+        payload = json.loads(_fill(json.dumps(body), rossi)) if body is not None else None
+        headers = {**h_bianchi, "Idempotency-Key": new_key(), **extra}
+        r = stack.api.request(method, _fill(path, rossi), json=payload, headers=headers)
+        assert r.status_code == 404, (method, path, r.status_code, r.text)
+        assert r.json()["code"] == "NOT_FOUND" and not r.content.startswith(PNG)
+    assert snapshot(stack) == before
+
+    # Liste: la famiglia 2 non vede nulla della famiglia 1.
+    for path in ("/v1/drafts", "/v1/commitments", "/v1/conflicts", "/v1/trials"):
+        assert stack.api.get(path, headers=h_bianchi).json() == [], path
+    agenda = stack.api.get("/v1/agenda", headers=h_bianchi).json()
+    assert agenda == {"items": [], "toClarify": [], "toConfirm": []}
+    assert [p["id"] for p in stack.api.get("/v1/profiles", headers=h_bianchi).json()] != [PROFILE_A]
+
+
+def test_ti01_page_out_of_range_is_404(stack: Stack) -> None:
+    ids = build_household(stack, "profilo-a")
+    h = stack.login("profilo-a")
+    for page in ("0", "2", "-1"):
+        assert stack.api.get(f"/v1/sources/{ids['source_id']}/pages/{page}", headers=h).status_code in (404, 422)
+
+
+def test_ti08_canary_absent_from_logs_on_full_path(stack: Stack, all_logs) -> None:
+    """TI08: percorso completo con una fonte che contiene il canarino (Esempio A bis), due famiglie."""
+    assert CANARY in (stack.settings.synthetic_dir / "A2.txt").read_text(encoding="utf-8")
+    rossi = build_household(stack, "profilo-a")  # importa Esempio A bis: worker, ai, core, agenda, conflitto
+    h = stack.login("profilo-a")
+    transcript = stack.api.get(f"/v1/catalog/{CASE_A2}/transcript").text
+    assert CANARY in transcript  # la risposta al proprietario contiene il testo, i log no
+    stack.api.post(f"/v1/conflicts/{rossi['conflict_id']}/resolve", json={"choice": "OTHER"},
+                   headers={**h, "Idempotency-Key": new_key()})
+    stack.api.patch(f"/v1/profiles/{rossi['profile_id']}", json={"alias": CANARY[:40]},
+                    headers={**h, "If-Match": "1"})
+    stack.api.patch(f"/v1/profiles/{rossi['profile_id']}", json={"alias": CANARY, "diagnosis": CANARY},
+                    headers={**h, "If-Match": "2"})  # 422: nessun valore nei log
+    stack.api.get(f"/v1/sources/{rossi['source_id']}/pages/1", headers=stack.login("profilo-b"))
+    assert CANARY not in all_logs.text
+    assert all_logs.records, "nessun log catturato: il test non proverebbe nulla"

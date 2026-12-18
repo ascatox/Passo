@@ -24,7 +24,11 @@ class Settings:
     synthetic_dir: Path = field(
         default_factory=lambda: Path(os.environ.get("PASSO_SYNTHETIC_DIR", _default_synthetic()))
     )
-    dev_jwt_secret: str = field(default_factory=lambda: os.environ.get("PASSO_DEV_JWT_SECRET", ""))
+    # B08: token di Supabase Auth. In locale (GoTrue in compose) HS256 con segreto condiviso; con un
+    # progetto ospitato si passerà alle chiavi asimmetriche (JWKS) [V], senza cambiare il resto del percorso.
+    auth_jwt_secret: str = field(default_factory=lambda: os.environ.get("PASSO_AUTH_JWT_SECRET", ""))
+    auth_issuer: str = field(default_factory=lambda: os.environ.get("PASSO_AUTH_ISSUER", "passo-local-auth"))
+    auth_audience: str = field(default_factory=lambda: os.environ.get("PASSO_AUTH_AUDIENCE", "authenticated"))
     service_token: str = field(default_factory=lambda: os.environ.get("PASSO_SERVICE_TOKEN", ""))
     job_deadline_s: int = field(default_factory=lambda: int(os.environ.get("PASSO_JOB_DEADLINE_S", "80")))
     retry_base_s: int = field(default_factory=lambda: int(os.environ.get("PASSO_RETRY_BASE_S", "2")))
@@ -39,9 +43,9 @@ class Settings:
         return self.env in LOCAL_ENVS
 
     def validate(self) -> None:
-        if self.is_local and not self.dev_jwt_secret:
-            raise RuntimeError("PASSO_DEV_JWT_SECRET mancante")
+        if len(self.auth_jwt_secret) < 32:
+            raise RuntimeError("PASSO_AUTH_JWT_SECRET mancante o più corto di 32 caratteri")
         if not self.service_token:
             raise RuntimeError("PASSO_SERVICE_TOKEN mancante")
         if self.ai_mode != "REPLAY":
-            raise RuntimeError("Sprint 1: è ammessa solo PASSO_AI_MODE=REPLAY")
+            raise RuntimeError("Fase 2: è ammessa solo PASSO_AI_MODE=REPLAY")

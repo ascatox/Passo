@@ -8,7 +8,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from .conftest import CASE_A, CASE_B, SYN, Stack, new_key, owner_query
+from .conftest import CASE_A, CASE_A2, CASE_B, SYN, Stack, new_key, owner_query
 
 
 def confirm(stack: Stack, headers: dict, draft: dict, key: str | None = None):
@@ -28,8 +28,8 @@ def counts(stack: Stack) -> dict:
 
 def test_catalog_lists_opaque_ids(stack: Stack) -> None:
     items = stack.api.get("/v1/catalog").json()
-    assert [i["caseId"] for i in items] == [CASE_A, CASE_B]
-    assert [i["label"] for i in items] == ["Esempio A", "Esempio B"]
+    assert [i["caseId"] for i in items] == [CASE_A, CASE_A2, CASE_B]
+    assert [i["label"] for i in items] == ["Esempio A", "Esempio A bis", "Esempio B"]
     img = stack.api.get(items[0]["imageUrl"])
     assert img.status_code == 200 and img.headers["content-type"] == "image/png"
     assert "verifica" in stack.api.get(items[0]["transcriptUrl"]).text

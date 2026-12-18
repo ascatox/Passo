@@ -25,7 +25,8 @@ from .errors import ApiError
 _DUE = TypeAdapter(Due)
 
 DRAFT_COLUMNS = (
-    "d.id, d.origin, d.status, d.deferred_at, d.version, d.slot, d.job_id, d.trial_id, d.fields, d.provenance, "
+    "d.id, d.origin, d.status, d.deferred_at, d.version, d.slot, d.job_id, d.trial_id, d.source_id, d.fields, "
+    "d.provenance, "
     "d.sources, d.issues, d.updated_at, c.id AS commitment_id"
 )
 DRAFT_FROM = "ingest.draft d LEFT JOIN app.commitment c ON c.draft_id = d.id"
@@ -51,6 +52,7 @@ def to_view(row: dict) -> DraftView:
         slot=row["slot"],
         import_id=row["job_id"],
         trial_id=row["trial_id"],
+        source_id=row.get("source_id"),
         fields=DraftFields.model_validate(fields),
         provenance=row["provenance"] or {},
         sources=row["sources"] or {},
@@ -170,27 +172,28 @@ def confirm(cur: psycopg.Cursor, household_id: UUID, draft_id: UUID, if_match: i
     due = _DUE.validate_python(fields["due"])
     if due.kind == "UNKNOWN":
         raise ApiError(422, ErrorCode.DUE_TO_CLARIFY, "La data è ancora da chiarire", fields=["due"])
+    from . import agenda, profiles  # import locale: agenda usa questo modulo
+
     pages = fields.get("pages") or None
     cur.execute(
         "INSERT INTO app.commitment (household_id, draft_id, kind, subject, title, due_kind, due_date, due_time, "
-        "pages_from, pages_to, exercises) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
-        "RETURNING id, created_at",
+        "pages_from, pages_to, exercises, source_id, profile_id) "
+        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
         (
             household_id, draft_id, fields["kind"], fields["subject"].strip(), fields["title"].strip(), due.kind,
             getattr(due, "date", None), getattr(due, "time", None),
             pages["from"] if pages else None, pages["to"] if pages else None, fields.get("exercises"),
+            row.get("source_id"), profiles.default_profile_id(cur),
         ),
     )
-    c = cur.fetchone()
+    commitment_id = cur.fetchone()["id"]
+    agenda.sync_preparation(cur, household_id, commitment_id)  # RF03: preparazione della verifica
     cur.execute(
         "UPDATE ingest.draft SET status = 'CONFIRMED', version = version + 1, updated_at = now() WHERE id = %s",
         (draft_id,),
     )
-    commitment = Commitment(
-        id=c["id"], draft_id=draft_id, kind=fields["kind"], subject=fields["subject"].strip(),
-        title=fields["title"].strip(), due=due, pages=pages, exercises=fields.get("exercises"),
-        created_at=c["created_at"],
-    )
+    cur.execute(f"{agenda.COMMITMENT_SELECT} WHERE c.id = %s", (commitment_id,))  # noqa: S608
+    commitment = agenda.commitment_of(cur.fetchone())
     return to_view(get_row(cur, draft_id)), commitment
 
 
@@ -246,21 +249,3 @@ def materialize(cur: psycopg.Cursor, household_id: UUID, job: dict, result: Extr
              Jsonb(sources), [i.value for i in d.issues]),
         )
     return len(result.drafts)
-
-
-def list_commitments(cur: psycopg.Cursor) -> list[Commitment]:
-    cur.execute("SELECT * FROM app.commitment ORDER BY created_at, id")
-    out = []
-    for r in cur.fetchall():
-        due: dict[str, Any] = {"kind": r["due_kind"]}
-        if r["due_kind"] == "KNOWN":
-            due["date"] = r["due_date"].isoformat()
-            if r["due_time"]:
-                due["time"] = r["due_time"]
-        out.append(Commitment(
-            id=r["id"], draft_id=r["draft_id"], kind=r["kind"], subject=r["subject"], title=r["title"],
-            due=_DUE.validate_python(due),
-            pages={"from": r["pages_from"], "to": r["pages_to"]} if r["pages_from"] else None,
-            exercises=r["exercises"], created_at=r["created_at"],
-        ))
-    return out

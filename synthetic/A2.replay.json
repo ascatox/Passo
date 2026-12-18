@@ -1,0 +1,99 @@
+{
+  "drafts": [
+    {
+      "slot": 0,
+      "kind": {
+        "basis": "EVIDENCE",
+        "value": "EXAM",
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "verifica",
+            "bbox": {
+              "x": 0.6448,
+              "y": 0.4613,
+              "w": 0.0984,
+              "h": 0.0387
+            }
+          }
+        ]
+      },
+      "subject": {
+        "basis": "EVIDENCE",
+        "value": "Fisica",
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "Fisica",
+            "bbox": {
+              "x": 0.0556,
+              "y": 0.2758,
+              "w": 0.0731,
+              "h": 0.029
+            }
+          }
+        ]
+      },
+      "title": {
+        "basis": "EVIDENCE",
+        "value": "i tre principi della dinamica",
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "i tre principi della dinamica",
+            "bbox": {
+              "x": 0.2211,
+              "y": 0.5565,
+              "w": 0.3637,
+              "h": 0.0371
+            }
+          }
+        ]
+      },
+      "due": {
+        "basis": "EVIDENCE",
+        "value": {
+          "kind": "KNOWN",
+          "date": "2026-12-16"
+        },
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "Mercoledì 16 dicembre 2026",
+            "bbox": {
+              "x": 0.0556,
+              "y": 0.4613,
+              "w": 0.3812,
+              "h": 0.0387
+            }
+          }
+        ]
+      },
+      "pages": {
+        "basis": "EVIDENCE",
+        "value": {
+          "from": 125,
+          "to": 148
+        },
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "pagine 125–148",
+            "bbox": {
+              "x": 0.2264,
+              "y": 0.65,
+              "w": 0.2145,
+              "h": 0.0371
+            }
+          }
+        ]
+      },
+      "exercises": {
+        "basis": "MISSING",
+        "value": null,
+        "evidence": []
+      },
+      "issues": []
+    }
+  ]
+}

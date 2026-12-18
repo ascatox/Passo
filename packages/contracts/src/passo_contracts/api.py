@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime, time
 from enum import StrEnum
 from typing import Annotated, Literal
 from uuid import UUID
@@ -92,6 +92,7 @@ class DraftView(ApiModel):
     slot: int | None
     import_id: UUID | None
     trial_id: UUID | None
+    source_id: UUID | None = Field(default=None, description="Fonte del documento, per pagine e ritagli (B18)")
     fields: DraftFields
     provenance: dict[str, Provenance]
     sources: dict[str, FieldSource] = Field(description="Base ed evidenze dell'estrazione, solo per bozze AI")
@@ -109,6 +110,11 @@ class DraftPatch(DraftFields):
     """Solo i campi presenti nel corpo vengono modificati."""
 
 
+class CommitmentStatus(StrEnum):
+    ACTIVE = "ACTIVE"
+    MERGED = "MERGED"
+
+
 class Commitment(ApiModel):
     id: UUID
     draft_id: UUID
@@ -119,6 +125,10 @@ class Commitment(ApiModel):
     pages: PageRange | None
     exercises: list[str] | None
     created_at: datetime
+    status: CommitmentStatus = CommitmentStatus.ACTIVE
+    version: int = 1
+    profile_id: UUID | None = None
+    source_id: UUID | None = None
 
 
 class ConfirmResult(ApiModel):
@@ -201,18 +211,158 @@ class TrialView(ApiModel):
     summary: TrialSummary
 
 
-# --- Identità demo (S1-08) ----------------------------------------------------
+# --- Identità (B08) -------------------------------------------------------------
 
 
-class DevLogin(ApiModel):
-    actor: Annotated[str, Field(min_length=1, max_length=40)]
-
-
-class DevToken(ApiModel):
-    token: str
-    actor: str
+class Me(ApiModel):
     household_label: str
-    expires_at: datetime
+    profiles: list[StudentProfile]
+
+
+# --- Profilo e disponibilità (B09, RF01) ----------------------------------------
+
+
+class TextSize(StrEnum):
+    NORMAL = "NORMAL"
+    LARGE = "LARGE"
+    XLARGE = "XLARGE"
+
+
+Alias = Annotated[str, Field(min_length=1, max_length=40)]
+
+
+class StudentProfile(ApiModel):
+    """Profilo dello studente: pseudonimo e preferenze. Nessun nome reale, nessuna diagnosi."""
+
+    id: UUID
+    alias: str
+    block_minutes: int
+    break_minutes: int
+    text_size: TextSize
+    show_timer: bool
+    show_progress: bool
+    version: int
+
+
+class ProfilePatch(ApiModel):
+    alias: Alias | None = None
+    block_minutes: int | None = Field(default=None, ge=10, le=60)
+    break_minutes: int | None = Field(default=None, ge=3, le=20)
+    text_size: TextSize | None = None
+    show_timer: bool | None = None
+    show_progress: bool | None = None
+
+
+class AvailabilityKind(StrEnum):
+    AVAILABLE = "AVAILABLE"
+    UNAVAILABLE = "UNAVAILABLE"
+
+
+class AvailabilitySlot(ApiModel):
+    """Fascia settimanale (weekday 1 = lunedì … 7 = domenica) oppure eccezione su una data (onDate)."""
+
+    weekday: int | None = Field(default=None, ge=1, le=7)
+    on_date: date | None = None
+    start: time
+    end: time
+    kind: AvailabilityKind
+
+
+class AvailabilityPut(ApiModel):
+    slots: list[AvailabilitySlot] = Field(max_length=100)
+
+
+class AvailabilityView(ApiModel):
+    profile_id: UUID
+    version: int
+    slots: list[AvailabilitySlot]
+
+
+class TimeInterval(ApiModel):
+    start: time
+    end: time
+
+
+class EffectiveAvailability(ApiModel):
+    profile_id: UUID
+    date: date
+    intervals: list[TimeInterval] = Field(description="Tempo disponibile del giorno, già senza le indisponibilità")
+    minutes: int
+
+
+# --- Agenda e conflitti (B10, T09) ----------------------------------------------
+
+
+class PreparationRule(StrEnum):
+    DAY_BEFORE = "DAY_BEFORE"
+    CUSTOM = "CUSTOM"
+
+
+class Preparation(ApiModel):
+    """RF03: sessioni per prepararsi a una verifica, distinte dal giorno della verifica."""
+
+    deadline: date
+    rule: PreparationRule = Field(description="DAY_BEFORE = ipotesi proposta, modificabile; CUSTOM = scelta utente")
+    version: int
+
+
+class PreparationPatch(ApiModel):
+    deadline: date
+
+
+class ConflictStatus(StrEnum):
+    OPEN = "OPEN"
+    RESOLVED = "RESOLVED"
+
+
+class ConflictChoice(StrEnum):
+    KEEP = "KEEP"
+    OTHER = "OTHER"
+
+
+class ConflictView(ApiModel):
+    id: UUID
+    commitment_id: UUID = Field(description="Impegno che resta in agenda")
+    other_commitment_id: UUID = Field(description="Impegno indicato come lo stesso, non più in agenda")
+    field: Literal["due"]
+    kept: Due = Field(description="Valore già confermato, valido fino alla rettifica")
+    other: Due
+    other_source_label: str | None
+    status: ConflictStatus
+    resolution: ConflictChoice | None
+    created_at: datetime
+    resolved_at: datetime | None
+
+
+class AgendaItem(ApiModel):
+    commitment: Commitment
+    source_label: str | None = Field(description="Etichetta del documento di provenienza, se importato")
+    preparation: Preparation | None
+    similar: list[UUID] = Field(description="Impegni simili da fonti diverse: mai fusi senza conferma")
+    open_conflict: ConflictView | None
+
+
+class Agenda(ApiModel):
+    items: list[AgendaItem] = Field(description="Impegni confermati in agenda, ordinati per scadenza")
+    to_clarify: list[DraftView] = Field(description="Bozze aperte con data da chiarire, campi mancanti o rinviate")
+    to_confirm: list[DraftView] = Field(description="Altre bozze aperte, non ancora in agenda")
+
+
+class SameAsRequest(ApiModel):
+    other_id: UUID
+
+
+class SameAsResult(ApiModel):
+    kept: AgendaItem
+    conflict: ConflictView | None
+
+
+class DistinctRequest(ApiModel):
+    other_id: UUID
+
+
+class ConflictResolve(ApiModel):
+    choice: ConflictChoice
 
 
 # --- API interna core <-> worker (S1-01) --------------------------------------

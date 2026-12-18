@@ -16,7 +16,7 @@ from pydantic import Field, ValidationInfo, field_validator, model_validator
 
 from .errors import StrictModel
 
-SCHEMA_VERSION = "2026-12-18.1"
+SCHEMA_VERSION = "2026-12-18.2"  # .2: bbox facoltativo nelle evidenze (B18, L01)
 MAX_DRAFTS = 20
 MAX_PAGES_SPAN = 200
 _TIME_RE = re.compile(r"^(?:[01]\d|2[0-3]):[0-5]\d$")
@@ -42,9 +42,26 @@ class IssueCode(StrEnum):
     UNREADABLE = "UNREADABLE"
 
 
+class BBox(StrictModel):
+    """Riquadro della citazione sulla pagina, in frazioni (0–1) di larghezza e altezza. Origine in alto a sinistra."""
+
+    x: float = Field(ge=0, le=1)
+    y: float = Field(ge=0, le=1)
+    w: float = Field(gt=0, le=1)
+    h: float = Field(gt=0, le=1)
+
+    @model_validator(mode="after")
+    def _inside(self) -> BBox:
+        if self.x + self.w > 1.0001 or self.y + self.h > 1.0001:
+            raise ValueError("riquadro fuori dalla pagina")
+        return self
+
+
 class Evidence(StrictModel):
     page_index: int = Field(ge=0)
     quote: str = Field(min_length=1, max_length=300)
+    bbox: BBox | None = Field(
+        default=None, description="Assente se il fornitore non dà coordinate: si mostra la pagina intera")
 
     @field_validator("quote")
     @classmethod

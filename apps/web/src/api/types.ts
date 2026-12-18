@@ -17,9 +17,13 @@ export interface DraftFields {
 
 export type FieldName = keyof DraftFields;
 
+export interface BBox { x: number; y: number; w: number; h: number }
+
+export interface Evidence { page_index: number; quote: string; bbox?: BBox | null }
+
 export interface FieldSource {
   basis: Basis;
-  evidence: { page_index: number; quote: string }[];
+  evidence: Evidence[];
   inferenceNote?: string | null;
 }
 
@@ -34,6 +38,7 @@ export interface DraftView {
   slot: number | null;
   importId: string | null;
   trialId: string | null;
+  sourceId: string | null;
   fields: DraftFields;
   provenance: Partial<Record<FieldName, "AI" | "USER">>;
   sources: Partial<Record<FieldName, FieldSource>>;
@@ -104,7 +109,98 @@ export interface Problem {
   code: ErrorCode;
   title: string;
   detail?: string;
-  fields?: FieldName[];
+  fields?: string[];
   currentVersion?: number;
   commitmentId?: string;
+}
+
+// --- Fase 2: identità, profilo, agenda ---------------------------------------------
+
+export type TextSize = "NORMAL" | "LARGE" | "XLARGE";
+
+export interface StudentProfile {
+  id: string;
+  alias: string;
+  blockMinutes: number;
+  breakMinutes: number;
+  textSize: TextSize;
+  showTimer: boolean;
+  showProgress: boolean;
+  version: number;
+}
+
+export interface Me {
+  householdLabel: string;
+  profiles: StudentProfile[];
+}
+
+export type AvailabilityKind = "AVAILABLE" | "UNAVAILABLE";
+
+export interface AvailabilitySlot {
+  weekday?: number | null;
+  onDate?: string | null;
+  start: string;
+  end: string;
+  kind: AvailabilityKind;
+}
+
+export interface AvailabilityView {
+  profileId: string;
+  version: number;
+  slots: AvailabilitySlot[];
+}
+
+export interface Commitment {
+  id: string;
+  draftId: string;
+  kind: DraftKind;
+  subject: string;
+  title: string;
+  due: Due;
+  pages: PageRange | null;
+  exercises: string[] | null;
+  createdAt: string;
+  status: "ACTIVE" | "MERGED";
+  version: number;
+  profileId: string | null;
+  sourceId: string | null;
+}
+
+export interface Preparation {
+  deadline: string;
+  rule: "DAY_BEFORE" | "CUSTOM";
+  version: number;
+}
+
+export interface ConflictView {
+  id: string;
+  commitmentId: string;
+  otherCommitmentId: string;
+  field: "due";
+  kept: Due;
+  other: Due;
+  otherSourceLabel: string | null;
+  status: "OPEN" | "RESOLVED";
+  resolution: "KEEP" | "OTHER" | null;
+  createdAt: string;
+  resolvedAt: string | null;
+}
+
+export interface AgendaItem {
+  commitment: Commitment;
+  sourceLabel: string | null;
+  preparation: Preparation | null;
+  similar: string[];
+  openConflict: ConflictView | null;
+}
+
+export interface Agenda {
+  items: AgendaItem[];
+  toClarify: DraftView[];
+  toConfirm: DraftView[];
+}
+
+export interface SameAsResult {
+  kept: AgendaItem;
+  conflict: ConflictView | null;
 }

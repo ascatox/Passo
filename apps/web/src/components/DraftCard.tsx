@@ -4,6 +4,7 @@ import type { ConfirmResult, DraftKind, DraftView, Due, FieldName, FieldSource }
 import { DraftSaver, type Patch } from "../lib/autosave";
 import { newKey } from "../lib/ids";
 import { formatDate, KIND_LABEL } from "../lib/italian";
+import { EvidenceCrop } from "./EvidenceCrop";
 
 type DueChoice = "" | "KNOWN" | "UNKNOWN" | "NONE";
 
@@ -54,11 +55,21 @@ function statusWords(d: DraftView): string {
   return "Da controllare";
 }
 
-function SourceHint({ source, provenance, id }: { source?: FieldSource; provenance?: string; id: string }) {
-  if (provenance === "USER") return <p className="hint" id={id}>Modificato da te.</p>;
+function SourceHint({ source, provenance, id, sourceId }: {
+  source?: FieldSource;
+  provenance?: string;
+  id: string;
+  sourceId?: string | null;
+}) {
+  const evidence = source?.basis === "EVIDENCE" ? source.evidence[0] : undefined;
+  // B18: accanto al campo, il ritaglio del documento da cui viene il valore (anche dopo una modifica).
+  const crop = evidence && sourceId ? <EvidenceCrop sourceId={sourceId} evidence={evidence} /> : null;
+  if (provenance === "USER") {
+    return <div className="source-hint"><p className="hint" id={id}>Modificato da te.</p>{crop}</div>;
+  }
   if (!source) return null;
-  if (source.basis === "EVIDENCE" && source.evidence[0]) {
-    return <p className="hint" id={id}>Dal documento: «{source.evidence[0].quote}»</p>;
+  if (evidence) {
+    return <div className="source-hint"><p className="hint" id={id}>Dal documento: «{evidence.quote}»</p>{crop}</div>;
   }
   if (source.basis === "INFERENCE") return <p className="hint" id={id}>Dedotto: {source.inferenceNote}</p>;
   return <p className="hint" id={id}>Non presente nel documento.</p>;
@@ -187,7 +198,7 @@ export function DraftCard({ draft, index, expanded, onExpand, onUpdate, focusTok
         delete keys.current[op];
         if (p.code === "MISSING_FIELDS" && p.fields) {
           const e: typeof errors = {};
-          p.fields.forEach((f) => (e[f] = FIELD_ERROR[f]));
+          p.fields.forEach((f) => (e[f as FieldName] = FIELD_ERROR[f as FieldName]));
           setErrors(e);
         } else if (p.code === "DUE_TO_CLARIFY") {
           setErrors({ due: "La data è ancora da chiarire: puoi lasciarla da chiarire e confermare più avanti." });
@@ -253,7 +264,8 @@ export function DraftCard({ draft, index, expanded, onExpand, onUpdate, focusTok
             <option value="">— scegli —</option>
             {(Object.keys(KIND_LABEL) as DraftKind[]).map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
           </select>
-          <SourceHint id={ids("kind-h")} source={draft.sources.kind} provenance={draft.provenance.kind} />
+          <SourceHint id={ids("kind-h")} source={draft.sources.kind} provenance={draft.provenance.kind}
+            sourceId={draft.sourceId} />
           {errors.kind && <p className="error" id={ids("kind-e")}>{errors.kind}</p>}
         </div>
         <div className="field">
@@ -261,7 +273,8 @@ export function DraftCard({ draft, index, expanded, onExpand, onUpdate, focusTok
           <input id={ids("subject")} value={form.subject} maxLength={80} autoComplete="off"
             aria-describedby={`${ids("subject-h")} ${ids("subject-e")}`} aria-invalid={!!errors.subject}
             onChange={(e) => update({ subject: e.target.value }, { subject: e.target.value || null })} />
-          <SourceHint id={ids("subject-h")} source={draft.sources.subject} provenance={draft.provenance.subject} />
+          <SourceHint id={ids("subject-h")} source={draft.sources.subject} provenance={draft.provenance.subject}
+            sourceId={draft.sourceId} />
           {errors.subject && <p className="error" id={ids("subject-e")}>{errors.subject}</p>}
         </div>
         <div className="field">
@@ -269,7 +282,8 @@ export function DraftCard({ draft, index, expanded, onExpand, onUpdate, focusTok
           <input id={ids("title")} value={form.title} maxLength={200} autoComplete="off"
             aria-describedby={`${ids("title-h")} ${ids("title-e")}`} aria-invalid={!!errors.title}
             onChange={(e) => update({ title: e.target.value }, { title: e.target.value || null })} />
-          <SourceHint id={ids("title-h")} source={draft.sources.title} provenance={draft.provenance.title} />
+          <SourceHint id={ids("title-h")} source={draft.sources.title} provenance={draft.provenance.title}
+            sourceId={draft.sourceId} />
           {errors.title && <p className="error" id={ids("title-e")}>{errors.title}</p>}
         </div>
         <fieldset className="field due" aria-describedby={`${ids("due-h")} ${ids("due-e")}`}>
@@ -293,7 +307,8 @@ export function DraftCard({ draft, index, expanded, onExpand, onUpdate, focusTok
                   { due: dueFrom({ ...form, dueDate: e.target.value }) })} />
             </div>
           )}
-          <SourceHint id={ids("due-h")} source={draft.sources.due} provenance={draft.provenance.due} />
+          <SourceHint id={ids("due-h")} source={draft.sources.due} provenance={draft.provenance.due}
+            sourceId={draft.sourceId} />
           {errors.due && <p className="error" id={ids("due-e")}>{errors.due}</p>}
         </fieldset>
         <div className="field pages">
@@ -307,14 +322,16 @@ export function DraftCard({ draft, index, expanded, onExpand, onUpdate, focusTok
             <input id={ids("pto")} inputMode="numeric" value={form.pagesTo} size={5}
               onChange={(e) => onPages(form.pagesFrom, e.target.value)} />
           </div>
-          <SourceHint id={ids("pages-h")} source={draft.sources.pages} provenance={draft.provenance.pages} />
+          <SourceHint id={ids("pages-h")} source={draft.sources.pages} provenance={draft.provenance.pages}
+            sourceId={draft.sourceId} />
           {errors.pages && <p className="error" id={ids("pages-e")}>{errors.pages}</p>}
         </div>
         <div className="field">
           <label htmlFor={ids("ex")}>Esercizi</label>
           <input id={ids("ex")} value={form.exercises} autoComplete="off" placeholder="es. 31, 32"
             aria-describedby={ids("ex-h")} onChange={(e) => onExercises(e.target.value)} />
-          <SourceHint id={ids("ex-h")} source={draft.sources.exercises} provenance={draft.provenance.exercises} />
+          <SourceHint id={ids("ex-h")} source={draft.sources.exercises} provenance={draft.provenance.exercises}
+            sourceId={draft.sourceId} />
         </div>
       </fieldset>
       {notice && <p className="notice" role="alert">{notice}</p>}

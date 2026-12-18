@@ -84,7 +84,7 @@ def test_worker_role_has_no_table_access(worker_dsn: str) -> None:
             with pytest.raises(psycopg.errors.InsufficientPrivilege), conn.transaction():
                 conn.execute(f"SELECT * FROM {table}")
         with pytest.raises(psycopg.errors.InsufficientPrivilege), conn.transaction():
-            conn.execute("SELECT * FROM app.resolve_membership('profilo-a')")
+            conn.execute("SELECT * FROM app.resolve_member('00000000-0000-4000-8000-0000000000a1')")
 
 
 def test_runtime_roles_do_not_bypass_rls(owner_dsn: str) -> None:

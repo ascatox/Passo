@@ -1,3 +1,4 @@
+import { accessToken, sessionRejected } from "./auth";
 import type { Problem } from "./types";
 
 export class ApiError extends Error {
@@ -7,17 +8,6 @@ export class ApiError extends Error {
   get status(): number {
     return this.problem.status;
   }
-}
-
-const TOKEN_KEY = "passo.token";
-
-export function setToken(token: string | null): void {
-  if (token) sessionStorage.setItem(TOKEN_KEY, token);
-  else sessionStorage.removeItem(TOKEN_KEY);
-}
-
-export function getToken(): string | null {
-  return sessionStorage.getItem(TOKEN_KEY);
 }
 
 export interface RequestOptions {
@@ -31,7 +21,7 @@ export interface RequestOptions {
 
 export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" };
-  const token = getToken();
+  const token = await accessToken();
   if (token) headers.Authorization = `Bearer ${token}`;
   if (opts.body !== undefined) headers["Content-Type"] = "application/json";
   if (opts.idempotencyKey) headers["Idempotency-Key"] = opts.idempotencyKey;
@@ -50,6 +40,7 @@ export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T
     } catch {
       problem = { status: res.status, code: "INTERNAL", title: res.statusText };
     }
+    if (res.status === 401 && token) sessionRejected();
     throw new ApiError({ ...problem, status: res.status });
   }
   return (await res.json()) as T;

@@ -8,7 +8,13 @@
         "evidence": [
           {
             "page_index": 0,
-            "quote": "verifica"
+            "quote": "verifica",
+            "bbox": {
+              "x": 0.6174,
+              "y": 0.4613,
+              "w": 0.0984,
+              "h": 0.0387
+            }
           }
         ]
       },
@@ -18,7 +24,13 @@
         "evidence": [
           {
             "page_index": 0,
-            "quote": "Fisica"
+            "quote": "Fisica",
+            "bbox": {
+              "x": 0.0556,
+              "y": 0.2758,
+              "w": 0.0731,
+              "h": 0.029
+            }
           }
         ]
       },
@@ -28,7 +40,13 @@
         "evidence": [
           {
             "page_index": 0,
-            "quote": "i tre principi della dinamica"
+            "quote": "i tre principi della dinamica",
+            "bbox": {
+              "x": 0.2211,
+              "y": 0.5565,
+              "w": 0.3637,
+              "h": 0.0371
+            }
           }
         ]
       },
@@ -41,7 +59,13 @@
         "evidence": [
           {
             "page_index": 0,
-            "quote": "Martedì 15 dicembre 2026"
+            "quote": "Martedì 15 dicembre 2026",
+            "bbox": {
+              "x": 0.0556,
+              "y": 0.4613,
+              "w": 0.3538,
+              "h": 0.0387
+            }
           }
         ]
       },
@@ -54,7 +78,13 @@
         "evidence": [
           {
             "page_index": 0,
-            "quote": "pagine 125–148"
+            "quote": "pagine 125–148",
+            "bbox": {
+              "x": 0.2264,
+              "y": 0.65,
+              "w": 0.2145,
+              "h": 0.0371
+            }
           }
         ]
       },
@@ -85,7 +115,13 @@
         "evidence": [
           {
             "page_index": 0,
-            "quote": "esercizi 31 e 32"
+            "quote": "esercizi 31 e 32",
+            "bbox": {
+              "x": 0.1468,
+              "y": 0.7419,
+              "w": 0.2102,
+              "h": 0.0387
+            }
           }
         ]
       },
@@ -97,7 +133,13 @@
         "evidence": [
           {
             "page_index": 0,
-            "quote": "vi comunicherò la scadenza"
+            "quote": "vi comunicherò la scadenza",
+            "bbox": {
+              "x": 0.3655,
+              "y": 0.7419,
+              "w": 0.3707,
+              "h": 0.0387
+            }
           }
         ]
       },
@@ -115,7 +157,13 @@
         "evidence": [
           {
             "page_index": 0,
-            "quote": "esercizi 31 e 32"
+            "quote": "esercizi 31 e 32",
+            "bbox": {
+              "x": 0.1468,
+              "y": 0.7419,
+              "w": 0.2102,
+              "h": 0.0387
+            }
           }
         ]
       },

@@ -8,7 +8,13 @@
         "evidence": [
           {
             "page_index": 0,
-            "quote": "verifica"
+            "quote": "verifica",
+            "bbox": {
+              "x": 0.6168,
+              "y": 0.4613,
+              "w": 0.0984,
+              "h": 0.0387
+            }
           }
         ]
       },
@@ -18,7 +24,13 @@
         "evidence": [
           {
             "page_index": 0,
-            "quote": "Fisica"
+            "quote": "Fisica",
+            "bbox": {
+              "x": 0.0556,
+              "y": 0.2758,
+              "w": 0.0731,
+              "h": 0.029
+            }
           }
         ]
       },
@@ -28,7 +40,13 @@
         "evidence": [
           {
             "page_index": 0,
-            "quote": "il moto rettilineo uniforme"
+            "quote": "il moto rettilineo uniforme",
+            "bbox": {
+              "x": 0.2211,
+              "y": 0.5565,
+              "w": 0.3487,
+              "h": 0.0371
+            }
           }
         ]
       },
@@ -41,7 +59,13 @@
         "evidence": [
           {
             "page_index": 0,
-            "quote": "Giovedì 17 dicembre 2026"
+            "quote": "Giovedì 17 dicembre 2026",
+            "bbox": {
+              "x": 0.0556,
+              "y": 0.4613,
+              "w": 0.3532,
+              "h": 0.0387
+            }
           }
         ]
       },
@@ -54,7 +78,13 @@
         "evidence": [
           {
             "page_index": 0,
-            "quote": "pagine 81–104"
+            "quote": "pagine 81–104",
+            "bbox": {
+              "x": 0.2264,
+              "y": 0.65,
+              "w": 0.1975,
+              "h": 0.0371
+            }
           }
         ]
       },
@@ -85,7 +115,13 @@
         "evidence": [
           {
             "page_index": 0,
-            "quote": "esercizi 17 e 18"
+            "quote": "esercizi 17 e 18",
+            "bbox": {
+              "x": 0.1468,
+              "y": 0.7419,
+              "w": 0.2102,
+              "h": 0.0387
+            }
           }
         ]
       },
@@ -97,7 +133,13 @@
         "evidence": [
           {
             "page_index": 0,
-            "quote": "vi comunicherò la scadenza"
+            "quote": "vi comunicherò la scadenza",
+            "bbox": {
+              "x": 0.3655,
+              "y": 0.7419,
+              "w": 0.3707,
+              "h": 0.0387
+            }
           }
         ]
       },
@@ -115,7 +157,13 @@
         "evidence": [
           {
             "page_index": 0,
-            "quote": "esercizi 17 e 18"
+            "quote": "esercizi 17 e 18",
+            "bbox": {
+              "x": 0.1468,
+              "y": 0.7419,
+              "w": 0.2102,
+              "h": 0.0387
+            }
           }
         ]
       },
