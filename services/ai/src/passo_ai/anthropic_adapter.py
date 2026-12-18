@@ -1,0 +1,220 @@
+"""Adattatore Anthropic (proposta v0.2 §4.2, B23). Spento di default.
+
+Si usa solo con PASSO_AI_MODE=LIVE, una chiave, un tetto di spesa e file del catalogo sintetico (decisione
+D2): un file il cui sha256 non è nel catalogo è rifiutato prima di qualsiasi chiamata, e una chiamata che
+potrebbe superare il tetto non parte. Output vincolato allo schema JSON dei contratti, poi validato con le
+stesse regole del replay: una risposta che non passa diventa INVALID_RESPONSE, mai un dato parziale.
+
+Dati inviati al fornitore (§4.3): i byte del file del catalogo, data di ricezione e numero di pagine per
+l'estrazione; passaggio, estratti e stringhe vietate per l'indizio. Mai id di famiglia o utente, note,
+riepiloghi. Nei log solo codici, mai testo del documento o della risposta (S1-10).
+"""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import json
+import logging
+import threading
+import time
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import anthropic
+
+from passo_contracts.errors import ErrorCode
+from passo_contracts.extraction import (
+    SCHEMA_VERSION,
+    ExtractionResult,
+    ExtractMeta,
+    ExtractMode,
+    ExtractRequest,
+    ExtractResponse,
+    Usage,
+    validate_extraction,
+)
+from passo_contracts.hint import (
+    HINT_SCHEMA_VERSION,
+    HintEnvelope,
+    HintMeta,
+    HintOutput,
+    HintRejected,
+    HintRequest,
+    validate_hint,
+)
+
+from . import prompts
+from .budget import BudgetExceeded, Price, SpendCap, estimate_input_tokens
+from .replay import AdapterError
+
+log = logging.getLogger("passo.ai.anthropic")
+
+FALLBACK_BETA = "server-side-fallback-2026-07-01"
+
+
+@dataclass(frozen=True)
+class Operation:
+    model: str
+    max_tokens: int
+    timeout_s: float
+    effort: str
+    fallbacks: str | None = None
+
+
+@dataclass(frozen=True)
+class ModelConfig:
+    operations: dict[str, Operation]
+    prices: dict[str, Price]
+    usd_to_eur: float
+
+    @classmethod
+    def load(cls, path: Path | None = None, *, override_model: str | None = None) -> ModelConfig:
+        raw = json.loads((path or Path(__file__).with_name("models.json")).read_text(encoding="utf-8"))
+        ops = {}
+        for name, o in raw["operations"].items():
+            op = Operation(model=override_model or o["model"], max_tokens=int(o["max_tokens"]),
+                           timeout_s=float(o["timeout_s"]), effort=o["effort"], fallbacks=o.get("fallbacks"))
+            ops[name] = op
+        prices = {m: Price(p["input"], p["output"]) for m, p in raw["prices_usd_per_mtok"].items()}
+        return cls(ops, prices, float(raw["usd_to_eur"]))
+
+
+def _schema(model: type) -> dict[str, Any]:
+    """Schema dei contratti adattato a quanto accetta l'output strutturato dell'API."""
+    return anthropic.transform_schema(model.model_json_schema(by_alias=True))
+
+
+class AnthropicAdapter:
+    mode = ExtractMode.LIVE
+
+    def __init__(self, client: anthropic.AsyncAnthropic, config: ModelConfig, cap: SpendCap,
+                 allowed_sha256: set[str]) -> None:
+        if not allowed_sha256:
+            raise ValueError("catalogo vuoto: nessun file ammesso")
+        self.client = client
+        self.config = config
+        self.cap = cap
+        self.allowed = frozenset(allowed_sha256)
+        self._lock = threading.Lock()
+        self.calls = 0
+        self.hint_calls = 0
+        self._extract_schema = _schema(ExtractionResult)
+        self._hint_schema = _schema(HintOutput)
+
+    # --- costo -----------------------------------------------------------------------------------------
+    def _worst_case_eur(self, op: Operation, input_tokens: int) -> float:
+        price = self.config.prices.get(op.model)
+        if price is None:
+            raise AdapterError(ErrorCode.BUDGET_EXCEEDED)  # senza prezzo non si può garantire il tetto
+        return price.eur(input_tokens, op.max_tokens, self.config.usd_to_eur)
+
+    def _actual(self, model: str, usage: Any) -> tuple[Usage, float | None]:
+        tin = int(getattr(usage, "input_tokens", 0) or 0) + int(getattr(usage, "cache_creation_input_tokens", 0) or 0) \
+            + int(getattr(usage, "cache_read_input_tokens", 0) or 0)
+        tout = int(getattr(usage, "output_tokens", 0) or 0)
+        price = self.config.prices.get(model)
+        if price is None:
+            return Usage(cost_known=False, input_tokens=tin, output_tokens=tout), None
+        eur = round(price.eur(tin, tout, self.config.usd_to_eur), 6)
+        return Usage(cost_known=True, cost_eur=eur, input_tokens=tin, output_tokens=tout), eur
+
+    # --- chiamata ----------------------------------------------------------------------------------------
+    async def _call(self, op: Operation, system: str, content: list[dict], schema: dict, est_tokens: int):
+        try:
+            reservation = self.cap.reserve(self._worst_case_eur(op, est_tokens))
+        except BudgetExceeded:
+            log.warning("tetto di spesa raggiunto: chiamata non eseguita")
+            raise AdapterError(ErrorCode.BUDGET_EXCEEDED) from None
+        params: dict[str, Any] = {
+            "model": op.model, "max_tokens": op.max_tokens, "system": system,
+            "messages": [{"role": "user", "content": content}],
+            "output_config": {"effort": op.effort, "format": {"type": "json_schema", "schema": schema}},
+        }
+        started = time.monotonic()
+        try:
+            client = self.client.with_options(timeout=op.timeout_s, max_retries=0)
+            if op.fallbacks:
+                msg = await client.beta.messages.create(**params, betas=[FALLBACK_BETA], fallbacks=op.fallbacks)
+            else:
+                msg = await client.messages.create(**params)
+        except anthropic.APITimeoutError:
+            self.cap.settle(reservation, None)  # il fornitore potrebbe aver addebitato: resta la prenotazione
+            raise AdapterError(ErrorCode.TIMEOUT) from None
+        except anthropic.RateLimitError:
+            self.cap.settle(reservation, 0.0)
+            raise AdapterError(ErrorCode.TIMEOUT) from None
+        except anthropic.APIStatusError as exc:
+            self.cap.settle(reservation, None)
+            log.warning("errore del fornitore: HTTP %s", exc.status_code)
+            raise AdapterError(ErrorCode.INVALID_RESPONSE) from None
+        except anthropic.APIConnectionError:
+            self.cap.settle(reservation, None)
+            raise AdapterError(ErrorCode.TIMEOUT) from None
+        latency_ms = int((time.monotonic() - started) * 1000)
+        model = getattr(msg, "model", None) or op.model
+        usage, eur = self._actual(model, msg.usage)
+        self.cap.settle(reservation, eur)
+        if msg.stop_reason != "end_turn":
+            log.warning("risposta non utilizzabile: stop_reason=%s", msg.stop_reason)
+            raise AdapterError(ErrorCode.INVALID_RESPONSE)
+        text = "".join(b.text for b in msg.content if getattr(b, "type", None) == "text")
+        try:
+            payload = json.loads(text)
+        except ValueError:
+            log.warning("risposta non JSON")
+            raise AdapterError(ErrorCode.INVALID_RESPONSE) from None
+        return payload, usage, latency_ms, model
+
+    async def extract(self, req: ExtractRequest) -> ExtractResponse:
+        with self._lock:
+            self.calls += 1
+        data = base64.b64decode(req.content_b64, validate=True)
+        if hashlib.sha256(data).hexdigest() not in self.allowed:
+            raise AdapterError(ErrorCode.CASE_INTEGRITY_FAILED)  # prima di qualsiasi chiamata (TC1, TC2)
+        op = self.config.operations["extract"]
+        if req.mime == "application/pdf":
+            block = {"type": "document", "source": {"type": "base64", "media_type": "application/pdf",
+                                                    "data": req.content_b64}}
+            est = estimate_input_tokens(text_chars=len(prompts.EXTRACT_SYSTEM), pdf_pages=req.page_count)
+        else:
+            block = {"type": "image", "source": {"type": "base64", "media_type": req.mime, "data": req.content_b64}}
+            est = estimate_input_tokens(text_chars=len(prompts.EXTRACT_SYSTEM), images=req.page_count)
+        ask = {"type": "text", "text": f"Data di ricezione: {req.received_on.isoformat()} (fuso Europe/Rome). "
+                                       f"Pagine: {req.page_count}. Proponi le bozze."}
+        payload, usage, latency_ms, model = await self._call(op, prompts.EXTRACT_SYSTEM, [block, ask],
+                                                             self._extract_schema, est)
+        try:
+            result = validate_extraction(payload, page_count=req.page_count)
+        except ValueError as exc:
+            log.warning("output del modello non valido: %s", type(exc).__name__)
+            raise AdapterError(ErrorCode.INVALID_RESPONSE) from None
+        meta = ExtractMeta(schema_version=SCHEMA_VERSION, mode=self.mode, attempt=req.attempt, latency_ms=latency_ms,
+                           usage=usage, model=model, prompt_version=prompts.EXTRACT_VERSION)
+        return ExtractResponse(result=result, meta=meta)
+
+    async def hint(self, req: HintRequest) -> HintEnvelope:
+        with self._lock:
+            self.hint_calls += 1
+        op = self.config.operations["hint"]
+        body = {
+            "passaggio": req.step.prompt,
+            "estratti": [{"id": e.excerpt_id, "pagina": e.page_ref, "testo": e.text} for e in req.excerpts],
+            "da_non_scrivere": req.forbidden,
+        }
+        text = json.dumps(body, ensure_ascii=False)
+        est = estimate_input_tokens(text_chars=len(prompts.HINT_SYSTEM) + len(text))
+        payload, usage, latency_ms, model = await self._call(op, prompts.HINT_SYSTEM, [{"type": "text", "text": text}],
+                                                             self._hint_schema, est)
+        try:
+            output = HintOutput.model_validate(payload)
+        except ValueError:
+            raise AdapterError(ErrorCode.INVALID_RESPONSE) from None
+        try:
+            validate_hint(output, req)  # stessa verifica del core, che resta l'autorità (RN05)
+        except HintRejected as exc:
+            log.info("indizio non valido: %s", exc.reason)
+        meta = HintMeta(schema_version=HINT_SCHEMA_VERSION, mode=self.mode, latency_ms=latency_ms, usage=usage,
+                        model=model, prompt_version=prompts.HINT_VERSION)
+        return HintEnvelope(output=output, meta=meta)

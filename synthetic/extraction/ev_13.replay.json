@@ -1,0 +1,114 @@
+{
+  "drafts": [
+    {
+      "slot": 0,
+      "kind": {
+        "basis": "EVIDENCE",
+        "value": "HOMEWORK",
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "da svolgere",
+            "bbox": {
+              "x": 0.0556,
+              "y": 0.5548,
+              "w": 0.1553,
+              "h": 0.0387
+            }
+          }
+        ]
+      },
+      "subject": {
+        "basis": "EVIDENCE",
+        "value": "Matematica",
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "Matematica",
+            "bbox": {
+              "x": 0.0556,
+              "y": 0.2758,
+              "w": 0.1574,
+              "h": 0.029
+            }
+          }
+        ]
+      },
+      "title": {
+        "basis": "EVIDENCE",
+        "value": "esercizi 5, 6 e 7",
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "esercizi 5, 6 e 7",
+            "bbox": {
+              "x": 0.1737,
+              "y": 0.4629,
+              "w": 0.2102,
+              "h": 0.0371
+            }
+          }
+        ]
+      },
+      "due": {
+        "basis": "EVIDENCE",
+        "value": {
+          "kind": "KNOWN",
+          "date": "2026-12-18"
+        },
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "venerdì 18 dicembre 2026",
+            "bbox": {
+              "x": 0.2721,
+              "y": 0.5548,
+              "w": 0.3526,
+              "h": 0.0387
+            }
+          }
+        ]
+      },
+      "pages": {
+        "basis": "EVIDENCE",
+        "value": {
+          "from": 212,
+          "to": 212
+        },
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "pagina 212",
+            "bbox": {
+              "x": 0.4252,
+              "y": 0.4629,
+              "w": 0.1502,
+              "h": 0.0371
+            }
+          }
+        ]
+      },
+      "exercises": {
+        "basis": "EVIDENCE",
+        "value": [
+          "5",
+          "6",
+          "7"
+        ],
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "esercizi 5, 6 e 7",
+            "bbox": {
+              "x": 0.1737,
+              "y": 0.4629,
+              "w": 0.2102,
+              "h": 0.0371
+            }
+          }
+        ]
+      },
+      "issues": []
+    }
+  ]
+}

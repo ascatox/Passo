@@ -16,7 +16,8 @@ from pydantic import Field, ValidationInfo, field_validator, model_validator
 
 from .errors import StrictModel
 
-SCHEMA_VERSION = "2026-12-18.2"  # .2: bbox facoltativo nelle evidenze (B18, L01)
+# .2: bbox facoltativo (B18, L01); .3: PDF in ingresso, modello e prompt nei metadati (B23)
+SCHEMA_VERSION = "2026-12-18.3"
 MAX_DRAFTS = 20
 MAX_PAGES_SPAN = 200
 _TIME_RE = re.compile(r"^(?:[01]\d|2[0-3]):[0-5]\d$")
@@ -200,13 +201,15 @@ class ExtractMeta(StrictModel):
     attempt: int = Field(ge=1)
     latency_ms: int | None = Field(default=None, ge=0, description="Latenza del modello. null in REPLAY")
     usage: Usage
+    model: str | None = Field(default=None, max_length=80, description="Modello che ha risposto. null in REPLAY")
+    prompt_version: str | None = Field(default=None, max_length=40, description="Es. extract@1. null in REPLAY")
 
 
 class ExtractRequest(StrictModel):
     job_id: str
     attempt: int = Field(ge=1)
     received_on: date
-    mime: Literal["image/png"]
+    mime: Literal["image/png", "application/pdf"]
     page_count: int = Field(ge=1, le=20)
     content_b64: str = Field(min_length=1, max_length=8_000_000)
 

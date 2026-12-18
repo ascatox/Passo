@@ -1,0 +1,87 @@
+{
+  "drafts": [
+    {
+      "slot": 0,
+      "kind": {
+        "basis": "EVIDENCE",
+        "value": "EXAM",
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "verifica",
+            "bbox": {
+              "x": 0.4171,
+              "y": 0.4613,
+              "w": 0.0984,
+              "h": 0.0306
+            }
+          }
+        ]
+      },
+      "subject": {
+        "basis": "EVIDENCE",
+        "value": "Geografia",
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "Geografia",
+            "bbox": {
+              "x": 0.0556,
+              "y": 0.2758,
+              "w": 0.1308,
+              "h": 0.0371
+            }
+          }
+        ]
+      },
+      "title": {
+        "basis": "EVIDENCE",
+        "value": "fiumi d'Europa",
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "fiumi d'Europa",
+            "bbox": {
+              "x": 0.1022,
+              "y": 0.5565,
+              "w": 0.1936,
+              "h": 0.0371
+            }
+          }
+        ]
+      },
+      "due": {
+        "basis": "EVIDENCE",
+        "value": {
+          "kind": "KNOWN",
+          "date": "2026-12-18"
+        },
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "Venerdì 18 dicembre 2026",
+            "bbox": {
+              "x": 0.0556,
+              "y": 0.4613,
+              "w": 0.353,
+              "h": 0.0306
+            }
+          }
+        ]
+      },
+      "pages": {
+        "basis": "MISSING",
+        "value": null,
+        "evidence": []
+      },
+      "exercises": {
+        "basis": "MISSING",
+        "value": null,
+        "evidence": []
+      },
+      "issues": [
+        "UNREADABLE"
+      ]
+    }
+  ]
+}

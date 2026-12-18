@@ -1,0 +1,103 @@
+{
+  "drafts": [
+    {
+      "slot": 0,
+      "kind": {
+        "basis": "INFERENCE",
+        "value": "HOMEWORK",
+        "inference_note": "Esercizi da svolgere",
+        "evidence": []
+      },
+      "subject": {
+        "basis": "EVIDENCE",
+        "value": "Matematica",
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "Matematica",
+            "bbox": {
+              "x": 0.0556,
+              "y": 0.2758,
+              "w": 0.1574,
+              "h": 0.029
+            }
+          }
+        ]
+      },
+      "title": {
+        "basis": "EVIDENCE",
+        "value": "es. 3a, 3b e 4",
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "es. 3a, 3b e 4",
+            "bbox": {
+              "x": 0.4493,
+              "y": 0.4613,
+              "w": 0.1817,
+              "h": 0.0355
+            }
+          }
+        ]
+      },
+      "due": {
+        "basis": "EVIDENCE",
+        "value": {
+          "kind": "KNOWN",
+          "date": "2026-12-21"
+        },
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "lunedì 21 dicembre 2026",
+            "bbox": {
+              "x": 0.1065,
+              "y": 0.4613,
+              "w": 0.3343,
+              "h": 0.0355
+            }
+          }
+        ]
+      },
+      "pages": {
+        "basis": "EVIDENCE",
+        "value": {
+          "from": 98,
+          "to": 98
+        },
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "pagina 98",
+            "bbox": {
+              "x": 0.0884,
+              "y": 0.5565,
+              "w": 0.1332,
+              "h": 0.0371
+            }
+          }
+        ]
+      },
+      "exercises": {
+        "basis": "EVIDENCE",
+        "value": [
+          "3a",
+          "4"
+        ],
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "es. 3a, 3b e 4",
+            "bbox": {
+              "x": 0.4493,
+              "y": 0.4613,
+              "w": 0.1817,
+              "h": 0.0355
+            }
+          }
+        ]
+      },
+      "issues": []
+    }
+  ]
+}

@@ -64,6 +64,8 @@ class HintMeta(StrictModel):
     mode: ExtractMode
     latency_ms: int | None = Field(default=None, ge=0)
     usage: Usage
+    model: str | None = Field(default=None, max_length=80)
+    prompt_version: str | None = Field(default=None, max_length=40)
 
 
 class HintEnvelope(StrictModel):

@@ -6,14 +6,16 @@ locale e isolamento tra famiglie, profilo e disponibilità, agenda con conflitti
 evidenza) e la **Fase 3** (planner deterministico del giorno, vista Oggi con piano accettato esplicitamente,
 riordino, rifiuto e ripianificazione dopo un ritardo) e la **Fase 4** (studio guidato a passaggi con aiuti curati,
 pausa e ripresa anche senza rete, riepilogo selettivo) e la **Fase 5** (materiali sintetici caricati e verificati,
-indizio con fonte citata o rifiuto senza evidenza, eliminazione completa). Tutto solo in locale, con estrazione in **replay**: nessuna chiamata a servizi AI a pagamento,
+indizio con fonte citata o rifiuto senza evidenza, eliminazione completa) e la **Fase 6a** (verifiche di accessibilità su
+tutte le schermate, 20 casi di valutazione con `make eval`, adattatore Anthropic spento finché non c'è un tetto di spesa,
+prova generale della demo). Tutto solo in locale, con estrazione in **replay**: nessuna chiamata a servizi AI a pagamento,
 nessuna risorsa cloud.
 
 Documenti di progetto in [`docs/`](docs/) (architettura, sprint, contratti, demo, roadmap, revisione)
 e in [`design/Guida.md`](design/Guida.md). Rapporti di consegna:
 [`docs/Rapporto_Sprint_1.md`](docs/Rapporto_Sprint_1.md), [`docs/Rapporto_Fase_2.md`](docs/Rapporto_Fase_2.md) e
 [`docs/Rapporto_Fase_3.md`](docs/Rapporto_Fase_3.md), [`docs/Rapporto_Fase_4.md`](docs/Rapporto_Fase_4.md) e
-[`docs/Rapporto_Fase_5.md`](docs/Rapporto_Fase_5.md).
+[`docs/Rapporto_Fase_5.md`](docs/Rapporto_Fase_5.md), [`docs/Rapporto_Fase_6a.md`](docs/Rapporto_Fase_6a.md).
 
 ## Avvio rapido
 
@@ -43,6 +45,7 @@ elabora job finché lo schema non esiste.
 | `make test` | Test Python (unitari e di integrazione su un database effimero `passo_test`) e unit test web |
 | `make e2e` | Playwright sullo stack avviato |
 | `make check` | Ruff, snapshot dei contratti, tipi TypeScript |
+| `make eval` | Valutazione di estrazione e indizi su 20 casi sintetici con il replay (verifica l'harness, nessuna spesa). Report in `var/eval/` |
 | `make contracts` | Rigenera snapshot dei contratti, OpenAPI e codici d'errore del web dopo una modifica voluta |
 | `make demo-fault FAULT=TIMEOUT CASE=case_7f3a ATTEMPT=1` | Guasto simulato nel replay (solo `PASSO_ENV=local/test`) |
 | `make demo-fault-clear` | Rimuove i guasti simulati |

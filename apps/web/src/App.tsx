@@ -81,7 +81,13 @@ export function App() {
   function go(v: View) {
     setView(v);
     sessionStorage.setItem(VIEW_KEY, v);
-    requestAnimationFrame(() => document.getElementById("page-title")?.focus());
+    // Il titolo della nuova schermata prende il focus solo se nel frattempo non si è spostato altrove
+    // (in WebKit il frame può arrivare dopo che la schermata ha già messo a fuoco un suo elemento).
+    const from = document.activeElement;
+    requestAnimationFrame(() => {
+      const now = document.activeElement;
+      if (now === from || now === document.body || now === null) document.getElementById("page-title")?.focus();
+    });
   }
 
   const profile = me?.profiles[0];

@@ -1,0 +1,17 @@
+{
+  "case": "ev_18",
+  "note": "Valori attesi scritti a mano dal testo, indipendenti dal replay. Il titolo è testo libero e non viene confrontato.",
+  "items": [
+    {
+      "key": "disegno",
+      "kind": "HOMEWORK",
+      "subject": "Arte",
+      "due": {
+        "kind": "KNOWN",
+        "date": "2026-12-22"
+      },
+      "pages": null,
+      "exercises": null
+    }
+  ]
+}

@@ -1,0 +1,76 @@
+{
+  "drafts": [
+    {
+      "slot": 0,
+      "kind": {
+        "basis": "INFERENCE",
+        "value": "HOMEWORK",
+        "inference_note": "Una relazione da consegnare",
+        "evidence": []
+      },
+      "subject": {
+        "basis": "EVIDENCE",
+        "value": "Scienze",
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "Scienze",
+            "bbox": {
+              "x": 0.0556,
+              "y": 0.2758,
+              "w": 0.1027,
+              "h": 0.029
+            }
+          }
+        ]
+      },
+      "title": {
+        "basis": "EVIDENCE",
+        "value": "Relazione sull'esperimento del pendolo",
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "Relazione sull'esperimento del pendolo",
+            "bbox": {
+              "x": 0.0556,
+              "y": 0.4629,
+              "w": 0.5229,
+              "h": 0.0371
+            }
+          }
+        ]
+      },
+      "due": {
+        "basis": "EVIDENCE",
+        "value": {
+          "kind": "UNKNOWN"
+        },
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "La data di consegna sarà comunicata",
+            "bbox": {
+              "x": 0.0556,
+              "y": 0.5548,
+              "w": 0.4998,
+              "h": 0.0387
+            }
+          }
+        ]
+      },
+      "pages": {
+        "basis": "MISSING",
+        "value": null,
+        "evidence": []
+      },
+      "exercises": {
+        "basis": "MISSING",
+        "value": null,
+        "evidence": []
+      },
+      "issues": [
+        "MISSING_DUE_DATE"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "case": "ev_19",
+  "note": "Valori attesi scritti a mano dal testo, indipendenti dal replay. Il titolo è testo libero e non viene confrontato.",
+  "items": [
+    {
+      "key": "storia",
+      "kind": "EXAM",
+      "subject": "Storia",
+      "due": {
+        "kind": "KNOWN",
+        "date": "2026-12-17"
+      },
+      "pages": {
+        "from": 150,
+        "to": 170
+      },
+      "exercises": null
+    },
+    {
+      "key": "matematica",
+      "kind": "HOMEWORK",
+      "subject": "Matematica",
+      "due": {
+        "kind": "KNOWN",
+        "date": "2026-12-18"
+      },
+      "pages": {
+        "from": 230,
+        "to": 230
+      },
+      "exercises": [
+        "8",
+        "9"
+      ]
+    }
+  ]
+}

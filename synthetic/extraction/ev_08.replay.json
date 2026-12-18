@@ -1,0 +1,184 @@
+{
+  "drafts": [
+    {
+      "slot": 0,
+      "kind": {
+        "basis": "EVIDENCE",
+        "value": "HOMEWORK",
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "esercizi 1 e 2",
+            "bbox": {
+              "x": 0.4992,
+              "y": 0.4613,
+              "w": 0.1763,
+              "h": 0.0306
+            }
+          }
+        ]
+      },
+      "subject": {
+        "basis": "EVIDENCE",
+        "value": "Inglese",
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "Inglese",
+            "bbox": {
+              "x": 0.0556,
+              "y": 0.2758,
+              "w": 0.0958,
+              "h": 0.0371
+            }
+          }
+        ]
+      },
+      "title": {
+        "basis": "EVIDENCE",
+        "value": "esercizi 1 e 2",
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "esercizi 1 e 2",
+            "bbox": {
+              "x": 0.4992,
+              "y": 0.4613,
+              "w": 0.1763,
+              "h": 0.0306
+            }
+          }
+        ]
+      },
+      "due": {
+        "basis": "EVIDENCE",
+        "value": {
+          "kind": "KNOWN",
+          "date": "2026-12-16"
+        },
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "mercoledì 16 dicembre 2026",
+            "bbox": {
+              "x": 0.1065,
+              "y": 0.4613,
+              "w": 0.3842,
+              "h": 0.0306
+            }
+          }
+        ]
+      },
+      "pages": {
+        "basis": "EVIDENCE",
+        "value": {
+          "from": 57,
+          "to": 57
+        },
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "pagina 57",
+            "bbox": {
+              "x": 0.0804,
+              "y": 0.5565,
+              "w": 0.1332,
+              "h": 0.0371
+            }
+          }
+        ]
+      },
+      "exercises": {
+        "basis": "EVIDENCE",
+        "value": [
+          "1",
+          "2"
+        ],
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "esercizi 1 e 2",
+            "bbox": {
+              "x": 0.4992,
+              "y": 0.4613,
+              "w": 0.1763,
+              "h": 0.0306
+            }
+          }
+        ]
+      },
+      "issues": []
+    },
+    {
+      "slot": 1,
+      "kind": {
+        "basis": "EVIDENCE",
+        "value": "EXAM",
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "verifica",
+            "bbox": {
+              "x": 0.4172,
+              "y": 0.6484,
+              "w": 0.0984,
+              "h": 0.0306
+            }
+          }
+        ]
+      },
+      "subject": {
+        "basis": "INFERENCE",
+        "value": "Inglese",
+        "inference_note": "Stessa comunicazione",
+        "evidence": []
+      },
+      "title": {
+        "basis": "EVIDENCE",
+        "value": "unità 4",
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "unità 4",
+            "bbox": {
+              "x": 0.577,
+              "y": 0.6484,
+              "w": 0.0935,
+              "h": 0.0306
+            }
+          }
+        ]
+      },
+      "due": {
+        "basis": "EVIDENCE",
+        "value": {
+          "kind": "KNOWN",
+          "date": "2026-12-17"
+        },
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "Giovedì 17 dicembre 2026",
+            "bbox": {
+              "x": 0.0556,
+              "y": 0.6484,
+              "w": 0.3532,
+              "h": 0.0306
+            }
+          }
+        ]
+      },
+      "pages": {
+        "basis": "MISSING",
+        "value": null,
+        "evidence": []
+      },
+      "exercises": {
+        "basis": "MISSING",
+        "value": null,
+        "evidence": []
+      },
+      "issues": []
+    }
+  ]
+}

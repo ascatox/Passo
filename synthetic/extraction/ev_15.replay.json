@@ -1,0 +1,250 @@
+{
+  "drafts": [
+    {
+      "slot": 0,
+      "kind": {
+        "basis": "EVIDENCE",
+        "value": "HOMEWORK",
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "versione 30",
+            "bbox": {
+              "x": 0.1553,
+              "y": 0.4613,
+              "w": 0.1565,
+              "h": 0.0387
+            }
+          }
+        ]
+      },
+      "subject": {
+        "basis": "EVIDENCE",
+        "value": "Latino",
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "Latino",
+            "bbox": {
+              "x": 0.0556,
+              "y": 0.2758,
+              "w": 0.0823,
+              "h": 0.029
+            }
+          }
+        ]
+      },
+      "title": {
+        "basis": "EVIDENCE",
+        "value": "versione 30",
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "versione 30",
+            "bbox": {
+              "x": 0.1553,
+              "y": 0.4613,
+              "w": 0.1565,
+              "h": 0.0387
+            }
+          }
+        ]
+      },
+      "due": {
+        "basis": "EVIDENCE",
+        "value": {
+          "kind": "KNOWN",
+          "date": "2026-12-16"
+        },
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "mercoledì 16 dicembre 2026",
+            "bbox": {
+              "x": 0.3731,
+              "y": 0.4613,
+              "w": 0.3842,
+              "h": 0.0387
+            }
+          }
+        ]
+      },
+      "pages": {
+        "basis": "MISSING",
+        "value": null,
+        "evidence": []
+      },
+      "exercises": {
+        "basis": "EVIDENCE",
+        "value": [
+          "30"
+        ],
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "versione 30",
+            "bbox": {
+              "x": 0.1553,
+              "y": 0.4613,
+              "w": 0.1565,
+              "h": 0.0387
+            }
+          }
+        ]
+      },
+      "issues": []
+    },
+    {
+      "slot": 1,
+      "kind": {
+        "basis": "EVIDENCE",
+        "value": "EXAM",
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "verifica",
+            "bbox": {
+              "x": 0.1553,
+              "y": 0.5548,
+              "w": 0.0984,
+              "h": 0.0306
+            }
+          }
+        ]
+      },
+      "subject": {
+        "basis": "EVIDENCE",
+        "value": "Latino",
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "Latino",
+            "bbox": {
+              "x": 0.0556,
+              "y": 0.2758,
+              "w": 0.0823,
+              "h": 0.029
+            }
+          }
+        ]
+      },
+      "title": {
+        "basis": "INFERENCE",
+        "value": "verifica di latino",
+        "inference_note": "Riga di latino",
+        "evidence": []
+      },
+      "due": {
+        "basis": "EVIDENCE",
+        "value": {
+          "kind": "KNOWN",
+          "date": "2026-12-21"
+        },
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "lunedì 21 dicembre 2026",
+            "bbox": {
+              "x": 0.2622,
+              "y": 0.5548,
+              "w": 0.3343,
+              "h": 0.0306
+            }
+          }
+        ]
+      },
+      "pages": {
+        "basis": "MISSING",
+        "value": null,
+        "evidence": []
+      },
+      "exercises": {
+        "basis": "MISSING",
+        "value": null,
+        "evidence": []
+      },
+      "issues": []
+    },
+    {
+      "slot": 2,
+      "kind": {
+        "basis": "EVIDENCE",
+        "value": "STUDY",
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "ripassare",
+            "bbox": {
+              "x": 0.1515,
+              "y": 0.65,
+              "w": 0.1226,
+              "h": 0.0371
+            }
+          }
+        ]
+      },
+      "subject": {
+        "basis": "EVIDENCE",
+        "value": "Greco",
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "Greco",
+            "bbox": {
+              "x": 0.1712,
+              "y": 0.2758,
+              "w": 0.0784,
+              "h": 0.029
+            }
+          }
+        ]
+      },
+      "title": {
+        "basis": "EVIDENCE",
+        "value": "l'aoristo",
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "l'aoristo",
+            "bbox": {
+              "x": 0.2825,
+              "y": 0.65,
+              "w": 0.1064,
+              "h": 0.0371
+            }
+          }
+        ]
+      },
+      "due": {
+        "basis": "MISSING",
+        "value": null,
+        "evidence": []
+      },
+      "pages": {
+        "basis": "EVIDENCE",
+        "value": {
+          "from": 120,
+          "to": 126
+        },
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "pagine 120–126",
+            "bbox": {
+              "x": 0.4059,
+              "y": 0.65,
+              "w": 0.2145,
+              "h": 0.0371
+            }
+          }
+        ]
+      },
+      "exercises": {
+        "basis": "MISSING",
+        "value": null,
+        "evidence": []
+      },
+      "issues": []
+    }
+  ]
+}

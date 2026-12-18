@@ -1,0 +1,79 @@
+{
+  "drafts": [
+    {
+      "slot": 0,
+      "kind": {
+        "basis": "EVIDENCE",
+        "value": "EXAM",
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "verifica",
+            "bbox": {
+              "x": 0.0952,
+              "y": 0.4613,
+              "w": 0.0984,
+              "h": 0.0306
+            }
+          }
+        ]
+      },
+      "subject": {
+        "basis": "EVIDENCE",
+        "value": "Chimica",
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "Chimica",
+            "bbox": {
+              "x": 0.0556,
+              "y": 0.2758,
+              "w": 0.1073,
+              "h": 0.029
+            }
+          }
+        ]
+      },
+      "title": {
+        "basis": "EVIDENCE",
+        "value": "la mole",
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "la mole",
+            "bbox": {
+              "x": 0.2211,
+              "y": 0.65,
+              "w": 0.0983,
+              "h": 0.0371
+            }
+          }
+        ]
+      },
+      "due": {
+        "basis": "EVIDENCE",
+        "value": {
+          "kind": "KNOWN",
+          "date": "2026-12-15"
+        },
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "martedì 15 dicembre 2026"
+          }
+        ]
+      },
+      "pages": {
+        "basis": "MISSING",
+        "value": null,
+        "evidence": []
+      },
+      "exercises": {
+        "basis": "MISSING",
+        "value": null,
+        "evidence": []
+      },
+      "issues": []
+    }
+  ]
+}

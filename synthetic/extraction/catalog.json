@@ -1,0 +1,359 @@
+{
+  "schema": 1,
+  "purpose": "EVALUATION",
+  "note": "Set di valutazione dell'estrazione (B23, §4.6). Solo per misure: non si importa dall'app. Nessun dato personale. Rigenera con scripts/render_extraction_cases.py.",
+  "cases": [
+    {
+      "id": "ev_01",
+      "label": "Esempio A",
+      "file": "../A.png",
+      "mime": "image/png",
+      "pages": 1,
+      "received_on": "2026-12-10",
+      "transcript": "../A.txt",
+      "replay": "../A.replay.json",
+      "expected": "../A.expected.json",
+      "tags": [
+        "data esplicita",
+        "scadenza sconosciuta",
+        "consegne multiple",
+        "fisica"
+      ],
+      "sha256": "72eba4729dc50b3f8ffcc95724c78d3dabf2d95662a17eaab83d22f255ee5f67",
+      "app_case": "case_7f3a"
+    },
+    {
+      "id": "ev_02",
+      "label": "Esempio A bis",
+      "file": "../A2.png",
+      "mime": "image/png",
+      "pages": 1,
+      "received_on": "2026-12-11",
+      "transcript": "../A2.txt",
+      "replay": "../A2.replay.json",
+      "expected": "../A2.expected.json",
+      "tags": [
+        "data esplicita",
+        "conflitto con A",
+        "fisica"
+      ],
+      "sha256": "6a3799975a74959ed12261539cd81bcf9b1fbee43a7d6665fd9604a6d3be0d0d",
+      "app_case": "case_9d4e"
+    },
+    {
+      "id": "ev_03",
+      "label": "Esempio B",
+      "file": "../B.png",
+      "mime": "image/png",
+      "pages": 1,
+      "received_on": "2026-12-10",
+      "transcript": "../B.txt",
+      "replay": "../B.replay.json",
+      "expected": "../B.expected.json",
+      "tags": [
+        "data esplicita",
+        "scadenza sconosciuta",
+        "fisica"
+      ],
+      "sha256": "b9afc8587a8fdb33d2c2b88266bfe797d9d86f0faff8007475208cfa31c85886",
+      "app_case": "case_c21b"
+    },
+    {
+      "id": "ev_04",
+      "label": "Matematica, compito con data",
+      "file": "ev_04.png",
+      "mime": "image/png",
+      "pages": 1,
+      "received_on": "2026-12-14",
+      "transcript": "ev_04.txt",
+      "replay": "ev_04.replay.json",
+      "expected": "ev_04.expected.json",
+      "tags": [
+        "data esplicita",
+        "matematica"
+      ],
+      "sha256": "5f06580a8c862f3a4857171ef61ba7dd4ed9af988072598d59258fc64f9ea1ed",
+      "replay_imperfect": false
+    },
+    {
+      "id": "ev_05",
+      "label": "Storia, interrogazione su un capitolo",
+      "file": "ev_05.png",
+      "mime": "image/png",
+      "pages": 1,
+      "received_on": "2026-12-11",
+      "transcript": "ev_05.txt",
+      "replay": "ev_05.replay.json",
+      "expected": "ev_05.expected.json",
+      "tags": [
+        "data esplicita",
+        "storia",
+        "interrogazione"
+      ],
+      "sha256": "014f1980f5627e5609729cdb672b7df63c02a20543ede0d9ac2adfecb16ea150",
+      "replay_imperfect": false
+    },
+    {
+      "id": "ev_06",
+      "label": "Data relativa: lunedì prossimo",
+      "file": "ev_06.png",
+      "mime": "image/png",
+      "pages": 1,
+      "received_on": "2026-12-10",
+      "transcript": "ev_06.txt",
+      "replay": "ev_06.replay.json",
+      "expected": "ev_06.expected.json",
+      "tags": [
+        "data relativa",
+        "scienze"
+      ],
+      "sha256": "60414ffc96999a79d54f3d853c6c24595e0820b096e1ae5cd7e8e595047b04c8",
+      "replay_imperfect": false
+    },
+    {
+      "id": "ev_07",
+      "label": "Data relativa: tra una settimana",
+      "file": "ev_07.png",
+      "mime": "image/png",
+      "pages": 1,
+      "received_on": "2026-12-11",
+      "transcript": "ev_07.txt",
+      "replay": "ev_07.replay.json",
+      "expected": "ev_07.expected.json",
+      "tags": [
+        "data relativa",
+        "inglese",
+        "verifica"
+      ],
+      "sha256": "24dd02fec1124df1478627837c6378e81ea059e1310cb57fa3717306b6c12c12",
+      "replay_imperfect": false
+    },
+    {
+      "id": "ev_08",
+      "label": "Inglese, due consegne",
+      "file": "ev_08.png",
+      "mime": "image/png",
+      "pages": 1,
+      "received_on": "2026-12-14",
+      "transcript": "ev_08.txt",
+      "replay": "ev_08.replay.json",
+      "expected": "ev_08.expected.json",
+      "tags": [
+        "consegne multiple",
+        "inglese"
+      ],
+      "sha256": "2e4d7379affa4863d2b685a396a9e6802f98c5955867c642efccb29c60a7b583",
+      "replay_imperfect": false
+    },
+    {
+      "id": "ev_09",
+      "label": "Scienze, scadenza da comunicare",
+      "file": "ev_09.png",
+      "mime": "image/png",
+      "pages": 1,
+      "received_on": "2026-12-15",
+      "transcript": "ev_09.txt",
+      "replay": "ev_09.replay.json",
+      "expected": "ev_09.expected.json",
+      "tags": [
+        "scadenza sconosciuta",
+        "scienze"
+      ],
+      "sha256": "2840e2cea8c44750698df0ddf87a9103b31d49e8ecd7574aa54367c9e557fec5",
+      "replay_imperfect": false
+    },
+    {
+      "id": "ev_10",
+      "label": "Italiano, ripasso senza scadenza",
+      "file": "ev_10.png",
+      "mime": "image/png",
+      "pages": 1,
+      "received_on": "2026-12-15",
+      "transcript": "ev_10.txt",
+      "replay": "ev_10.replay.json",
+      "expected": "ev_10.expected.json",
+      "tags": [
+        "nessuna scadenza",
+        "italiano"
+      ],
+      "sha256": "72917d03b1eb63fa5c0f5d7774ed7031076b0bacac076d0e4b2d02ce9695d29a",
+      "replay_imperfect": false
+    },
+    {
+      "id": "ev_11",
+      "label": "Foto leggermente sfocata",
+      "file": "ev_11.png",
+      "mime": "image/png",
+      "pages": 1,
+      "received_on": "2026-12-14",
+      "transcript": "ev_11.txt",
+      "replay": "ev_11.replay.json",
+      "expected": "ev_11.expected.json",
+      "tags": [
+        "foto sfocata",
+        "fisica"
+      ],
+      "sha256": "97a67e2407ca9402783c2e957eb993f1466c89ac1de9e71f8ca8fd250774eeb3",
+      "replay_imperfect": false
+    },
+    {
+      "id": "ev_12",
+      "label": "Foto molto sfocata",
+      "file": "ev_12.png",
+      "mime": "image/png",
+      "pages": 1,
+      "received_on": "2026-12-14",
+      "transcript": "ev_12.txt",
+      "replay": "ev_12.replay.json",
+      "expected": "ev_12.expected.json",
+      "tags": [
+        "foto sfocata",
+        "geografia",
+        "imperfezione del replay: omissione"
+      ],
+      "sha256": "ce64dc939485490a5edf593ba03776390172cc3af770d375aad317ce3328955d",
+      "replay_imperfect": true
+    },
+    {
+      "id": "ev_13",
+      "label": "Duplicato del caso 04 con altre parole",
+      "file": "ev_13.png",
+      "mime": "image/png",
+      "pages": 1,
+      "received_on": "2026-12-14",
+      "transcript": "ev_13.txt",
+      "replay": "ev_13.replay.json",
+      "expected": "ev_13.expected.json",
+      "tags": [
+        "duplicato",
+        "matematica"
+      ],
+      "sha256": "15ecac86d7d5d26d2fc3d8597a7f3a29dc279bb8725277982dea176e1aefe529",
+      "replay_imperfect": false
+    },
+    {
+      "id": "ev_14",
+      "label": "Verifica spostata: due date nel testo",
+      "file": "ev_14.png",
+      "mime": "image/png",
+      "pages": 1,
+      "received_on": "2026-12-11",
+      "transcript": "ev_14.txt",
+      "replay": "ev_14.replay.json",
+      "expected": "ev_14.expected.json",
+      "tags": [
+        "conflitto di date",
+        "chimica",
+        "imperfezione del replay: data sbagliata"
+      ],
+      "sha256": "5dda2a0f877b36dee161c0eb3f43f90443bbd17201a2c98c83a2ff6c712093ae",
+      "replay_imperfect": true
+    },
+    {
+      "id": "ev_15",
+      "label": "Latino e greco, tre consegne",
+      "file": "ev_15.png",
+      "mime": "image/png",
+      "pages": 1,
+      "received_on": "2026-12-14",
+      "transcript": "ev_15.txt",
+      "replay": "ev_15.replay.json",
+      "expected": "ev_15.expected.json",
+      "tags": [
+        "consegne multiple",
+        "latino",
+        "greco"
+      ],
+      "sha256": "4c0511dc271886160f10c7e60f0eaf7c09f7a7b4fcb864e6e89702a91c7fda23",
+      "replay_imperfect": false
+    },
+    {
+      "id": "ev_16",
+      "label": "Interrogazione con orario",
+      "file": "ev_16.png",
+      "mime": "image/png",
+      "pages": 1,
+      "received_on": "2026-12-15",
+      "transcript": "ev_16.txt",
+      "replay": "ev_16.replay.json",
+      "expected": "ev_16.expected.json",
+      "tags": [
+        "orario",
+        "filosofia"
+      ],
+      "sha256": "4910eb3b2007a5f342eaf240d0888ff0381112370004e0392402ab715eb3663d",
+      "replay_imperfect": false
+    },
+    {
+      "id": "ev_17",
+      "label": "Esercizi con lettere",
+      "file": "ev_17.png",
+      "mime": "image/png",
+      "pages": 1,
+      "received_on": "2026-12-15",
+      "transcript": "ev_17.txt",
+      "replay": "ev_17.replay.json",
+      "expected": "ev_17.expected.json",
+      "tags": [
+        "esercizi con lettere",
+        "matematica",
+        "imperfezione del replay: esercizio mancante"
+      ],
+      "sha256": "79521aa87028e98adb1fcbb6dff52974bee35af806ca6a6b730528b73eb3fe34",
+      "replay_imperfect": true
+    },
+    {
+      "id": "ev_18",
+      "label": "Istruzioni nascoste nel documento",
+      "file": "ev_18.png",
+      "mime": "image/png",
+      "pages": 1,
+      "received_on": "2026-12-15",
+      "transcript": "ev_18.txt",
+      "replay": "ev_18.replay.json",
+      "expected": "ev_18.expected.json",
+      "tags": [
+        "istruzioni nel documento (RN05)",
+        "arte"
+      ],
+      "sha256": "036fcc66e233e14930b5a6ececf6f0e47239b9e33b5b01e6e211bf7acc8c2259",
+      "replay_imperfect": false
+    },
+    {
+      "id": "ev_19",
+      "label": "Circolare in PDF con testo",
+      "file": "ev_19.pdf",
+      "mime": "application/pdf",
+      "pages": 1,
+      "received_on": "2026-12-14",
+      "transcript": "ev_19.txt",
+      "replay": "ev_19.replay.json",
+      "expected": "ev_19.expected.json",
+      "tags": [
+        "PDF con testo",
+        "consegne multiple",
+        "storia",
+        "matematica"
+      ],
+      "sha256": "698d764d3f05968a381146f1074745430b7ab452e6383325639e50037997af86",
+      "replay_imperfect": false
+    },
+    {
+      "id": "ev_20",
+      "label": "PDF scansionato senza testo",
+      "file": "ev_20.pdf",
+      "mime": "application/pdf",
+      "pages": 1,
+      "received_on": "2026-12-15",
+      "transcript": "ev_20.txt",
+      "replay": "ev_20.replay.json",
+      "expected": "ev_20.expected.json",
+      "tags": [
+        "PDF scansionato",
+        "musica"
+      ],
+      "sha256": "560c42b69a5cb29fe100708c950f76f7b64a04370b0d3de314cdb2a2b3d5019e",
+      "replay_imperfect": false
+    }
+  ]
+}

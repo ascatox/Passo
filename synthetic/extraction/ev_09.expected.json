@@ -1,0 +1,16 @@
+{
+  "case": "ev_09",
+  "note": "Valori attesi scritti a mano dal testo, indipendenti dal replay. Il titolo è testo libero e non viene confrontato.",
+  "items": [
+    {
+      "key": "relazione",
+      "kind": "HOMEWORK",
+      "subject": "Scienze",
+      "due": {
+        "kind": "UNKNOWN"
+      },
+      "pages": null,
+      "exercises": null
+    }
+  ]
+}

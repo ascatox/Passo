@@ -1,0 +1,18 @@
+{
+  "case": "ev_16",
+  "note": "Valori attesi scritti a mano dal testo, indipendenti dal replay. Il titolo è testo libero e non viene confrontato.",
+  "items": [
+    {
+      "key": "interrogazione",
+      "kind": "EXAM",
+      "subject": "Filosofia",
+      "due": {
+        "kind": "KNOWN",
+        "date": "2026-12-18",
+        "time": "10:00"
+      },
+      "pages": null,
+      "exercises": null
+    }
+  ]
+}

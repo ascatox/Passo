@@ -1,0 +1,134 @@
+{
+  "drafts": [
+    {
+      "slot": 0,
+      "kind": {
+        "basis": "EVIDENCE",
+        "value": "EXAM",
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "verifica"
+          }
+        ]
+      },
+      "subject": {
+        "basis": "EVIDENCE",
+        "value": "Storia",
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "Storia"
+          }
+        ]
+      },
+      "title": {
+        "basis": "INFERENCE",
+        "value": "pagine 150–170",
+        "inference_note": "Argomento non scritto",
+        "evidence": []
+      },
+      "due": {
+        "basis": "EVIDENCE",
+        "value": {
+          "kind": "KNOWN",
+          "date": "2026-12-17"
+        },
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "giovedì 17 dicembre 2026"
+          }
+        ]
+      },
+      "pages": {
+        "basis": "EVIDENCE",
+        "value": {
+          "from": 150,
+          "to": 170
+        },
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "pagine 150–170"
+          }
+        ]
+      },
+      "exercises": {
+        "basis": "MISSING",
+        "value": null,
+        "evidence": []
+      },
+      "issues": []
+    },
+    {
+      "slot": 1,
+      "kind": {
+        "basis": "INFERENCE",
+        "value": "HOMEWORK",
+        "inference_note": "Esercizi assegnati",
+        "evidence": []
+      },
+      "subject": {
+        "basis": "EVIDENCE",
+        "value": "Matematica",
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "Matematica"
+          }
+        ]
+      },
+      "title": {
+        "basis": "EVIDENCE",
+        "value": "esercizi 8 e 9",
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "esercizi 8 e 9"
+          }
+        ]
+      },
+      "due": {
+        "basis": "EVIDENCE",
+        "value": {
+          "kind": "KNOWN",
+          "date": "2026-12-18"
+        },
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "venerdì 18 dicembre 2026"
+          }
+        ]
+      },
+      "pages": {
+        "basis": "EVIDENCE",
+        "value": {
+          "from": 230,
+          "to": 230
+        },
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "pagina 230"
+          }
+        ]
+      },
+      "exercises": {
+        "basis": "EVIDENCE",
+        "value": [
+          "8",
+          "9"
+        ],
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "esercizi 8 e 9"
+          }
+        ]
+      },
+      "issues": []
+    }
+  ]
+}

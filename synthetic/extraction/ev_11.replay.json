@@ -1,0 +1,113 @@
+{
+  "drafts": [
+    {
+      "slot": 0,
+      "kind": {
+        "basis": "EVIDENCE",
+        "value": "HOMEWORK",
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "consegnare",
+            "bbox": {
+              "x": 0.4178,
+              "y": 0.4613,
+              "w": 0.1552,
+              "h": 0.0387
+            }
+          }
+        ]
+      },
+      "subject": {
+        "basis": "EVIDENCE",
+        "value": "Fisica",
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "Fisica",
+            "bbox": {
+              "x": 0.0556,
+              "y": 0.2758,
+              "w": 0.0731,
+              "h": 0.029
+            }
+          }
+        ]
+      },
+      "title": {
+        "basis": "EVIDENCE",
+        "value": "esercizi 12 e 13",
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "esercizi 12 e 13",
+            "bbox": {
+              "x": 0.0958,
+              "y": 0.5565,
+              "w": 0.2102,
+              "h": 0.0371
+            }
+          }
+        ]
+      },
+      "due": {
+        "basis": "EVIDENCE",
+        "value": {
+          "kind": "KNOWN",
+          "date": "2026-12-22"
+        },
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "Martedì 22 dicembre 2026",
+            "bbox": {
+              "x": 0.0556,
+              "y": 0.4613,
+              "w": 0.3538,
+              "h": 0.0387
+            }
+          }
+        ]
+      },
+      "pages": {
+        "basis": "EVIDENCE",
+        "value": {
+          "from": 150,
+          "to": 150
+        },
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "pagina 150",
+            "bbox": {
+              "x": 0.3473,
+              "y": 0.5565,
+              "w": 0.1502,
+              "h": 0.0371
+            }
+          }
+        ]
+      },
+      "exercises": {
+        "basis": "EVIDENCE",
+        "value": [
+          "12",
+          "13"
+        ],
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "esercizi 12 e 13",
+            "bbox": {
+              "x": 0.0958,
+              "y": 0.5565,
+              "w": 0.2102,
+              "h": 0.0371
+            }
+          }
+        ]
+      },
+      "issues": []
+    }
+  ]
+}

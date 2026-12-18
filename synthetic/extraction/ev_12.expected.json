@@ -1,0 +1,20 @@
+{
+  "case": "ev_12",
+  "note": "Valori attesi scritti a mano dal testo, indipendenti dal replay. Il titolo è testo libero e non viene confrontato.",
+  "items": [
+    {
+      "key": "verifica",
+      "kind": "EXAM",
+      "subject": "Geografia",
+      "due": {
+        "kind": "KNOWN",
+        "date": "2026-12-18"
+      },
+      "pages": {
+        "from": 60,
+        "to": 72
+      },
+      "exercises": null
+    }
+  ]
+}

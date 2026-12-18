@@ -1,0 +1,99 @@
+{
+  "drafts": [
+    {
+      "slot": 0,
+      "kind": {
+        "basis": "EVIDENCE",
+        "value": "EXAM",
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "interrogazione",
+            "bbox": {
+              "x": 0.4053,
+              "y": 0.4613,
+              "w": 0.1927,
+              "h": 0.0387
+            }
+          }
+        ]
+      },
+      "subject": {
+        "basis": "EVIDENCE",
+        "value": "Storia",
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "Storia",
+            "bbox": {
+              "x": 0.0556,
+              "y": 0.2758,
+              "w": 0.0784,
+              "h": 0.029
+            }
+          }
+        ]
+      },
+      "title": {
+        "basis": "EVIDENCE",
+        "value": "Rinascimento",
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "Rinascimento",
+            "bbox": {
+              "x": 0.1022,
+              "y": 0.5565,
+              "w": 0.1812,
+              "h": 0.0371
+            }
+          }
+        ]
+      },
+      "due": {
+        "basis": "EVIDENCE",
+        "value": {
+          "kind": "KNOWN",
+          "date": "2026-12-21"
+        },
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "Lunedì 21 dicembre 2026",
+            "bbox": {
+              "x": 0.0556,
+              "y": 0.4613,
+              "w": 0.3412,
+              "h": 0.0387
+            }
+          }
+        ]
+      },
+      "pages": {
+        "basis": "EVIDENCE",
+        "value": {
+          "from": 88,
+          "to": 104
+        },
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "pagine 88–104",
+            "bbox": {
+              "x": 0.3004,
+              "y": 0.5565,
+              "w": 0.1975,
+              "h": 0.0371
+            }
+          }
+        ]
+      },
+      "exercises": {
+        "basis": "MISSING",
+        "value": null,
+        "evidence": []
+      },
+      "issues": []
+    }
+  ]
+}
