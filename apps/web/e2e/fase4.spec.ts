@@ -187,6 +187,8 @@ test("B17 · dal piano di Oggi all'esercizio, domanda e nota privata, riepilogo 
   await page.getByLabel("La tua domanda").fill("Perché N diviso kg dà m/s²?");
   await page.getByRole("button", { name: "Salva la domanda" }).press("Enter");
   await page.getByRole("button", { name: "Ho finito questo passaggio" }).press("Enter");
+  // Il fuoco passa al nuovo passaggio: solo dopo si preme il pulsante successivo, come farebbe chi usa la tastiera.
+  await expect(page.getByRole("heading", { name: "Scegli la formula" })).toBeFocused();
   await page.getByRole("button", { name: "Ho finito l'esercizio" }).press("Enter");
   await expect(page.getByRole("heading", { name: "Riepilogo" })).toBeFocused();
 
