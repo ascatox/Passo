@@ -20,7 +20,7 @@ PNG = b"\x89PNG"
 
 
 def build_household(stack: Stack, actor: str) -> dict[str, str]:
-    """Crea in una famiglia una risorsa per tipo: fonte, import, bozza, impegno, conflitto, prova, profilo."""
+    """Crea in una famiglia una risorsa per tipo: fonte, import, bozza, impegno, conflitto, prova, profilo, piano."""
     h = stack.login(actor)
     trial = stack.api.post("/v1/trials", json={"caseId": CASE_A, "method": "ASSISTED", "orderIndex": 1},
                            headers={**h, "Idempotency-Key": new_key()}).json()
@@ -36,9 +36,14 @@ def build_household(stack: Stack, actor: str) -> dict[str, str]:
                               json={"otherId": second["commitment"]["id"]},
                               headers={**h, "Idempotency-Key": new_key()}).json()["conflict"]
     me = stack.api.get("/v1/me", headers=h).json()
-    return {"source_id": exam["sourceId"], "import_id": view["id"], "draft_id": hw["id"],
+    pid = me["profiles"][0]["id"]
+    stack.api.put(f"/v1/profiles/{pid}/availability", headers={**h, "If-Match": "1"},
+                  json={"slots": [{"weekday": 1, "start": "15:00", "end": "17:00", "kind": "AVAILABLE"}]})
+    plan = stack.api.post(f"/v1/profiles/{pid}/plans/2026-12-14/proposals", headers={**h, "Idempotency-Key": new_key()},
+                          json={"items": [{"commitmentId": first["commitment"]["id"], "minutes": 25}]}).json()
+    return {"plan_id": plan["id"], "seq": "1","source_id": exam["sourceId"], "import_id": view["id"], "draft_id": hw["id"],
             "commitment_id": first["commitment"]["id"], "other_id": second["commitment"]["id"],
-            "conflict_id": conflict["id"], "trial_id": trial["id"], "profile_id": me["profiles"][0]["id"]}
+            "conflict_id": conflict["id"], "trial_id": trial["id"], "profile_id": pid}
 
 
 def snapshot(stack: Stack) -> list:
@@ -51,7 +56,9 @@ def snapshot(stack: Stack) -> list:
                                                            FROM app.student_profile) t),
                   (SELECT json_agg(t ORDER BY t.id) FROM (SELECT id, ended_at FROM lab.import_trial) t),
                   (SELECT json_agg(t ORDER BY t.commitment_id) FROM (SELECT commitment_id, deadline, version
-                                                                     FROM app.work_item) t)"""
+                                                                     FROM app.work_item) t),
+                  (SELECT json_agg(t ORDER BY t.id) FROM (SELECT id, status, version FROM app.plan) t),
+                  (SELECT json_agg(t ORDER BY t.plan_id, t.seq) FROM (SELECT plan_id, seq, state FROM app.plan_block) t)"""
     return list(owner_query(stack.owner_dsn, q)[0])
 
 
@@ -78,6 +85,14 @@ CALLS: list[tuple[str, str, dict | None, dict[str, str]]] = [
     ("GET", "/v1/profiles/{profile_id}/availability", None, {}),
     ("PUT", "/v1/profiles/{profile_id}/availability", {"slots": []}, {"If-Match": "1"}),
     ("GET", "/v1/profiles/{profile_id}/availability/{day}", None, {}),
+    ("GET", "/v1/profiles/{profile_id}/plans/{day}", None, {}),
+    ("POST", "/v1/profiles/{profile_id}/plans/{day}/proposals",
+     {"items": [{"commitmentId": "{commitment_id}", "minutes": 20}]}, {}),
+    ("POST", "/v1/profiles/{profile_id}/plans/{day}/replan", {"now": "16:00"}, {}),
+    ("GET", "/v1/plans/{plan_id}", None, {}),
+    ("POST", "/v1/plans/{plan_id}/accept", None, {}),
+    ("POST", "/v1/plans/{plan_id}/reject", None, {}),
+    ("PATCH", "/v1/plans/{plan_id}/blocks/{seq}", {"state": "SKIPPED"}, {"If-Match": "1"}),
 ]
 NOT_HOUSEHOLD_SCOPED = {"/v1/catalog/{case_id}/image", "/v1/catalog/{case_id}/transcript"}  # catalogo sintetico
 
