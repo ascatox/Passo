@@ -7,6 +7,7 @@ import { Header, type View } from "./components/Header";
 import { ImportScreen } from "./components/ImportScreen";
 import { LoginScreen } from "./components/LoginScreen";
 import { ProfileScreen } from "./components/ProfileScreen";
+import { SourcesScreen } from "./components/SourcesScreen";
 import { prefetchContent, type StartContext, StudyScreen } from "./components/StudyScreen";
 import { TodayScreen } from "./components/TodayScreen";
 
@@ -112,8 +113,9 @@ export function App() {
       }} />;
     } else if (view === "study" && profile) {
       content = <StudyScreen key={profile.id} userId={session.userId} profileId={profile.id} start={studyStart}
-        onStartUsed={() => setStudyStart(null)} onToday={() => go("today")} />;
+        onStartUsed={() => setStudyStart(null)} onToday={() => go("today")} onSources={() => go("sources")} />;
     }
+    else if (view === "sources") content = <SourcesScreen />;
     else if (view === "profile" && profile) {
       content = <ProfileScreen profile={profile} onSaved={(p) => {
         setMe({ ...me, profiles: me.profiles.map((x) => (x.id === p.id ? p : x)) });

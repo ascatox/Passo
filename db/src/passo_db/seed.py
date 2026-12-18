@@ -50,6 +50,17 @@ def load_catalog() -> list[dict]:
     return catalog["cases"]
 
 
+def load_materials() -> list[dict]:
+    """Materiali di studio sintetici (Fase 5): gli unici file che si possono caricare come fonti."""
+    mat = synthetic_dir() / "materials"
+    catalog = json.loads((mat / "materials.json").read_text(encoding="utf-8"))
+    for m in catalog["materials"]:
+        digest = hashlib.sha256((mat / m["file"]).read_bytes()).hexdigest()
+        if digest != m["sha256"]:
+            raise SystemExit(f"hash del materiale {m['id']} diverso dal catalogo: rifiuto il seed")
+    return catalog["materials"]
+
+
 def seed(dsn: str | None = None) -> dict[str, dict[str, int]]:
     stats: dict[str, dict[str, int]] = {}
 
@@ -57,6 +68,7 @@ def seed(dsn: str | None = None) -> dict[str, dict[str, int]]:
         stats.setdefault(table, {"inserted": 0, "updated": 0, "unchanged": 0})[outcome] += 1
 
     cases = load_catalog()
+    materials = load_materials()
     with psycopg.connect(dsn or owner_dsn()) as conn, conn.cursor() as cur:
         for hid, slug, label in HOUSEHOLDS:
             count("app.household", _upsert(cur, """
@@ -96,6 +108,24 @@ def seed(dsn: str | None = None) -> dict[str, dict[str, int]]:
                   excluded.sha256, excluded.received_on, excluded.transcript, excluded.expected)
                 RETURNING (xmax = 0)""".replace("lab.synthetic_catalog\n", "lab.synthetic_catalog AS s\n", 1),
                 params))
+        for m in materials:
+            params = (m["id"], m["label"], m["file"], m["mime"], m["pages"], m["sha256"], m["received_on"],
+                      m["printed_from"], m["subject"], m["size"])
+            count("lab.synthetic_catalog", _upsert(cur, """
+                INSERT INTO lab.synthetic_catalog AS s
+                  (id, label, file_name, mime, page_count, sha256, received_on, purpose, printed_from, subject,
+                   size_bytes)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, 'MATERIAL', %s, %s, %s)
+                ON CONFLICT (id) DO UPDATE SET label = excluded.label, file_name = excluded.file_name,
+                  mime = excluded.mime, page_count = excluded.page_count, sha256 = excluded.sha256,
+                  received_on = excluded.received_on, printed_from = excluded.printed_from,
+                  subject = excluded.subject, size_bytes = excluded.size_bytes
+                WHERE (s.label, s.file_name, s.mime, s.page_count, s.sha256, s.received_on, s.printed_from,
+                       s.subject, s.size_bytes)
+                  IS DISTINCT FROM (excluded.label, excluded.file_name, excluded.mime, excluded.page_count,
+                  excluded.sha256, excluded.received_on, excluded.printed_from, excluded.subject,
+                  excluded.size_bytes)
+                RETURNING (xmax = 0)""", params))
     return stats
 
 

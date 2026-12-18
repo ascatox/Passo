@@ -129,6 +129,7 @@ class Commitment(ApiModel):
     version: int = 1
     profile_id: UUID | None = None
     source_id: UUID | None = None
+    source_deleted: bool = Field(default=False, description="La fonte è stata eliminata: l'impegno confermato resta")
 
 
 class ConfirmResult(ApiModel):
@@ -552,6 +553,7 @@ class HelpKind(StrEnum):
     FORMULA = "FORMULA"
     EXAMPLE = "EXAMPLE"
     HUMAN = "HUMAN"
+    AI_HINT = "AI_HINT"  # indizio dal materiale dello studente, con fonte (B16). Richiede la rete
 
 
 class StudyStep(ApiModel):
@@ -580,6 +582,14 @@ class Exercise(ApiModel):
     steps: list[StudyStep]
     content_version: str
     reviewed: bool = Field(description="Rivisto da un tutor. Falso finché la revisione non c'è")
+
+
+class AiHelpStatus(StrEnum):
+    OK = "OK"  # indizio con almeno una citazione verificata
+    NO_SOURCE = "NO_SOURCE"  # nessun estratto pertinente: nessuna chiamata al modello
+    UNAVAILABLE = "UNAVAILABLE"  # modello in timeout, non raggiungibile o budget esaurito
+    INVALID = "INVALID"  # risposta scartata: citazione inesistente, risultato del problema, formato
+    SOURCE_DELETED = "SOURCE_DELETED"  # la fonte citata è stata eliminata durante la richiesta
 
 
 class SessionState(StrEnum):
@@ -622,6 +632,8 @@ class SessionEventIn(ApiModel):
     note_id: UUID | None = None
     note_kind: NoteKind | None = None
     body: Annotated[str, Field(max_length=1000)] | None = None
+    source_ids: list[UUID] | None = Field(default=None, max_length=3,
+                                          description="Nota derivata da un indizio: fonti citate (B19)")
 
 
 class SessionEventsIn(ApiModel):
@@ -646,6 +658,15 @@ class SessionNote(ApiModel):
     kind: NoteKind
     body: str
     updated_at: datetime
+    source_ids: list[UUID] = Field(default_factory=list, description="Fonti da cui deriva: si elimina con loro")
+
+
+class AiHelpRef(ApiModel):
+    """Indizio con fonte già chiesto: solo riferimenti, il testo si rilegge dal server (mai in cache)."""
+
+    request_id: UUID
+    step_id: str
+    status: AiHelpStatus
 
 
 class SessionView(ApiModel):
@@ -667,12 +688,17 @@ class SessionView(ApiModel):
     last_event_at: datetime
     completed_at: datetime | None
     events: int
+    source_ids: list[UUID] = Field(default_factory=list, description="Materiali scelti per la sessione (RF14)")
+    ai_helps: list[AiHelpRef] = Field(default_factory=list)
+    revision: int = Field(default=0, description="Cresce quando il server toglie dati derivati da una fonte "
+                                                 "eliminata: il client scarta la copia in cache")
 
 
 class SessionEventsResult(ApiModel):
     accepted: int
     duplicates: int
     ignored: int = Field(description="Eventi registrati ma senza effetto (es. passaggio già fatto)")
+    rejected: int = Field(default=0, description="Eventi scartati perché citano una fonte eliminata (B19)")
     session: SessionView
 
 
@@ -711,6 +737,180 @@ class SummaryView(ApiModel):
     audience: SummaryAudience
     title: str
     items: list[SummaryItem]
+    created_at: datetime
+
+
+# --- Fonti (Fase 5: B15, B16, B19) --------------------------------------------
+
+
+class SourceStatus(StrEnum):
+    PENDING_UPLOAD = "PENDING_UPLOAD"
+    READY = "READY"
+    REJECTED = "REJECTED"
+
+
+class SourceOrigin(StrEnum):
+    CATALOG = "CATALOG"  # creata da un import del catalogo
+    UPLOAD = "UPLOAD"  # caricata e verificata
+
+
+class TextOrigin(StrEnum):
+    DOCUMENT_TEXT = "DOCUMENT_TEXT"  # strato di testo del PDF
+    OCR = "OCR"  # non disponibile (B18b rinviato)
+    NONE = "NONE"  # immagine senza testo: non si può cercare né citare
+
+
+class SourceMime(StrEnum):
+    PNG = "image/png"
+    JPEG = "image/jpeg"
+    PDF = "application/pdf"
+
+
+class MaterialItem(ApiModel):
+    """Materiale sintetico del catalogo chiuso, scaricabile per provare il caricamento."""
+
+    material_id: str
+    label: str
+    subject: str | None
+    mime: SourceMime
+    pages: int
+    size: int
+    file_url: str
+
+
+class SourcePage(ApiModel):
+    page_number: int = Field(description="Posizione nel file, da 1. Diversa dal numero stampato")
+    printed_number: int | None = Field(description="Numero stampato sulla pagina, se noto")
+    text_origin: TextOrigin
+
+
+class SourceView(ApiModel):
+    id: UUID
+    origin: SourceOrigin
+    status: SourceStatus
+    label: str
+    subject: str | None
+    mime: SourceMime
+    page_count: int
+    pages: list[SourcePage]
+    reject_code: ErrorCode | None = None
+    created_at: datetime
+    ready_at: datetime | None
+
+
+class UploadRequest(ApiModel):
+    mime: Annotated[str, Field(max_length=100)]
+    size: int = Field(ge=1, description="Byte dichiarati. Il server li ricontrolla sull'oggetto")
+    sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+
+
+class UploadTicket(ApiModel):
+    source: SourceView
+    upload_url: str | None = Field(description="PUT dei byte, firmato e breve. Nullo se il file è già una fonte")
+    expires_at: datetime | None
+
+
+class PageLink(ApiModel):
+    url: str = Field(description="URL firmato, valido 60 s. Dopo l'eliminazione della fonte risponde 404")
+    expires_at: datetime
+    mime: SourceMime
+    page_number: int
+    printed_number: int | None
+    text_origin: TextOrigin
+    text: str | None = Field(description="Testo della pagina, se il file ne ha uno")
+
+
+class DeletionImpact(ApiModel):
+    """Cosa sparisce e cosa resta eliminando una fonte (RF11), prima di confermare."""
+
+    source_id: UUID
+    label: str
+    pages: int
+    excerpts: int
+    drafts_removed: int
+    commitments_kept: int = Field(description="Impegni già confermati: restano con la nota «fonte eliminata»")
+    imports_cancelled: int
+    hints_removed: int
+    notes_removed: int = Field(description="Note salvate da un indizio di questa fonte")
+    summaries_removed: int
+    sessions_unlinked: int
+
+
+class SessionSourcesPut(ApiModel):
+    source_ids: list[UUID] = Field(max_length=10)
+
+
+class SearchHit(ApiModel):
+    source_id: UUID
+    source_label: str
+    page_number: int
+    printed_number: int | None
+    text: str
+
+
+class SearchResult(ApiModel):
+    query: str
+    searched_sources: int
+    hits: list[SearchHit]
+
+
+class HelpRequest(ApiModel):
+    request_id: UUID = Field(description="Generato dal client: ripetere la richiesta non chiama di nuovo il modello")
+    step_id: Annotated[str, Field(max_length=40)]
+
+
+class Citation(ApiModel):
+    source_id: UUID
+    source_label: str
+    page_number: int
+    printed_number: int | None
+    quote: str
+
+
+class MissingReason(StrEnum):
+    NO_SOURCE_SELECTED = "NO_SOURCE_SELECTED"  # nessun materiale scelto per la sessione
+    TEXT_NOT_AVAILABLE = "TEXT_NOT_AVAILABLE"  # solo immagini senza testo (nessun OCR)
+    PAGES_NOT_UPLOADED = "PAGES_NOT_UPLOADED"  # pagine citate dal compito e non caricate
+    NO_RELEVANT_EXCERPT = "NO_RELEVANT_EXCERPT"  # testo presente ma niente di pertinente al passaggio
+
+
+class PrintedRange(ApiModel):
+    from_: int = Field(alias="from")
+    to: int
+
+
+class MissingItem(ApiModel):
+    reason: MissingReason
+    printed_pages: PrintedRange | None = None
+
+
+class AiHelp(ApiModel):
+    status: AiHelpStatus
+    text: str | None = None
+    citations: list[Citation] = Field(default_factory=list)
+    missing: list[MissingItem] = Field(default_factory=list)
+
+
+class CuratedHelp(ApiModel):
+    kind: HelpKind
+    text: str
+    provenance: Literal["PASSO_CURATED"] = "PASSO_CURATED"
+    label: str = "Scheda Passo, non dal tuo libro"
+
+
+class HelpAction(StrEnum):
+    UPLOAD_PAGE = "UPLOAD_PAGE"
+    SHOW_CURATED = "SHOW_CURATED"
+    ASK_TUTOR = "ASK_TUTOR"
+    RETRY = "RETRY"
+
+
+class HelpResponse(ApiModel):
+    request_id: UUID
+    step_id: str
+    curated: CuratedHelp = Field(description="Sempre presente e distinto dall'indizio con fonte")
+    ai: AiHelp
+    actions: list[HelpAction]
     created_at: datetime
 
 

@@ -15,6 +15,7 @@
           "id": "dati",
           "title": "Trova i dati",
           "prompt": "Scrivi la massa e la forza, ciascuna con la sua unità di misura.",
+          "search": ["newton", "forza", "unità di misura", "massa", "chilogrammi"],
           "helps": {
             "REPHRASE": "Cerca nel testo i due numeri. Accanto a ciascuno c'è un'unità: N oppure kg. Scrivili così: m = … kg, F = … N.",
             "HINT": "Quale grandezza si misura in newton?",
@@ -26,6 +27,7 @@
           "id": "formula",
           "title": "Scegli la formula",
           "prompt": "Quale legge collega forza, massa e accelerazione? Scrivila.",
+          "search": ["seconda legge", "dinamica", "forza", "massa", "accelerazione"],
           "helps": {
             "REPHRASE": "Ti serve una relazione con tre grandezze: forza, massa e accelerazione. Due le conosci, una la cerchi.",
             "HINT": "È la seconda legge della dinamica, quella di Newton.",
@@ -37,6 +39,7 @@
           "id": "calcolo",
           "title": "Ricava l'accelerazione e calcola",
           "prompt": "Ricava a dalla formula, poi inserisci i numeri con le unità e fai il calcolo.",
+          "search": ["formule inverse", "ricavare", "accelerazione", "massa"],
           "helps": {
             "REPHRASE": "Devi lasciare da sola la a. Poi sostituisci forza e massa con i tuoi dati.",
             "HINT": "Se F = m × a, per trovare a dividi entrambi i membri per la massa.",
@@ -48,6 +51,7 @@
           "id": "controllo",
           "title": "Controlla il risultato",
           "prompt": "Il risultato ha l'unità giusta? È ragionevole rispetto ai dati?",
+          "search": ["controllare", "risultato", "unità", "calcolo al contrario"],
           "helps": {
             "REPHRASE": "Guarda l'unità che hai scritto vicino al risultato e chiediti se è quella di un'accelerazione.",
             "HINT": "L'accelerazione si misura in metri al secondo quadrato. Prova a rifare il calcolo al contrario: massa per accelerazione deve dare la forza di partenza.",
@@ -70,6 +74,7 @@
           "id": "dati",
           "title": "Trova i dati",
           "prompt": "Scrivi la massa e l'accelerazione, ciascuna con la sua unità di misura.",
+          "search": ["chilogrammi", "massa", "unità di misura", "accelerazione"],
           "helps": {
             "REPHRASE": "Nel testo ci sono due numeri con le loro unità: kg e m/s². Scrivili come m = … e a = ….",
             "HINT": "Quale grandezza si misura in chilogrammi?",
@@ -81,6 +86,7 @@
           "id": "formula",
           "title": "Scegli la formula",
           "prompt": "Quale legge collega forza, massa e accelerazione? Scrivila.",
+          "search": ["seconda legge", "dinamica", "forza", "massa", "accelerazione"],
           "helps": {
             "REPHRASE": "Conosci massa e accelerazione e cerchi la forza: serve la legge che le lega tutte e tre.",
             "HINT": "È la seconda legge della dinamica, quella di Newton.",
@@ -92,6 +98,7 @@
           "id": "calcolo",
           "title": "Calcola la forza",
           "prompt": "Inserisci i numeri con le unità nella formula e fai il calcolo.",
+          "search": ["prodotto", "massa", "accelerazione", "forza"],
           "helps": {
             "REPHRASE": "La forza è già da sola nella formula: ti basta moltiplicare i due dati.",
             "HINT": "Moltiplica la massa per l'accelerazione e ricordati l'unità del risultato.",
@@ -103,6 +110,7 @@
           "id": "controllo",
           "title": "Controlla il risultato",
           "prompt": "Il risultato ha l'unità giusta? È ragionevole rispetto ai dati?",
+          "search": ["controllare", "risultato", "unità", "calcolo al contrario"],
           "helps": {
             "REPHRASE": "Guarda l'unità del risultato: è quella di una forza?",
             "HINT": "La forza si misura in newton. Prova al contrario: forza diviso massa deve dare l'accelerazione di partenza.",
@@ -125,6 +133,7 @@
           "id": "dati",
           "title": "Trova i dati",
           "prompt": "Scrivi la forza e l'accelerazione, ciascuna con la sua unità di misura.",
+          "search": ["metri al secondo quadrato", "accelerazione", "unità di misura", "forza"],
           "helps": {
             "REPHRASE": "Nel testo ci sono due numeri con le loro unità: N e m/s². Scrivili come F = … e a = ….",
             "HINT": "Quale grandezza si misura in metri al secondo quadrato?",
@@ -136,6 +145,7 @@
           "id": "formula",
           "title": "Scegli la formula",
           "prompt": "Quale legge collega forza, massa e accelerazione? Scrivila.",
+          "search": ["seconda legge", "dinamica", "forza", "massa", "accelerazione"],
           "helps": {
             "REPHRASE": "Conosci forza e accelerazione e cerchi la massa: serve la legge che le lega tutte e tre.",
             "HINT": "È la seconda legge della dinamica, quella di Newton.",
@@ -147,6 +157,7 @@
           "id": "calcolo",
           "title": "Ricava la massa e calcola",
           "prompt": "Ricava m dalla formula, poi inserisci i numeri con le unità e fai il calcolo.",
+          "search": ["formule inverse", "ricavare", "massa", "accelerazione"],
           "helps": {
             "REPHRASE": "Devi lasciare da sola la m. Poi sostituisci forza e accelerazione con i tuoi dati.",
             "HINT": "Se F = m × a, per trovare m dividi entrambi i membri per l'accelerazione.",
@@ -158,6 +169,7 @@
           "id": "controllo",
           "title": "Controlla il risultato",
           "prompt": "Il risultato ha l'unità giusta? È ragionevole rispetto ai dati?",
+          "search": ["controllare", "risultato", "unità", "calcolo al contrario"],
           "helps": {
             "REPHRASE": "Guarda l'unità del risultato: è quella di una massa?",
             "HINT": "La massa si misura in chilogrammi. Prova al contrario: massa per accelerazione deve dare la forza di partenza.",

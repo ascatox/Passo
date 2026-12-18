@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryStore } from "./offline";
-import { flush, record } from "./studySync";
+import { flush, newer, record } from "./studySync";
 
 vi.mock("../api/auth", () => ({ accessToken: async () => "t", sessionRejected: () => undefined }));
 
@@ -38,5 +38,17 @@ describe("coda degli eventi di sessione", () => {
     vi.stubGlobal("fetch", vi.fn(async () => respond(404, { status: 404, code: "NOT_FOUND", title: "x" })));
     expect(await flush("u1", { store })).toMatchObject({ offline: false, pending: 0 });
     expect(await store.queued("u2")).toHaveLength(1);
+  });
+});
+
+describe("quale vista della sessione è più recente", () => {
+  const v = (revision: number, events: number) => ({ revision, events }) as never;
+  it("una revisione più alta vince anche con meno eventi (fonte eliminata)", () => {
+    expect(newer(v(2, 5), v(1, 7))).toBe(true);
+    expect(newer(v(1, 9), v(2, 5))).toBe(false);
+  });
+  it("a parità di revisione contano gli eventi", () => {
+    expect(newer(v(0, 6), v(0, 5))).toBe(true);
+    expect(newer(v(0, 4), v(0, 5))).toBe(false);
   });
 });

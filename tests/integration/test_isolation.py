@@ -92,39 +92,39 @@ def test_runtime_roles_do_not_bypass_rls(owner_dsn: str) -> None:
                                   "WHERE rolname IN ('passo_core', 'passo_worker')")
     assert len(rows) == 2 and all(not r[1] and not r[2] for r in rows)
     owners = owner_query(owner_dsn, "SELECT DISTINCT tableowner FROM pg_tables "
-                                    "WHERE schemaname IN ('app', 'ingest', 'lab')")
+                                    "WHERE schemaname IN ('app', 'ingest', 'lab', 'search')")
     assert {o[0] for o in owners}.isdisjoint({"passo_core", "passo_worker"})
     forced = owner_query(owner_dsn, "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
-                                    "WHERE n.nspname IN ('app', 'ingest', 'lab') AND c.relkind = 'r' "
+                                    "WHERE n.nspname IN ('app', 'ingest', 'lab', 'search') AND c.relkind = 'r' "
                                     "AND NOT (c.relrowsecurity AND c.relforcerowsecurity) "
                                     "AND c.relname <> 'synthetic_catalog'")
     assert forced == []
 
 
 def test_s1_09_default_privileges(owner_dsn: str) -> None:
-    """Nessun oggetto di app, ingest, lab è accessibile a PUBLIC, anon o authenticated."""
+    """Nessun oggetto di app, ingest, lab, search è accessibile a PUBLIC, anon o authenticated."""
     leaks = owner_query(owner_dsn, """
         WITH roles(r) AS (VALUES ('anon'), ('authenticated'), ('public_probe'))
         SELECT 'table', n.nspname || '.' || c.relname, r FROM pg_class c
           JOIN pg_namespace n ON n.oid = c.relnamespace, roles
-         WHERE n.nspname IN ('app', 'ingest', 'lab') AND c.relkind IN ('r', 'v', 'S')
+         WHERE n.nspname IN ('app', 'ingest', 'lab', 'search') AND c.relkind IN ('r', 'v', 'S')
            AND r <> 'public_probe'
            AND (has_table_privilege(r, c.oid, 'SELECT') OR has_table_privilege(r, c.oid, 'INSERT')
                 OR has_table_privilege(r, c.oid, 'UPDATE') OR has_table_privilege(r, c.oid, 'DELETE'))
         UNION ALL
         SELECT 'function', p.oid::regprocedure::text, r FROM pg_proc p
           JOIN pg_namespace n ON n.oid = p.pronamespace, roles
-         WHERE n.nspname IN ('app', 'ingest', 'lab') AND r <> 'public_probe'
+         WHERE n.nspname IN ('app', 'ingest', 'lab', 'search') AND r <> 'public_probe'
            AND has_function_privilege(r, p.oid, 'EXECUTE')
         UNION ALL
         SELECT 'function-public', p.oid::regprocedure::text, 'PUBLIC' FROM pg_proc p
           JOIN pg_namespace n ON n.oid = p.pronamespace
-         WHERE n.nspname IN ('app', 'ingest', 'lab')
+         WHERE n.nspname IN ('app', 'ingest', 'lab', 'search')
            AND EXISTS (SELECT 1 FROM aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
                         WHERE a.grantee = 0 AND a.privilege_type = 'EXECUTE')
         UNION ALL
         SELECT 'schema', nspname, r FROM pg_namespace, roles
-         WHERE nspname IN ('app', 'ingest', 'lab') AND r <> 'public_probe' AND has_schema_privilege(r, oid, 'USAGE')
+         WHERE nspname IN ('app', 'ingest', 'lab', 'search') AND r <> 'public_probe' AND has_schema_privilege(r, oid, 'USAGE')
     """)
     assert leaks == []
 

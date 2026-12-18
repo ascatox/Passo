@@ -1,4 +1,4 @@
-# Passo · comandi (Sprint 1, Fasi 2–4, solo locale).
+# Passo · comandi (Sprint 1, Fasi 2–5, solo locale).
 # Prerequisiti: Docker con Compose v2 e make. Per check/test/e2e anche uv e Node 22.
 SHELL := /bin/bash
 -include .env
@@ -37,7 +37,7 @@ seed: ## Famiglie, profili, catalogo e account di prova in Supabase Auth locale 
 reset-trials: ## Azzera prove, bozze, impegni, piani e sessioni di una famiglia: make reset-trials HOUSEHOLD=fam-1
 	$(COMPOSE) run --rm migrate python -m passo_db.reset $(HOUSEHOLD)
 
-demo-fault: ## Guasto simulato nel replay: make demo-fault FAULT=TIMEOUT CASE=case_7f3a ATTEMPT=1
+demo-fault: ## Guasto simulato nel replay: make demo-fault FAULT=TIMEOUT CASE=case_7f3a ATTEMPT=1 (CASE=hint per gli indizi)
 	@mkdir -p var/fault
 	@echo '$(CASE) $(ATTEMPT) $(FAULT)' >> var/fault/replay-scenario.txt
 	@echo "Scenario attivo:" && cat var/fault/replay-scenario.txt

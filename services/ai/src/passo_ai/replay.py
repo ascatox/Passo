@@ -27,6 +27,18 @@ from passo_contracts.extraction import (
     Usage,
     validate_extraction,
 )
+from passo_contracts.hint import (
+    HINT_SCHEMA_VERSION,
+    HintCitation,
+    HintEnvelope,
+    HintMeta,
+    HintOutput,
+    HintRejected,
+    HintRequest,
+    HintStatus,
+    squash,
+    validate_hint,
+)
 
 log = logging.getLogger("passo.ai.replay")
 
@@ -77,10 +89,14 @@ class ReplayAdapter:
     def __init__(self, synthetic_dir: Path, scenario: Scenario, timeout_delay_ms: int = 0) -> None:
         catalog = json.loads((synthetic_dir / "catalog.json").read_text(encoding="utf-8"))
         self.by_hash = {c["sha256"]: ReplayCase(c["id"], synthetic_dir / c["replay"]) for c in catalog["cases"]}
+        hints_file = synthetic_dir / "hints.replay.json"
+        self.hints: dict[str, dict] = (json.loads(hints_file.read_text(encoding="utf-8"))["hints"]
+                                       if hints_file.exists() else {})
         self.scenario = scenario
         self.timeout_delay_ms = timeout_delay_ms
         self._lock = threading.Lock()
         self.calls = 0
+        self.hint_calls = 0
 
     async def extract(self, req: ExtractRequest) -> ExtractResponse:
         with self._lock:
@@ -107,6 +123,35 @@ class ReplayAdapter:
         meta = ExtractMeta(schema_version=SCHEMA_VERSION, mode=self.mode, attempt=req.attempt, latency_ms=None,
                            usage=Usage(cost_known=True, cost_eur=0.0))
         return ExtractResponse(result=result, meta=meta)
+
+    async def hint(self, req: HintRequest) -> HintEnvelope:
+        """Indizio registrato per il passaggio. Cita la frase solo se sta in un estratto ricevuto; altrimenti la
+        attribuisce al primo estratto, come farebbe un modello che inventa: il core la scarta (RN05).
+        Scenario di guasto con caseId «hint» (make demo-fault CASE=hint FAULT=TIMEOUT)."""
+        with self._lock:
+            self.hint_calls += 1
+        outcome = self.scenario.outcome("hint", 1)
+        if outcome == "TIMEOUT":
+            await asyncio.sleep(min(self.timeout_delay_ms, 5000) / 1000)
+            raise AdapterError(ErrorCode.TIMEOUT)
+        if outcome == "BUDGET_EXCEEDED":
+            raise AdapterError(ErrorCode.BUDGET_EXCEEDED)
+        fixture = self.hints.get(f"{req.step.exercise_id}/{req.step.id}")
+        if fixture is None:
+            output = HintOutput(status=HintStatus.REFUSED_SOLUTION, text="", citations=[])
+        else:
+            quote = fixture["quote"]
+            excerpt = next((e for e in req.excerpts if squash(quote) in squash(e.text)), req.excerpts[0])
+            text = fixture["text"] if outcome != "INVALID_RESPONSE" else f"{fixture['text']} {req.forbidden[0]}"
+            output = HintOutput(status=HintStatus.OK, text=text[:400],
+                                citations=[HintCitation(excerpt_id=excerpt.excerpt_id, quote=quote)])
+        try:
+            validate_hint(output, req)  # stessa verifica del core: qui solo per il registro dei motivi
+        except HintRejected as exc:
+            log.info("indizio registrato non valido: %s", exc.reason)
+        meta = HintMeta(schema_version=HINT_SCHEMA_VERSION, mode=self.mode, latency_ms=None,
+                        usage=Usage(cost_known=True, cost_eur=0.0))
+        return HintEnvelope(output=output, meta=meta)
 
     @staticmethod
     def _corrupt(payload: dict) -> dict:

@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "note": "Materiali di studio sintetici (scopo MATERIAL). Solo questi file si possono caricare come fonti. Nessun testo di libri reali, nessun dato personale.",
+  "materials": [
+    {
+      "id": "mat_dyn5",
+      "label": "Scheda sintetica · Dinamica (pp. 125–126)",
+      "file": "scheda-dinamica.pdf",
+      "mime": "application/pdf",
+      "pages": 2,
+      "printed_from": 125,
+      "subject": "Fisica",
+      "received_on": "2026-12-18",
+      "size": 2222,
+      "sha256": "ee0ce1de2327c59bb9e3abe0d0ac2420bb7c40a18d74aff0c72eda2f2b1fff07"
+    },
+    {
+      "id": "mat_p127",
+      "label": "Pagina fotografata sintetica (p. 127)",
+      "file": "pagina-127.png",
+      "mime": "image/png",
+      "pages": 1,
+      "printed_from": 127,
+      "subject": "Fisica",
+      "received_on": "2026-12-18",
+      "size": 13031,
+      "sha256": "fb316ae8ca72a0bab99727cbafdcebf3a54f41732a52a1627d35e373e5c3582c"
+    },
+    {
+      "id": "mat_sto1",
+      "label": "Appunti sintetici · Storia",
+      "file": "appunti-storia.pdf",
+      "mime": "application/pdf",
+      "pages": 1,
+      "printed_from": null,
+      "subject": "Storia",
+      "received_on": "2026-12-18",
+      "size": 1291,
+      "sha256": "63cf3a88686d701dd820bdfe4abe1e12579e44aab053ba5675b0a96fd1d114f4"
+    }
+  ]
+}

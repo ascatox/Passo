@@ -40,6 +40,8 @@ class Settings:
     ai_timeout_s: float = field(default_factory=lambda: float(os.environ.get("PASSO_AI_TIMEOUT_S", "20")))
     poll_s: float = field(default_factory=lambda: float(os.environ.get("PASSO_WORKER_POLL_S", "1")))
     max_attempts: int = field(default_factory=lambda: int(os.environ.get("PASSO_MAX_ATTEMPTS", "3")))
+    # Sweeper delle fonti (B19, §3.5): ogni ora, e all'avvio.
+    sweep_interval_s: float = field(default_factory=lambda: float(os.environ.get("PASSO_SWEEP_INTERVAL_S", "3600")))
 
 
 @dataclass
@@ -163,10 +165,25 @@ class Worker:
         except (ValueError, KeyError, TypeError, ValidationError):
             return "INVALID_RESPONSE", None, None
 
+    def sweep(self) -> dict:
+        """Prenotazioni di caricamento scadute, oggetti rimasti di fonti eliminate, job su fonti eliminate.
+        Lo fa il core (unico a scrivere e a vedere i file): il worker gli dà solo il ritmo."""
+        r = self.core.post("/internal/v1/sweep", headers=self.headers)
+        r.raise_for_status()
+        return r.json()
+
     def run_forever(self) -> None:
         log.info("worker avviato (vt=%ss)", self.s.vt_s)
         waiting_logged = False
+        next_sweep = 0.0
         while True:
+            if time.monotonic() >= next_sweep:
+                try:
+                    self.sweep()
+                    next_sweep = time.monotonic() + self.s.sweep_interval_s
+                except httpx.HTTPError as exc:
+                    log.warning("sweeper non riuscito: %s", type(exc).__name__)
+                    next_sweep = time.monotonic() + 30
             if not self.ready():
                 if not waiting_logged:
                     log.info("in attesa delle migrazioni: nessun job elaborato")

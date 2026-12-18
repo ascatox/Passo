@@ -5,13 +5,15 @@ Assistente allo studio per ragazzi di 11–19 anni. Questo repository contiene l
 locale e isolamento tra famiglie, profilo e disponibilità, agenda con conflitti tra fonti, ritagli di
 evidenza) e la **Fase 3** (planner deterministico del giorno, vista Oggi con piano accettato esplicitamente,
 riordino, rifiuto e ripianificazione dopo un ritardo) e la **Fase 4** (studio guidato a passaggi con aiuti curati,
-pausa e ripresa anche senza rete, riepilogo selettivo). Tutto solo in locale, con estrazione in **replay**: nessuna chiamata a servizi AI a pagamento,
+pausa e ripresa anche senza rete, riepilogo selettivo) e la **Fase 5** (materiali sintetici caricati e verificati,
+indizio con fonte citata o rifiuto senza evidenza, eliminazione completa). Tutto solo in locale, con estrazione in **replay**: nessuna chiamata a servizi AI a pagamento,
 nessuna risorsa cloud.
 
 Documenti di progetto in [`docs/`](docs/) (architettura, sprint, contratti, demo, roadmap, revisione)
 e in [`design/Guida.md`](design/Guida.md). Rapporti di consegna:
 [`docs/Rapporto_Sprint_1.md`](docs/Rapporto_Sprint_1.md), [`docs/Rapporto_Fase_2.md`](docs/Rapporto_Fase_2.md) e
-[`docs/Rapporto_Fase_3.md`](docs/Rapporto_Fase_3.md) e [`docs/Rapporto_Fase_4.md`](docs/Rapporto_Fase_4.md).
+[`docs/Rapporto_Fase_3.md`](docs/Rapporto_Fase_3.md), [`docs/Rapporto_Fase_4.md`](docs/Rapporto_Fase_4.md) e
+[`docs/Rapporto_Fase_5.md`](docs/Rapporto_Fase_5.md).
 
 ## Avvio rapido
 
@@ -52,13 +54,14 @@ elabora job finché lo schema non esiste.
 ## Struttura
 
 ```
-apps/web            React + Vite: accesso, viste Importa (manuale e assistita, ritagli), Agenda, Oggi, Studio e Profilo
+apps/web            React + Vite: accesso, viste Importa (manuale e assistita, ritagli), Agenda, Oggi, Studio, Materiali e Profilo
                     Service worker (solo nella build) e IndexedDB per lo studio senza rete (Fase 4)
 services/core       FastAPI: API pubblica /v1 (porta 8000) e API interna per il worker (porta 8001, mai pubblicata)
                     Identità da token Supabase, profilo e disponibilità, agenda e conflitti (Fase 2), piani (Fase 3)
                     Sessioni di studio, eventi idempotenti, riepiloghi (Fase 4); contenuti curati in passo_core/content
+                    Fonti caricate e verificate, ricerca testuale Postgres, indizio con fonte, eliminazione (Fase 5)
                     Planner e sessione di studio puri e deterministici in passo_core.domain (nessuna AI)
-services/ai         FastAPI privato: estrazione in replay, scenari di guasto da configurazione
+services/ai         FastAPI privato: estrazione e indizi in replay, scenari di guasto da configurazione
 services/worker     Consegna dei job da pgmq, tentativi, retry; nessun accesso alle tabelle di famiglia
 packages/contracts  Modelli Pydantic, enum ErrorCode, snapshot degli schemi
 db                  Migrazioni Alembic (unica autorità), seed e reset

@@ -12,7 +12,8 @@ Regole:
 - Tempo attivo (RN02): conta solo tra Inizia/Riprendi e Pausa. Se tra due segnali passano più di GAP_S
   secondi, il buco non conta. Una pausa RECOVERED (riapertura dopo una chiusura senza pausa) chiude il
   segmento all'ultimo segnale ricevuto, non all'ora di riapertura.
-- Le note si possono scrivere anche a sessione conclusa: vale l'ultima scrittura.
+- Le note si possono scrivere anche a sessione conclusa: vale l'ultima scrittura. Una nota salvata da un indizio
+  con fonte porta con sé le fonti citate, anche se poi viene riscritta.
 """
 
 from __future__ import annotations
@@ -40,6 +41,7 @@ class Event:
     note_id: str | None = None
     note_kind: NoteKind | None = None
     body: str | None = None
+    source_ids: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -48,6 +50,7 @@ class Note:
     kind: NoteKind
     body: str
     updated_at: datetime
+    source_ids: tuple[str, ...] = ()  # nota salvata da un indizio con fonte: sparisce con la fonte (B19)
 
 
 @dataclass(frozen=True)
@@ -98,7 +101,10 @@ def replay(steps: Sequence[str], started_at: datetime, events: Iterable[Event], 
             elif e.type is T.NOTE_DELETED or not (e.body or "").strip() or e.note_kind is None:
                 notes.pop(e.note_id, None)
             else:
-                notes[e.note_id] = Note(e.note_id, e.note_kind, e.body.strip(), t)
+                # Una nota derivata resta derivata anche se riscritta: le fonti si sommano, non si perdono.
+                prev = notes.get(e.note_id)
+                sources = tuple(dict.fromkeys((prev.source_ids if prev else ()) + e.source_ids))
+                notes[e.note_id] = Note(e.note_id, e.note_kind, e.body.strip(), t, sources)
             last = max(last, t)
             continue
         if state is SessionState.COMPLETED:

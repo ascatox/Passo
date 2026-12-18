@@ -13,6 +13,10 @@ def _default_synthetic() -> str:
     return str(Path(__file__).resolve().parents[4] / "synthetic")
 
 
+def _default_blobs() -> str:
+    return str(Path(__file__).resolve().parents[4] / "var" / "blobs")
+
+
 @dataclass(frozen=True)
 class Settings:
     env: str = field(default_factory=lambda: os.environ.get("PASSO_ENV", "local"))
@@ -37,6 +41,19 @@ class Settings:
     public_port: int = field(default_factory=lambda: int(os.environ.get("PASSO_CORE_PORT", "8000")))
     internal_port: int = field(default_factory=lambda: int(os.environ.get("PASSO_CORE_INTERNAL_PORT", "8001")))
     host: str = field(default_factory=lambda: os.environ.get("PASSO_CORE_HOST", "127.0.0.1"))
+    # Fase 5 · fonti. BlobStore locale al posto del bucket privato di Supabase Storage (§3.5, §3.15): stessi
+    # percorsi {famiglia}/{fonte}/original, URL firmati dal core con un segreto che non lascia il server.
+    blob_dir: Path = field(default_factory=lambda: Path(os.environ.get("PASSO_BLOB_DIR", _default_blobs())))
+    url_signing_secret: str = field(default_factory=lambda: os.environ.get("PASSO_URL_SIGNING_SECRET", ""))
+    upload_url_ttl_s: int = field(default_factory=lambda: int(os.environ.get("PASSO_UPLOAD_URL_TTL_S", "600")))
+    page_url_ttl_s: int = field(default_factory=lambda: int(os.environ.get("PASSO_PAGE_URL_TTL_S", "60")))
+    max_upload_bytes: int = 10 * 1024 * 1024
+    max_pages: int = 20
+    pending_upload_age_s: int = field(default_factory=lambda: int(os.environ.get("PASSO_PENDING_UPLOAD_AGE_S",
+                                                                                 "7200")))
+    # Indizio con fonte (B16): chiamata sincrona a passo-ai, mai senza estratti.
+    ai_url: str = field(default_factory=lambda: os.environ.get("PASSO_AI_URL", "http://127.0.0.1:8100"))
+    hint_timeout_s: float = field(default_factory=lambda: float(os.environ.get("PASSO_HINT_TIMEOUT_S", "8")))
 
     @property
     def is_local(self) -> bool:
@@ -45,6 +62,8 @@ class Settings:
     def validate(self) -> None:
         if len(self.auth_jwt_secret) < 32:
             raise RuntimeError("PASSO_AUTH_JWT_SECRET mancante o più corto di 32 caratteri")
+        if len(self.url_signing_secret) < 32:
+            raise RuntimeError("PASSO_URL_SIGNING_SECRET mancante o più corto di 32 caratteri")
         if not self.service_token:
             raise RuntimeError("PASSO_SERVICE_TOKEN mancante")
         if self.ai_mode != "REPLAY":

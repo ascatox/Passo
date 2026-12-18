@@ -9,6 +9,7 @@ from datetime import date
 from typing import Annotated, Literal
 from uuid import UUID
 
+import httpx
 from fastapi import Body, Depends, FastAPI, Header, Query, Request, Response
 from fastapi.responses import JSONResponse, PlainTextResponse
 
@@ -25,6 +26,7 @@ from passo_contracts.api import (
     ConfirmResult,
     ConflictResolve,
     ConflictView,
+    DeletionImpact,
     DistinctRequest,
     DraftCreate,
     DraftPatch,
@@ -32,9 +34,13 @@ from passo_contracts.api import (
     EffectiveAvailability,
     Exercise,
     ExerciseSummary,
+    HelpRequest,
+    HelpResponse,
     ImportCreate,
     ImportView,
+    MaterialItem,
     Me,
+    PageLink,
     PlanDay,
     PlanRequest,
     PlanView,
@@ -43,11 +49,14 @@ from passo_contracts.api import (
     ReplanRequest,
     SameAsRequest,
     SameAsResult,
+    SearchResult,
     SessionEventsIn,
     SessionEventsResult,
+    SessionSourcesPut,
     SessionStart,
     SessionView,
     SourcePayload,
+    SourceView,
     StudentProfile,
     SummaryItem,
     SummaryRequest,
@@ -56,18 +65,37 @@ from passo_contracts.api import (
     TrialCreate,
     TrialSwitch,
     TrialView,
+    UploadRequest,
+    UploadTicket,
 )
 from passo_contracts.errors import ErrorCode, Problem
 
-from . import agenda, auth, catalog, content, drafts, idempotency, imports, internal, planning, profiles, study, trials
+from . import (
+    agenda,
+    auth,
+    catalog,
+    content,
+    drafts,
+    hints,
+    idempotency,
+    imports,
+    internal,
+    planning,
+    profiles,
+    sources,
+    study,
+    trials,
+)
+from .blobs import LocalBlobStore
 from .db import Database, Principal
 from .errors import ApiError, install
 from .settings import Settings
 
 log = logging.getLogger("passo.core")
 
-ERRORS = {code: {"model": Problem, "content": {"application/problem+json": {}}} for code in (401, 403, 404, 409, 412,
-                                                                                             422, 428, 503)}
+ERRORS = {code: {"model": Problem, "content": {"application/problem+json": {}}} for code in (401, 403, 404, 409, 410,
+                                                                                             412, 413, 415, 422,
+                                                                                             428, 503)}
 
 
 def _json(model, status: int = 200, headers: dict | None = None) -> JSONResponse:
@@ -104,15 +132,20 @@ def _lifespan(settings: Settings, db: Database | None, owns_db: bool):
     return lifespan
 
 
-def create_public_app(settings: Settings | None = None, db: Database | None = None) -> FastAPI:
+def create_public_app(settings: Settings | None = None, db: Database | None = None, *,
+                      ai: httpx.Client | None = None, hint_hooks: hints.HintHooks | None = None) -> FastAPI:
     settings = settings or Settings()
     settings.validate()
     owns = db is None
     db = db or Database(settings.database_url)
-    app = FastAPI(title="Passo core", version="0.4.0", lifespan=_lifespan(settings, db, owns),
-                  description="API pubblica di Passo (Fase 4). Errori application/problem+json con code stabile.")
+    blobs = LocalBlobStore(settings.blob_dir)
+    ai = ai or httpx.Client(base_url=settings.ai_url)
+    hint_hooks = hint_hooks or hints.HintHooks()
+    app = FastAPI(title="Passo core", version="0.5.0", lifespan=_lifespan(settings, db, owns),
+                  description="API pubblica di Passo (Fase 5). Errori application/problem+json con code stabile.")
     app.state.settings = settings
     app.state.db = db
+    app.state.blobs = blobs
     install(app)
     _access_log(app, "core")
 
@@ -210,9 +243,11 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
 
     @app.get("/v1/sources/{source_id}/pages/{page}", tags=["fonti"], responses=ERRORS, response_class=Response)
     def source_page(p: Auth, source_id: UUID, page: int) -> Response:
-        """Pagina di una fonte della famiglia (B18, TI01). Fonte di un'altra famiglia: 404, nessun byte."""
+        """Immagine di una fonte importata dal catalogo (B18, TI01), per i ritagli di evidenza. Fonte di un'altra
+        famiglia o eliminata: 404, nessun byte. Le fonti caricate si aprono con un URL firmato (…/url)."""
         with db.household_tx(p) as (cur, _):
-            cur.execute("SELECT catalog_id FROM ingest.source WHERE id = %s", (source_id,))
+            cur.execute("SELECT catalog_id FROM ingest.source WHERE id = %s AND status = 'READY' "
+                        "AND origin = 'CATALOG'", (source_id,))
             row = cur.fetchone()
             if row is None:
                 raise ApiError(404, ErrorCode.NOT_FOUND)
@@ -221,6 +256,101 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
             raise ApiError(404, ErrorCode.NOT_FOUND)
         data = catalog.verified_bytes(settings.synthetic_dir, case, status=410)  # PNG di una pagina (catalogo)
         return Response(data, media_type=case.mime, headers={"Cache-Control": "private, no-store"})
+
+    # --- fonti (B15, B19) ---------------------------------------------------------
+
+    @app.get("/v1/materials", response_model=list[MaterialItem], tags=["fonti"])
+    def list_materials() -> JSONResponse:
+        """Materiali sintetici del catalogo chiuso: gli unici file che si possono caricare come fonti."""
+        with db.tx() as cur:
+            return _json([m.model_dump(mode="json", by_alias=True) for m in sources.materials(cur)])
+
+    @app.get("/v1/materials/{material_id}/file", tags=["fonti"], responses=ERRORS, response_class=Response)
+    def material_file(material_id: str) -> Response:
+        with db.tx() as cur:
+            data, mime, name = sources.material_bytes(cur, settings, material_id)
+        return Response(data, media_type=mime, headers={"Cache-Control": "no-store",
+                                                        "Content-Disposition": f'attachment; filename="{name}"'})
+
+    @app.get("/v1/sources", response_model=list[SourceView], tags=["fonti"], responses=ERRORS)
+    def list_sources(p: Auth) -> JSONResponse:
+        with db.household_tx(p) as (cur, _):
+            return _json([v.model_dump(mode="json", by_alias=True) for v in sources.list_all(cur)])
+
+    @app.post("/v1/sources/uploads", response_model=UploadTicket, status_code=201, tags=["fonti"], responses=ERRORS)
+    def reserve_upload(p: Auth, body: UploadRequest, key: IdemKey = None) -> JSONResponse:
+        """Passo 1: tipo, dimensione e sha256 dichiarati. Fuori dal catalogo sintetico: 422 subito, nessun
+        oggetto creato. Lo stesso file già caricato restituisce la fonte esistente (200)."""
+        key = idempotency.require_key(key)
+        payload = body.model_dump(mode="json", by_alias=True)
+        with db.household_tx(p) as (cur, ctx):
+            def run() -> tuple[int, dict]:
+                status, ticket = sources.reserve(cur, settings, ctx.household_id, body)
+                return status, ticket.model_dump(mode="json", by_alias=True)
+
+            status, content_, replay = idempotency.run(cur, ctx.household_id, "sources.reserve", key, payload, run)
+            if replay and content_["uploadUrl"]:  # URL firmato nuovo: quello memorizzato può essere scaduto
+                content_ = sources._ticket(settings, cur, sources._row(cur, UUID(content_["source"]["id"]),
+                                                                       live_only=False)).model_dump(
+                    mode="json", by_alias=True)
+        return _json(content_, status)
+
+    @app.put("/v1/uploads/{token}", status_code=204, tags=["fonti"], responses=ERRORS, response_class=Response)
+    async def put_upload(token: str, request: Request) -> Response:
+        """Passo 2: byte del file su URL firmato (senza credenziali). Oltre 10 MB: 413, letto a blocchi."""
+        declared = request.headers.get("content-length")
+        if declared and declared.isdigit() and int(declared) > settings.max_upload_bytes:
+            raise ApiError(413, ErrorCode.TOO_LARGE, "Il file supera 10 MB")
+        data = bytearray()
+        async for chunk in request.stream():
+            data += chunk
+            if len(data) > settings.max_upload_bytes:
+                raise ApiError(413, ErrorCode.TOO_LARGE, "Il file supera 10 MB")
+        from starlette.concurrency import run_in_threadpool
+
+        await run_in_threadpool(sources.receive, db, settings, blobs, token, bytes(data))
+        return Response(status_code=204)
+
+    @app.post("/v1/sources/{source_id}/complete", response_model=SourceView, tags=["fonti"], responses=ERRORS)
+    def complete_upload(p: Auth, source_id: UUID) -> JSONResponse:
+        """Passo 3: il server ricalcola sha256 e dimensione, legge tipo, struttura, pagine e testo. Se qualcosa
+        non corrisponde elimina l'oggetto e la fonte resta REJECTED con il codice del controllo."""
+        with db.household_tx(p) as (cur, ctx):
+            done = sources.complete(cur, settings, blobs, ctx.household_id, source_id)
+        if done.error is not None:
+            raise done.error
+        return _json(done.view)
+
+    @app.get("/v1/sources/{source_id}", response_model=SourceView, tags=["fonti"], responses=ERRORS)
+    def get_source(p: Auth, source_id: UUID) -> JSONResponse:
+        with db.household_tx(p) as (cur, _):
+            return _json(sources.get(cur, source_id))
+
+    @app.get("/v1/sources/{source_id}/pages/{page}/url", response_model=PageLink, tags=["fonti"], responses=ERRORS)
+    def page_url(p: Auth, source_id: UUID, page: int) -> JSONResponse:
+        """Pagina n (posizione nel file, da 1) con numero stampato e testo, e URL firmato valido 60 s (RF09)."""
+        with db.household_tx(p) as (cur, ctx):
+            return _json(sources.page_link(cur, settings, ctx.household_id, source_id, page))
+
+    @app.get("/v1/files/{token}", tags=["fonti"], responses=ERRORS, response_class=Response)
+    def signed_file(token: str) -> Response:
+        """URL firmato. La fonte si ricontrolla a ogni richiesta: dopo l'eliminazione 404 anche prima della
+        scadenza. Mai in cache (né del browser né del service worker)."""
+        data, mime = sources.file_bytes(db, settings, blobs, token)
+        return Response(data, media_type=mime, headers={"Cache-Control": "private, no-store"})
+
+    @app.delete("/v1/sources/{source_id}", response_model=DeletionImpact, tags=["fonti"], responses=ERRORS)
+    def delete_source(p: Auth, source_id: UUID,
+                      dry_run: Annotated[bool, Query(alias="dryRun")] = False) -> Response:
+        """Con dryRun=true mostra l'impatto senza cambiare nulla (RF11). Senza: elimina fonte e derivati,
+        annulla i job in corso, lascia un tombstone senza contenuti; 204."""
+        with db.household_tx(p) as (cur, ctx):
+            impact = sources.delete(cur, ctx.household_id, source_id, dry_run=dry_run, recompute=study.recompute)
+            hh = ctx.household_id
+        if dry_run:
+            return _json(impact)
+        sources.drop_blob(db, blobs, hh, source_id)  # dopo il commit; se fallisce riprova lo sweeper
+        return Response(status_code=204)
 
     # --- import -----------------------------------------------------------------
 
@@ -478,6 +608,32 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
         with db.household_tx(p) as (cur, ctx):
             return _json(study.add_events(cur, ctx.household_id, session_id, body.events))
 
+    @app.put("/v1/sessions/{session_id}/sources", response_model=SessionView, tags=["studio"], responses=ERRORS)
+    def put_session_sources(p: Auth, session_id: UUID, body: SessionSourcesPut) -> JSONResponse:
+        """Materiali scelti per la sessione (RF14): ricerca e indizi guardano solo questi."""
+        with db.household_tx(p) as (cur, ctx):
+            sources.set_session_sources(cur, ctx.household_id, session_id, body.source_ids)
+            return _json(study.view(cur, session_id))
+
+    @app.get("/v1/sessions/{session_id}/search", response_model=SearchResult, tags=["studio"], responses=ERRORS)
+    def search_session(p: Auth, session_id: UUID, q: Annotated[str, Query(max_length=200)] = "") -> JSONResponse:
+        """Ricerca testuale tra le pagine dei soli materiali della sessione (TI04: solo la propria famiglia)."""
+        with db.household_tx(p) as (cur, _):
+            return _json(sources.search(cur, session_id, q))
+
+    @app.post("/v1/sessions/{session_id}/help", response_model=HelpResponse, tags=["studio"], responses=ERRORS)
+    def ask_help(p: Auth, session_id: UUID, body: HelpRequest) -> JSONResponse:
+        """Indizio dal materiale (B16). Senza estratti pertinenti: NO_SOURCE e nessuna chiamata al modello.
+        L'aiuto curato è sempre incluso e distinto. Stesso requestId: stessa risposta, nessuna nuova chiamata."""
+        return _json(hints.request(db, settings, ai, p, session_id, body, hint_hooks))
+
+    @app.get("/v1/sessions/{session_id}/help/{request_id}", response_model=HelpResponse, tags=["studio"],
+             responses=ERRORS)
+    def get_help(p: Auth, session_id: UUID, request_id: UUID) -> JSONResponse:
+        """Rilegge un indizio già chiesto. Dopo l'eliminazione della fonte citata: 404."""
+        with db.household_tx(p) as (cur, _):
+            return _json(hints.get(cur, session_id, request_id))
+
     @app.get("/v1/sessions/{session_id}/summary-items", response_model=list[SummaryItem], tags=["studio"],
              responses=ERRORS)
     def summary_items(p: Auth, session_id: UUID) -> JSONResponse:
@@ -565,5 +721,10 @@ def create_internal_app(settings: Settings | None = None, db: Database | None = 
     @app.post("/internal/v1/jobs/{job_id}/complete", response_model=CompleteResponse, dependencies=[Service])
     def job_complete(job_id: UUID, body: CompleteRequest) -> JSONResponse:
         return JSONResponse(internal.complete(db, settings, job_id, body).model_dump(mode="json"))
+
+    @app.post("/internal/v1/sweep", dependencies=[Service])
+    def sweep() -> JSONResponse:
+        """Sweeper (§3.5), chiamato dal worker: prenotazioni scadute, oggetti rimasti, job su fonti eliminate."""
+        return JSONResponse(sources.sweep(db, settings, LocalBlobStore(settings.blob_dir)))
 
     return app

@@ -35,7 +35,8 @@ def _household(db: Database, job_id: UUID, token: UUID) -> UUID:
 
 
 def _load(cur, job_id: UUID, attempt_no: int) -> tuple[dict, dict]:
-    cur.execute("SELECT j.*, s.catalog_id FROM ingest.import_job j JOIN ingest.source s ON s.id = j.source_id "
+    cur.execute("SELECT j.*, s.catalog_id, s.status AS source_status FROM ingest.import_job j "
+                "JOIN ingest.source s ON s.id = j.source_id "
                 "WHERE j.id = %s FOR UPDATE OF j", (job_id,))
     job = cur.fetchone()
     cur.execute("SELECT *, (deadline_at <= now()) AS expired FROM ingest.job_attempt "
@@ -49,7 +50,8 @@ def _load(cur, job_id: UUID, attempt_no: int) -> tuple[dict, dict]:
 def _require_current(cur, job: dict, attempt: dict, token: UUID) -> None:
     if attempt["token"] != token:
         raise ApiError(404, ErrorCode.NOT_FOUND)
-    if job["status"] == "CANCELLED":
+    if job["status"] == "CANCELLED" or job["source_status"] == "DELETED":
+        # B19: una risposta tardiva dopo l'eliminazione della fonte non ricrea nulla.
         raise ApiError(409, ErrorCode.JOB_CANCELLED, "Import annullato")
     if attempt["outcome"] == "RUNNING" and attempt["expired"]:
         cur.execute("UPDATE ingest.job_attempt SET outcome = 'ABANDONED', finished_at = now(), cost_known = false "
