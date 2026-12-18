@@ -72,8 +72,17 @@ def test_chunks_follow_paragraphs_and_skip_page_numbers() -> None:
     assert all(len(c) <= 600 for c in chunks("parola " * 400))
 
 
-def test_materials_are_reproducible() -> None:
-    """I file versionati sono quelli che genera lo script (hash fissati nel catalogo)."""
-    files, catalog = render.build()
+def test_materials_match_catalog_and_pdfs_are_reproducible() -> None:
+    """Gli hash del catalogo sono quelli dei file versionati; i PDF (scritti senza dipendenze) si rigenerano
+    identici. Le PNG dipendono da Pillow e dal carattere installato: per quelle basta l'hash."""
+    import hashlib
+    import json
+
+    mat = ROOT / "synthetic" / "materials"
+    catalog = json.loads((mat / "materials.json").read_text(encoding="utf-8"))
     for m in catalog["materials"]:
-        assert (ROOT / "synthetic" / "materials" / m["file"]).read_bytes() == files[m["file"]]
+        data = (mat / m["file"]).read_bytes()
+        assert hashlib.sha256(data).hexdigest() == m["sha256"] and len(data) == m["size"]
+        if m["file"].endswith(".pdf"):
+            stem = m["file"].removesuffix(".pdf")
+            assert render.render_pdf(render.pages_of(mat / f"{stem}.txt"), m["printed_from"]) == data

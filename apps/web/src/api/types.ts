@@ -164,6 +164,7 @@ export interface Commitment {
   version: number;
   profileId: string | null;
   sourceId: string | null;
+  sourceDeleted?: boolean;
 }
 
 export interface Preparation {
@@ -307,7 +308,7 @@ export interface PlanDay {
 
 // --- Studio (Fase 4: B13, B14, B17) ---
 
-export type HelpKind = "REPHRASE" | "HINT" | "FORMULA" | "EXAMPLE" | "HUMAN";
+export type HelpKind = "REPHRASE" | "HINT" | "FORMULA" | "EXAMPLE" | "HUMAN" | "AI_HINT";
 export type SessionState = "ACTIVE" | "PAUSED" | "COMPLETED";
 export type SessionEventType =
   | "PAUSE" | "RESUME" | "HEARTBEAT" | "STEP_DONE" | "HELP_OPENED" | "HELP_CLOSED" | "NOTE_SAVED" | "NOTE_DELETED"
@@ -337,7 +338,10 @@ export interface Exercise {
 
 export interface OpenedHelp { stepId: string; kind: HelpKind }
 
-export interface SessionNote { id: string; kind: NoteKind; body: string; updatedAt: string }
+export interface SessionNote { id: string; kind: NoteKind; body: string; updatedAt: string; sourceIds?: string[] }
+
+export type AiHelpStatus = "OK" | "NO_SOURCE" | "UNAVAILABLE" | "INVALID" | "SOURCE_DELETED";
+export interface AiHelpRef { requestId: string; stepId: string; status: AiHelpStatus }
 
 export interface SessionView {
   id: string;
@@ -357,6 +361,10 @@ export interface SessionView {
   lastEventAt: string;
   completedAt: string | null;
   events: number;
+  sourceIds: string[];
+  aiHelps: AiHelpRef[];
+  /** Cresce quando il server toglie dati derivati da una fonte eliminata: la copia in cache non vale più. */
+  revision: number;
 }
 
 export interface SessionEventIn {
@@ -370,9 +378,16 @@ export interface SessionEventIn {
   noteId?: string;
   noteKind?: NoteKind;
   body?: string;
+  sourceIds?: string[];
 }
 
-export interface SessionEventsResult { accepted: number; duplicates: number; ignored: number; session: SessionView }
+export interface SessionEventsResult {
+  accepted: number;
+  duplicates: number;
+  ignored: number;
+  rejected: number;
+  session: SessionView;
+}
 
 export type SummaryAudience = "FAMILY" | "TUTOR";
 export type SummaryItemKind = "DONE" | "REMAINING" | "HELPS" | "TIME" | "QUESTION" | "PRIVATE_NOTE";
@@ -391,5 +406,85 @@ export interface SummaryView {
   audience: SummaryAudience;
   title: string;
   items: SummaryItem[];
+  createdAt: string;
+}
+
+// --- Fonti (Fase 5: B15, B16, B19) ---
+
+export type SourceMime = "image/png" | "image/jpeg" | "application/pdf";
+export type TextOrigin = "DOCUMENT_TEXT" | "OCR" | "NONE";
+
+export interface MaterialItem {
+  materialId: string;
+  label: string;
+  subject: string | null;
+  mime: SourceMime;
+  pages: number;
+  size: number;
+  fileUrl: string;
+}
+
+export interface SourcePage { pageNumber: number; printedNumber: number | null; textOrigin: TextOrigin }
+
+export interface SourceView {
+  id: string;
+  origin: "CATALOG" | "UPLOAD";
+  status: "PENDING_UPLOAD" | "READY" | "REJECTED";
+  label: string;
+  subject: string | null;
+  mime: SourceMime;
+  pageCount: number;
+  pages: SourcePage[];
+  rejectCode: string | null;
+  createdAt: string;
+  readyAt: string | null;
+}
+
+export interface UploadTicket { source: SourceView; uploadUrl: string | null; expiresAt: string | null }
+
+export interface PageLink {
+  url: string;
+  expiresAt: string;
+  mime: SourceMime;
+  pageNumber: number;
+  printedNumber: number | null;
+  textOrigin: TextOrigin;
+  text: string | null;
+}
+
+export interface DeletionImpact {
+  sourceId: string;
+  label: string;
+  pages: number;
+  excerpts: number;
+  draftsRemoved: number;
+  commitmentsKept: number;
+  importsCancelled: number;
+  hintsRemoved: number;
+  notesRemoved: number;
+  summariesRemoved: number;
+  sessionsUnlinked: number;
+}
+
+export interface SearchHit { sourceId: string; sourceLabel: string; pageNumber: number; printedNumber: number | null; text: string }
+export interface SearchResult { query: string; searchedSources: number; hits: SearchHit[] }
+
+export interface Citation {
+  sourceId: string;
+  sourceLabel: string;
+  pageNumber: number;
+  printedNumber: number | null;
+  quote: string;
+}
+
+export type MissingReason = "NO_SOURCE_SELECTED" | "TEXT_NOT_AVAILABLE" | "PAGES_NOT_UPLOADED" | "NO_RELEVANT_EXCERPT";
+export interface MissingItem { reason: MissingReason; printedPages: { from: number; to: number } | null }
+
+export interface HelpResponse {
+  requestId: string;
+  stepId: string;
+  curated: { kind: HelpKind; text: string; provenance: "PASSO_CURATED"; label: string };
+  ai: { status: AiHelpStatus; text: string | null; citations: Citation[]; missing: MissingItem[] };
+  actions: ("UPLOAD_PAGE" | "SHOW_CURATED" | "ASK_TUTOR" | "RETRY")[];
   createdAt: string;
 }

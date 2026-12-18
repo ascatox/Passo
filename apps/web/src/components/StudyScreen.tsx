@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError } from "../api/client";
 import type {
-  Exercise, ExerciseSummary, HelpKind, NoteKind, SessionEventIn, SessionView, SummaryAudience, SummaryItem,
-  SummaryView,
+  Exercise, ExerciseSummary, HelpKind, HelpResponse, MissingItem, NoteKind, PageLink, SessionEventIn, SessionView,
+  SourceView, SummaryAudience, SummaryItem, SummaryView,
 } from "../api/types";
 import { newKey } from "../lib/ids";
 import { offlineStore } from "../lib/offline";
 import { HELP_LABEL, HELP_ORDER, fold, type LocalSession } from "../lib/study";
-import { flush, record, sessionKey } from "../lib/studySync";
+import { flush, newer, record, sessionKey } from "../lib/studySync";
 import { Announcer } from "./Announcer";
+import { pagesLabel, PageViewer } from "./SourcesScreen";
 
 const HEARTBEAT_MS = 30_000;
 const LIST_KEY = "exercises";
@@ -28,18 +29,32 @@ export async function prefetchContent(): Promise<ExerciseSummary[]> {
 
 const isNetwork = (err: unknown) => !(err instanceof ApiError);
 
+const own = (n: { sourceIds?: string[] }) => !n.sourceIds?.length;
+
 function noteId(session: LocalSession, kind: NoteKind): string {
-  // Una nota privata e una domanda per sessione, modificabili: stesso id a ogni salvataggio.
-  return session.notes.find((n) => n.kind === kind)?.id ?? newKey();
+  // Una nota privata e una domanda per sessione, modificabili: stesso id a ogni salvataggio. Le note salvate da
+  // un indizio con fonte sono a parte (spariscono se la fonte viene eliminata).
+  return session.notes.find((n) => n.kind === kind && own(n))?.id ?? newKey();
+}
+
+/** Indizio con fonte (B16): stato condiviso tra il passaggio e il pannello dell'aiuto. */
+export interface AiState {
+  help: HelpResponse | null;
+  busy: boolean;
+  offline: boolean;
+  ask: (stepId: string) => Promise<void>;
+  load: (stepId: string) => Promise<void>;
+  onSources: () => void;
 }
 
 /** Studio (B13, B14, RF07, RF08): un passaggio alla volta, aiuti senza sequenza, pausa e ripresa anche offline. */
-export function StudyScreen({ userId, profileId, start, onStartUsed, onToday }: {
+export function StudyScreen({ userId, profileId, start, onStartUsed, onToday, onSources }: {
   userId: string;
   profileId: string;
   start: StartContext | null;
   onStartUsed: () => void;
   onToday: () => void;
+  onSources: () => void;
 }) {
   const store = offlineStore();
   const [list, setList] = useState<ExerciseSummary[] | null>(null);
@@ -53,6 +68,9 @@ export function StudyScreen({ userId, profileId, start, onStartUsed, onToday }: 
   const [busy, setBusy] = useState(false);
   const focusNext = useRef<string | null>(null);
   const loaded = useRef(false);
+  const [aiHelp, setAiHelp] = useState<HelpResponse | null>(null);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [ready, setReady] = useState<SourceView[] | null>(null);
 
   const steps = useMemo(() => exercise?.steps.map((s) => s.id) ?? [], [exercise]);
   const local: LocalSession | null = useMemo(() => session && exercise ? fold(steps, session, pending) : null,
@@ -65,7 +83,7 @@ export function StudyScreen({ userId, profileId, start, onStartUsed, onToday }: 
   const adopt = useCallback(async (incoming: SessionView | null) => {
     // Una risposta arrivata tardi non riporta indietro la stessa sessione: vale quella con più eventi.
     const cached = incoming ? await store.get<SessionView>(sessionKey(userId)) : null;
-    const s = incoming && cached && cached.id === incoming.id && cached.events > incoming.events ? cached : incoming;
+    const s = incoming && cached && cached.id === incoming.id && !newer(incoming, cached) ? cached : incoming;
     setSession(s);
     if (!s) {
       setExercise(null);
@@ -171,6 +189,56 @@ export function StudyScreen({ userId, profileId, start, onStartUsed, onToday }: 
     }
   });
 
+  // Materiali della famiglia pronti, per sceglierli nella sessione (RF14). Mai in cache sul dispositivo.
+  useEffect(() => {
+    if (!session || session.state === "COMPLETED" || offline) return;
+    api<SourceView[]>("/v1/sources").then((all) => setReady(all.filter((x) => x.status === "READY")))
+      .catch(() => setReady(null));
+  }, [session?.id, session?.state, offline]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function chooseSources(ids: string[]) {
+    if (!session) return;
+    try {
+      const v = await api<SessionView>(`/v1/sessions/${session.id}/sources`, { method: "PUT", body: { sourceIds: ids } });
+      await adopt(v);
+      setAnnounce(ids.length ? `Materiali scelti: ${ids.length}.` : "Nessun materiale scelto.");
+    } catch {
+      setMessage("Non riesco a salvare la scelta dei materiali. Riprova con la rete.");
+    }
+  }
+
+  const askAi = useCallback(async (stepId: string) => {
+    if (!session) return;
+    setAiBusy(true);
+    setChooser(false);
+    try {
+      const r = await api<HelpResponse>(`/v1/sessions/${session.id}/help`, {
+        method: "POST", body: { requestId: newKey(), stepId },
+      });
+      setAiHelp(r); // solo in memoria: il testo dell'indizio non va nella cache del dispositivo (B19)
+      await act({ type: "HELP_OPENED", stepId, kind: "AI_HINT" }, r.ai.status === "OK"
+        ? "Indizio dal tuo materiale aperto." : "Nessun indizio dal tuo materiale. C'è la Scheda Passo.", "help-title");
+    } catch (err) {
+      if (isNetwork(err)) setOffline(true);
+      setMessage("L'indizio dal tuo materiale richiede la rete. Gli aiuti della Scheda Passo restano disponibili.");
+    } finally {
+      setAiBusy(false);
+    }
+  }, [session, act]);
+
+  const loadAi = useCallback(async (stepId: string) => {
+    if (!session) return;
+    const ref = [...session.aiHelps].reverse().find((a) => a.stepId === stepId);
+    if (!ref) return;
+    try {
+      setAiHelp(await api<HelpResponse>(`/v1/sessions/${session.id}/help/${ref.requestId}`));
+    } catch (err) {
+      if (isNetwork(err)) setOffline(true);
+    }
+  }, [session]);
+
+  const ai: AiState = { help: aiHelp, busy: aiBusy, offline, ask: askAi, load: loadAi, onSources };
+
   async function begin(ex: ExerciseSummary) {
     if (busy) return;
     setBusy(true);
@@ -249,8 +317,13 @@ export function StudyScreen({ userId, profileId, start, onStartUsed, onToday }: 
             <p data-testid="statement">{exercise.statement}</p>
           </details>
 
+          {local.state !== "COMPLETED" && (
+            <SessionSources session={session} ready={ready} offline={offline} onChoose={(ids) => void chooseSources(ids)}
+              onSources={onSources} />
+          )}
+
           {local.state === "ACTIVE" && (
-            <ActiveStep exercise={exercise} local={local} chooser={chooser} setChooser={setChooser} act={act} />
+            <ActiveStep exercise={exercise} local={local} chooser={chooser} setChooser={setChooser} act={act} ai={ai} />
           )}
 
           {local.state === "PAUSED" && (
@@ -289,12 +362,45 @@ export function StudyScreen({ userId, profileId, start, onStartUsed, onToday }: 
 
 type Act = (e: Omit<SessionEventIn, "eventId" | "seq" | "at">, said?: string, focus?: string) => Promise<void>;
 
-function ActiveStep({ exercise, local, chooser, setChooser, act }: {
+function SessionSources({ session, ready, offline, onChoose, onSources }: {
+  session: SessionView;
+  ready: SourceView[] | null;
+  offline: boolean;
+  onChoose: (ids: string[]) => void;
+  onSources: () => void;
+}) {
+  const chosen = new Set(session.sourceIds);
+  return (
+    <details className="session-sources" data-testid="session-sources">
+      <summary>Il tuo materiale per questo esercizio ({chosen.size === 0 ? "nessuno scelto"
+        : chosen.size === 1 ? "1 scelto" : `${chosen.size} scelti`})</summary>
+      <p className="hint">Gli indizi «dal tuo materiale» cercano solo qui. Scegli tu le pagine giuste.</p>
+      {offline ? <p>Per scegliere i materiali serve la rete.</p> : ready === null ? <p>Carico…</p> : ready.length === 0 ? (
+        <p>Non hai ancora caricato materiali. <button type="button" className="link-button" onClick={onSources}>
+          Vai a Materiali</button></p>
+      ) : (
+        <fieldset>
+          <legend>Materiali</legend>
+          {ready.map((x) => (
+            <label key={x.id} className="check">
+              <input type="checkbox" checked={chosen.has(x.id)} onChange={(e) => onChoose(e.target.checked
+                ? [...session.sourceIds, x.id] : session.sourceIds.filter((i) => i !== x.id))} />
+              <span>{x.label} <span className="hint">· {pagesLabel(x)}</span></span>
+            </label>
+          ))}
+        </fieldset>
+      )}
+    </details>
+  );
+}
+
+function ActiveStep({ exercise, local, chooser, setChooser, act, ai }: {
   exercise: Exercise;
   local: LocalSession;
   chooser: boolean;
   setChooser: (v: boolean) => void;
   act: Act;
+  ai: AiState;
 }) {
   const index = exercise.steps.findIndex((s) => s.id === local.currentStepId);
   const step = exercise.steps[index];
@@ -339,15 +445,25 @@ function ActiveStep({ exercise, local, chooser, setChooser, act }: {
                 {HELP_LABEL[k]}{seen(k) && <span className="hint"> (già visto)</span>}
               </button>
             ))}
+            <button type="button" className="secondary small" disabled={ai.busy || ai.offline}
+              onClick={() => void ai.ask(step.id)}>
+              {HELP_LABEL.AI_HINT}{ai.offline && <span className="hint"> (serve la rete)</span>}
+            </button>
           </div>
+          <p className="hint">«{HELP_LABEL.AI_HINT}» cerca nelle pagine che hai scelto e cita da dove prende l'indizio.
+            Se non trova nulla te lo dice, senza inventare.</p>
         </div>
       )}
 
       {visible && visible.stepId === step.id && (
         <section className="help-panel" aria-labelledby="help-title" data-testid="help">
           <h4 id="help-title" tabIndex={-1}>{HELP_LABEL[visible.kind]}
-            {visible.kind !== "HUMAN" && <span className="badge">Scheda Passo</span>}</h4>
-          {visible.kind === "HUMAN" ? (
+            {visible.kind === "AI_HINT" ? <span className="badge">Dal tuo materiale</span>
+              : visible.kind !== "HUMAN" && <span className="badge">Scheda Passo</span>}</h4>
+          {visible.kind === "AI_HINT" ? (
+            <AiHelpPanel stepId={step.id} ai={ai} act={act} local={local}
+              onCurated={() => openHelp("HINT")} onHuman={() => openHelp("HUMAN")} />
+          ) : visible.kind === "HUMAN" ? (
             <>
               <p>Chiedi a un adulto di casa o al tutor: è sempre possibile, anche senza rete. Se vuoi, scrivi qui la
                 domanda. Resta nelle tue note e decidi tu a chi mostrarla nel riepilogo.</p>
@@ -381,9 +497,23 @@ function ActiveStep({ exercise, local, chooser, setChooser, act }: {
 }
 
 function Notes({ local, act }: { local: LocalSession; act: Act }) {
-  const saved = local.notes.find((n) => n.kind === "PRIVATE")?.body ?? "";
+  const saved = local.notes.find((n) => n.kind === "PRIVATE" && own(n))?.body ?? "";
   const [text, setText] = useState(saved);
+  const derived = local.notes.filter((n) => !own(n));
   return (
+    <>
+    {derived.length > 0 && (
+      <section className="card notes-derived" aria-labelledby="derived-title" data-testid="derived-notes">
+        <h3 id="derived-title">Salvati dagli indizi</h3>
+        <p className="hint">Citano il tuo materiale: se elimini quel materiale, spariscono anche questi.</p>
+        <ul>
+          {derived.map((n) => (
+            <li key={n.id}>{n.body} <button type="button" className="link-button" onClick={() => void act(
+              { type: "NOTE_DELETED", noteId: n.id }, "Tolto dalle note.")}>Togli</button></li>
+          ))}
+        </ul>
+      </section>
+    )}
     <details className="notes">
       <summary>Nota privata (solo per te)</summary>
       <div className="field">
@@ -395,6 +525,114 @@ function Notes({ local, act }: { local: LocalSession; act: Act }) {
         type: "NOTE_SAVED", noteId: noteId(local, "PRIVATE"), noteKind: "PRIVATE", body: text,
       }, text.trim() ? "Nota salvata." : "Nota tolta.")}>Salva la nota</button>
     </details>
+    </>
+  );
+}
+
+const MISSING: Record<MissingItem["reason"], string> = {
+  NO_SOURCE_SELECTED: "Per questo esercizio non hai scelto materiali.",
+  TEXT_NOT_AVAILABLE: "Il materiale scelto è un'immagine senza testo: non riesco a leggerlo.",
+  NO_RELEVANT_EXCERPT: "Nel materiale scelto non c'è niente su questo passaggio.",
+  PAGES_NOT_UPLOADED: "Mancano delle pagine citate nel compito.",
+};
+
+function missingText(m: MissingItem): string {
+  if (m.reason === "PAGES_NOT_UPLOADED" && m.printedPages) {
+    const { from, to } = m.printedPages;
+    return from === to ? `Manca la pagina ${from} del libro.` : `Mancano le pagine ${from}–${to} del libro.`;
+  }
+  return MISSING[m.reason];
+}
+
+/** Indizio con fonte (B16, RF15): citazione apribile; se manca l'evidenza lo dice e offre le alternative. */
+function AiHelpPanel({ stepId, ai, act, local, onCurated, onHuman }: {
+  stepId: string;
+  ai: AiState;
+  act: Act;
+  local: LocalSession;
+  onCurated: () => void;
+  onHuman: () => void;
+}) {
+  const help = ai.help && ai.help.stepId === stepId ? ai.help : null;
+  const [page, setPage] = useState<{ label: string; link: PageLink; quote: string } | null>(null);
+  const [saved, setSaved] = useState(false);
+  const { load } = ai;
+  useEffect(() => {
+    if (!help && !ai.offline) void load(stepId);
+  }, [help, ai.offline, load, stepId]);
+
+  if (!help) {
+    return <p>{ai.offline ? "L'indizio dal tuo materiale si riapre quando torna la rete. Intanto c'è la Scheda Passo."
+      : "Carico l'indizio…"}</p>;
+  }
+  const a = help.ai;
+  async function open(c: HelpResponse["ai"]["citations"][number]) {
+    try {
+      const link = await api<PageLink>(`/v1/sources/${c.sourceId}/pages/${c.pageNumber}/url`);
+      setPage({ label: c.sourceLabel, link, quote: c.quote });
+      requestAnimationFrame(() => document.getElementById("viewer-title")?.focus());
+    } catch {
+      setPage(null);
+    }
+  }
+  const where = (c: HelpResponse["ai"]["citations"][number]) =>
+    `${c.sourceLabel}, ${c.printedNumber ? `pagina stampata ${c.printedNumber} · ` : ""}pagina ${c.pageNumber} del file`;
+  return (
+    <>
+      {a.status === "OK" && a.text && (
+        <>
+          <p data-testid="ai-text">{a.text}</p>
+          <ul className="citations" aria-label="Da dove viene l'indizio">
+            {a.citations.map((c) => (
+              <li key={`${c.sourceId}-${c.pageNumber}-${c.quote}`} data-testid="citation">
+                <q>{c.quote}</q> <span className="hint">· {where(c)}</span>{" "}
+                <button type="button" className="secondary small" onClick={() => void open(c)}>Apri la pagina</button>
+              </li>
+            ))}
+          </ul>
+          <button type="button" className="secondary small" disabled={saved} onClick={() => {
+            const c = a.citations[0];
+            setSaved(true);
+            void act({
+              type: "NOTE_SAVED", noteId: newKey(), noteKind: "PRIVATE", sourceIds: [...new Set(a.citations.map((x) => x.sourceId))],
+              body: `Indizio: ${a.text} Fonte: «${c.quote}» (${where(c)}).`.slice(0, 1000),
+            }, "Indizio salvato nelle note.");
+          }}>{saved || local.notes.some((n) => !own(n) && n.body.includes(a.text ?? "-")) ? "Salvato nelle note"
+            : "Salva nelle note"}</button>
+        </>
+      )}
+      {a.status === "NO_SOURCE" && (
+        <div data-testid="ai-refusal">
+          <p><strong>Non ho trovato nel tuo materiale niente su questo passaggio, quindi non ti propongo un indizio
+            inventato.</strong></p>
+          <ul>{a.missing.map((m, i) => <li key={i}>{missingText(m)}</li>)}</ul>
+        </div>
+      )}
+      {a.status === "UNAVAILABLE" && <p data-testid="ai-refusal">Il servizio degli indizi ora non risponde. Il tuo lavoro è
+        salvato.</p>}
+      {a.status === "INVALID" && <p data-testid="ai-refusal">La risposta non era affidabile (citazione non verificabile o
+        soluzione del problema) e l'ho scartata.</p>}
+      {a.status === "SOURCE_DELETED" && <p data-testid="ai-refusal">Il materiale è stato eliminato mentre preparavo
+        l'indizio.</p>}
+      {a.status === "OK" && a.missing.some((m) => m.reason === "PAGES_NOT_UPLOADED") && (
+        <p className="hint">{a.missing.map(missingText).join(" ")}</p>
+      )}
+      {a.status !== "OK" && (
+        <div className="curated-fallback" data-testid="curated-fallback">
+          <p><span className="badge">{help.curated.label}</span></p>
+          <p>{help.curated.text}</p>
+        </div>
+      )}
+      <div className="actions">
+        {help.actions.includes("UPLOAD_PAGE") && <button type="button" className="secondary small"
+          onClick={ai.onSources}>Carica una pagina</button>}
+        {help.actions.includes("RETRY") && <button type="button" className="secondary small" disabled={ai.busy}
+          onClick={() => void ai.ask(stepId)}>Riprova</button>}
+        {a.status === "OK" && <button type="button" className="secondary small" onClick={onCurated}>Scheda Passo</button>}
+        <button type="button" className="secondary small" onClick={onHuman}>Chiedi a una persona</button>
+      </div>
+      {page && <PageViewer source={page.label} link={page.link} quote={page.quote} onClose={() => setPage(null)} />}
+    </>
   );
 }
 

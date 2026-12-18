@@ -207,3 +207,22 @@ main.study { max-width: 52rem; margin: 0 auto; padding: 0 1rem 2rem; }
 .preview dd { margin: 0 0 0.5rem; }
 textarea { width: 100%; font: inherit; padding: 0.5rem; border: 1px solid var(--muted); border-radius: 8px; }
 .offline-banner { margin: 0.5rem 1rem; }
+
+/* Fase 5: materiali e indizio con fonte */
+.button-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--action); font-weight: 600; }
+button.danger { background: #fff; color: #8A1C1C; border: 2px solid #8A1C1C; }
+.card.danger { border: 2px solid #8A1C1C; }
+.source-list, .materials, .citations { list-style: none; padding: 0; display: grid; gap: 0.75rem; }
+.source-list li, .materials li { border: 1px solid #d9dbe3; border-radius: 10px; padding: 0.75rem; }
+.session-sources { margin: 0.75rem 0; }
+.session-sources summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
+.check { display: flex; gap: 0.5rem; align-items: center; min-height: 44px; }
+.check input { width: 22px; height: 22px; }
+.citations q { font-style: italic; }
+.curated-fallback { border-left: 4px solid var(--muted); padding-left: 0.75rem; margin-top: 0.75rem; }
+.notes-derived ul { padding-left: 1.2rem; }
+.viewer { border: 2px solid var(--ink); border-radius: 10px; padding: 0.75rem; margin-top: 0.75rem; background: #fff; }
+.page-text { white-space: pre-wrap; font-family: Georgia, serif; line-height: 1.6; max-height: 60vh; overflow: auto; }
+.page-text mark { background: #FFE58A; color: inherit; }
+.page-image { max-width: 100%; height: auto; border: 1px solid #d9dbe3; }
+.step-count { color: var(--muted); }

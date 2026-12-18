@@ -1,4 +1,4 @@
-# Passo · stack locale (Sprint 1, Fasi 2–4). Nessuna risorsa cloud, nessuna chiamata AI a pagamento.
+# Passo · stack locale (Sprint 1, Fasi 2–5). Nessuna risorsa cloud, nessuna chiamata AI a pagamento.
 # Porte pubblicate: solo web (e core, auth e db su 127.0.0.1 per strumenti e test).
 # passo-ai e l'API interna del core (8001) non sono mai pubblicati verso l'host (S1-12).
 name: passo
@@ -103,6 +103,12 @@ services:
       PASSO_CORE_DATABASE_URL: postgresql://passo_core:${PASSO_CORE_DB_PASSWORD:-passo_core_local_only}@db:5432/postgres
       PASSO_CORE_HOST: 0.0.0.0
       PASSO_JOB_DEADLINE_S: ${PASSO_JOB_DEADLINE_S:-80}
+      # Fase 5: BlobStore locale al posto del bucket privato di Storage, URL firmati, indizi da passo-ai.
+      PASSO_BLOB_DIR: /var/passo/blobs
+      PASSO_URL_SIGNING_SECRET: ${PASSO_URL_SIGNING_SECRET:-dev-only-url-signing-secret-0123456789abcdef}
+      PASSO_AI_URL: http://ai:8100
+    volumes:
+      - blobs:/var/passo/blobs
     ports:
       - "127.0.0.1:8000:8000"   # API pubblica, solo per strumenti locali; il web la raggiunge in rete interna
     expose: ["8001"]            # API interna: solo rete compose
@@ -160,3 +166,4 @@ services:
 
 volumes:
   dbdata:
+  blobs:

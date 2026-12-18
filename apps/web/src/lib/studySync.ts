@@ -31,6 +31,16 @@ async function doRecord(userId: string, sessionId: string, e: Omit<SessionEventI
   return event;
 }
 
+/**
+ * La copia del server sostituisce quella in cache se è più avanti. Una revisione più alta vince sempre: il server
+ * ha tolto dati derivati da una fonte eliminata (B19), e la cache non deve conservarli.
+ */
+export function newer(incoming: SessionView, cached: SessionView): boolean {
+  const ri = incoming.revision ?? 0;
+  const rc = cached.revision ?? 0;
+  return ri !== rc ? ri > rc : incoming.events >= cached.events;
+}
+
 export interface FlushResult { offline: boolean; pending: number; session: SessionView | null }
 
 let tail: Promise<unknown> = Promise.resolve();
@@ -72,7 +82,7 @@ async function doFlush(userId: string, store: Store, keepalive: boolean): Promis
   }
   if (session) {
     const cached = await store.get<SessionView>(sessionKey(userId));
-    if (!cached || (cached.id === session.id && session.events >= cached.events)) {
+    if (!cached || (cached.id === session.id && newer(session, cached))) {
       await store.set(sessionKey(userId), session);
     }
   }

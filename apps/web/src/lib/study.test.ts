@@ -39,4 +39,13 @@ describe("sessione di studio: casi condivisi con il server", () => {
     ]));
     expect(s.notes.map((n) => [n.id, n.body])).toEqual([["n1", "dopo"]]);
   });
+
+  it("una nota salvata da un indizio tiene le fonti citate anche se riscritta", () => {
+    const steps = vectors.steps as string[];
+    const s = fold(steps, initial(steps), events([
+      { type: "NOTE_SAVED", at: "15:01:00", noteId: "n1", noteKind: "PRIVATE", body: "indizio", sourceIds: ["s1"] } as never,
+      { type: "NOTE_SAVED", at: "15:02:00", noteId: "n1", noteKind: "PRIVATE", body: "indizio e mio commento" },
+    ]));
+    expect(s.notes.map((n) => [n.id, n.sourceIds])).toEqual([["n1", ["s1"]]]);
+  });
 });

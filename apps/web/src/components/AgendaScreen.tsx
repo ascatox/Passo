@@ -146,7 +146,8 @@ export function AgendaScreen() {
                 <h3>{KIND_LABEL[c.kind]} · {c.subject}</h3>
                 <p className="agenda-title">{c.title}</p>
                 <p><span className="label">Quando:</span> <strong data-testid="due">{shortDue(item)}</strong>
-                  {item.sourceLabel && <span className="hint"> · da {item.sourceLabel}</span>}</p>
+                  {item.sourceLabel && <span className="hint"> · da {item.sourceLabel}</span>}
+                  {c.sourceDeleted && <span className="hint" data-testid="source-deleted"> · fonte eliminata</span>}</p>
                 {item.preparation && c.due.kind === "KNOWN" && (
                   <div className="prep">
                     {editingPrep === c.id ? (

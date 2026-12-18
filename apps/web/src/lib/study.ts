@@ -22,8 +22,11 @@ export function apply(steps: string[], s: LocalSession, e: SessionEventIn): { s:
     if (!e.noteId) return { s, ignored: true };
     const others = s.notes.filter((n) => n.id !== e.noteId);
     const body = (e.body ?? "").trim();
+    // Una nota salvata da un indizio con fonte resta legata alle fonti citate (come sul server, B19).
+    const prev = s.notes.find((n) => n.id === e.noteId)?.sourceIds ?? [];
+    const sourceIds = [...new Set([...prev, ...(e.sourceIds ?? [])])];
     const notes: SessionNote[] = e.type === "NOTE_DELETED" || !body || !e.noteKind ? others
-      : [...others, { id: e.noteId, kind: e.noteKind, body, updatedAt: e.at }];
+      : [...others, { id: e.noteId, kind: e.noteKind, body, updatedAt: e.at, sourceIds }];
     return { s: { ...s, notes }, ignored: false };
   }
   if (s.state === "COMPLETED") return { s, ignored: e.type !== "HEARTBEAT" };
@@ -66,6 +69,7 @@ export const HELP_LABEL: Record<HelpKind, string> = {
   FORMULA: "Formula",
   EXAMPLE: "Esempio diverso",
   HUMAN: "Chiedi a una persona",
+  AI_HINT: "Indizio dal tuo materiale",
 };
 
 export const HELP_ORDER: HelpKind[] = ["REPHRASE", "HINT", "FORMULA", "EXAMPLE", "HUMAN"];
