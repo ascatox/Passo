@@ -1,0 +1,317 @@
+"""passo-core: API pubblica /v1 (porta pubblica) e API interna per il worker (porta separata)."""
+
+
+import logging
+import time
+from collections.abc import Awaitable, Callable
+from contextlib import asynccontextmanager
+from typing import Annotated, Literal
+from uuid import UUID
+
+from fastapi import Body, Depends, FastAPI, Header, Query, Request, Response
+from fastapi.responses import JSONResponse, PlainTextResponse
+
+from passo_contracts.api import (
+    CatalogItem,
+    Commitment,
+    CompleteRequest,
+    CompleteResponse,
+    ConfirmResult,
+    DevLogin,
+    DevToken,
+    DraftCreate,
+    DraftPatch,
+    DraftView,
+    ImportCreate,
+    ImportView,
+    SourcePayload,
+    TrialClose,
+    TrialCreate,
+    TrialSwitch,
+    TrialView,
+)
+from passo_contracts.errors import ErrorCode, Problem
+
+from . import auth, catalog, drafts, idempotency, imports, internal, trials
+from .db import Database, Principal
+from .errors import ApiError, install
+from .settings import Settings
+
+log = logging.getLogger("passo.core")
+
+ERRORS = {code: {"model": Problem, "content": {"application/problem+json": {}}} for code in (401, 403, 404, 409, 412,
+                                                                                             422, 428, 503)}
+
+
+def _json(model, status: int = 200, headers: dict | None = None) -> JSONResponse:
+    content = model if isinstance(model, dict | list) else model.model_dump(mode="json", by_alias=True)
+    return JSONResponse(content, status_code=status, headers=headers)
+
+
+def _etag(version: int) -> dict[str, str]:
+    return {"ETag": f'"{version}"'}
+
+
+def _access_log(app: FastAPI, name: str) -> None:
+    access = logging.getLogger(f"passo.{name}.access")
+
+    @app.middleware("http")
+    async def _log(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
+        t0 = time.monotonic()
+        response = await call_next(request)
+        route = request.scope.get("route")
+        path = getattr(route, "path", "-")  # modello del percorso, mai query string né corpo
+        access.info("%s %s %d %.0fms", request.method, path, response.status_code, (time.monotonic() - t0) * 1000)
+        return response
+
+
+def _lifespan(settings: Settings, db: Database | None, owns_db: bool):
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        if owns_db and db is not None:
+            db.open()
+        yield
+        if owns_db and db is not None:
+            db.close()
+
+    return lifespan
+
+
+def create_public_app(settings: Settings | None = None, db: Database | None = None) -> FastAPI:
+    settings = settings or Settings()
+    settings.validate()
+    owns = db is None
+    db = db or Database(settings.database_url)
+    app = FastAPI(title="Passo core", version="0.1.0", lifespan=_lifespan(settings, db, owns),
+                  description="API pubblica dello Sprint 1. Errori application/problem+json con code stabile.")
+    app.state.settings = settings
+    app.state.db = db
+    install(app)
+    _access_log(app, "core")
+
+    Auth = Annotated[Principal, Depends(auth.principal)]
+    IdemKey = Annotated[str | None, Header(alias="Idempotency-Key")]
+    IfMatch = Annotated[str | None, Header(alias="If-Match")]
+
+    @app.get("/healthz", include_in_schema=False)
+    def healthz() -> dict:
+        return {"status": "ok"}
+
+    @app.get("/readyz", include_in_schema=False)
+    def readyz() -> JSONResponse:
+        try:
+            with db.tx() as cur:
+                cur.execute("SELECT to_regprocedure('ingest.enqueue_job(uuid)') IS NOT NULL AS migrated")
+                migrated = cur.fetchone()["migrated"]
+                cur.execute("SELECT count(*) AS n FROM lab.synthetic_catalog") if migrated else None
+                seeded = bool(migrated and cur.fetchone()["n"])
+        except ApiError:
+            return JSONResponse({"status": "database non raggiungibile"}, status_code=503)
+        if not migrated:
+            return JSONResponse({"status": "migrazioni non applicate"}, status_code=503)
+        return JSONResponse({"status": "ok", "seeded": seeded, "env": settings.env})
+
+    if settings.is_local:
+        @app.post("/dev/login", response_model=DevToken, tags=["dev"], responses=ERRORS)
+        def dev_login(body: DevLogin) -> JSONResponse:
+            with db.tx() as cur:
+                cur.execute("SELECT household_label, actor_known FROM app.resolve_membership(%s)", (body.actor,))
+                rows = cur.fetchall()
+            if not rows:
+                raise ApiError(401, ErrorCode.UNAUTHENTICATED, "Profilo sconosciuto")
+            token, exp = auth.issue_token(settings.dev_jwt_secret, body.actor)
+            label = next((r["household_label"] for r in rows if r["household_label"]), "")
+            return _json(DevToken(token=token, actor=body.actor, household_label=label, expires_at=exp))
+
+    @app.get("/v1/me", tags=["identità"], responses=ERRORS)
+    def me(p: Auth) -> dict:
+        with db.household_tx(p) as (_, ctx):
+            return {"actor": ctx.actor, "householdLabel": ctx.household_label}
+
+    # --- catalogo ---------------------------------------------------------------
+
+    @app.get("/v1/catalog", response_model=list[CatalogItem], tags=["catalogo"])
+    def list_catalog() -> list[CatalogItem]:
+        with db.tx() as cur:
+            cases = catalog.list_cases(cur)
+        return [CatalogItem(case_id=c.id, label=c.label, image_url=f"/v1/catalog/{c.id}/image",
+                            transcript_url=f"/v1/catalog/{c.id}/transcript", pages=c.page_count) for c in cases]
+
+    @app.get("/v1/catalog/{case_id}/image", tags=["catalogo"], responses=ERRORS, response_class=Response)
+    def catalog_image(case_id: str) -> Response:
+        with db.tx() as cur:
+            case = catalog.get_case(cur, case_id, status_if_unknown=404)
+        data = catalog.verified_bytes(settings.synthetic_dir, case, status=410)  # L04
+        return Response(data, media_type=case.mime, headers={"Cache-Control": "no-store"})
+
+    @app.get("/v1/catalog/{case_id}/transcript", tags=["catalogo"], responses=ERRORS,
+             response_class=PlainTextResponse)
+    def catalog_transcript(case_id: str) -> PlainTextResponse:
+        with db.tx() as cur:
+            case = catalog.get_case(cur, case_id, status_if_unknown=404)
+        catalog.verified_bytes(settings.synthetic_dir, case, status=410)
+        return PlainTextResponse(catalog.transcript(settings.synthetic_dir, case))
+
+    # --- import -----------------------------------------------------------------
+
+    @app.post("/v1/imports", response_model=ImportView, status_code=202, tags=["import"], responses=ERRORS)
+    def create_import(p: Auth, body: ImportCreate, key: IdemKey = None) -> JSONResponse:
+        key = idempotency.require_key(key)
+        payload = body.model_dump(mode="json", by_alias=True)
+        with db.household_tx(p) as (cur, ctx):
+            def run() -> tuple[int, dict]:
+                status, v = imports.create(cur, settings, ctx.household_id, body.case_id, body.trial_id, key,
+                                           idempotency.fingerprint(payload))
+                return status, v.model_dump(mode="json", by_alias=True)
+
+            status, content, _ = idempotency.run(cur, ctx.household_id, "imports.create", key, payload, run)
+        return _json(content, status)
+
+    @app.get("/v1/imports/{import_id}", response_model=ImportView, tags=["import"], responses=ERRORS)
+    def get_import(p: Auth, import_id: UUID) -> JSONResponse:
+        # Sola lettura: nessun effetto collaterale, nessuna rielaborazione.
+        with db.household_tx(p) as (cur, _):
+            return _json(imports.view(cur, import_id))
+
+    @app.delete("/v1/imports/{import_id}", response_model=ImportView, tags=["import"], responses=ERRORS)
+    def cancel_import(p: Auth, import_id: UUID) -> JSONResponse:
+        with db.household_tx(p) as (cur, _):
+            return _json(imports.cancel(cur, import_id))
+
+    # --- bozze ------------------------------------------------------------------
+
+    @app.post("/v1/drafts", response_model=DraftView, status_code=201, tags=["bozze"], responses=ERRORS)
+    def create_draft(p: Auth, body: DraftCreate, key: IdemKey = None) -> JSONResponse:
+        key = idempotency.require_key(key)
+        payload = body.model_dump(mode="json", by_alias=True)
+        with db.household_tx(p) as (cur, ctx):
+            status, content, _ = idempotency.run(
+                cur, ctx.household_id, "drafts.create", key, payload,
+                lambda: (201, drafts.dump_view(drafts.create_manual(cur, ctx.household_id, body.trial_id,
+                                                                     body.fields))))
+        return _json(content, status, _etag(content["version"]))
+
+    @app.get("/v1/drafts", response_model=list[DraftView], tags=["bozze"], responses=ERRORS)
+    def list_drafts(p: Auth, view: Literal["all", "to_clarify"] = "all",
+                    trial_id: Annotated[UUID | None, Query(alias="trialId")] = None) -> JSONResponse:
+        with db.household_tx(p) as (cur, _):
+            items = [drafts.to_view(r) for r in drafts.list_rows(cur, trial_id=trial_id)]
+        if view == "to_clarify":
+            items = [d for d in items if d.to_clarify]
+        return _json([drafts.dump_view(d) for d in items])
+
+    @app.get("/v1/drafts/{draft_id}", response_model=DraftView, tags=["bozze"], responses=ERRORS)
+    def get_draft(p: Auth, draft_id: UUID) -> JSONResponse:
+        with db.household_tx(p) as (cur, _):
+            v = drafts.to_view(drafts.get_row(cur, draft_id))
+        return _json(v, headers=_etag(v.version))
+
+    @app.patch("/v1/drafts/{draft_id}", response_model=DraftView, tags=["bozze"], responses=ERRORS)
+    def patch_draft(p: Auth, draft_id: UUID, body: DraftPatch, if_match: IfMatch = None) -> JSONResponse:
+        version = drafts.parse_if_match(if_match, required=True)
+        with db.household_tx(p) as (cur, ctx):
+            v = drafts.patch(cur, ctx.household_id, draft_id, body, version)
+        return _json(v, headers=_etag(v.version))
+
+    def _decision(p: Principal, draft_id: UUID, op: str, key: str | None, if_match: str | None,
+                  fn: Callable, *, if_match_required: bool) -> JSONResponse:
+        key = idempotency.require_key(key)
+        with db.household_tx(p) as (cur, ctx):
+            # S1-06b: prima l'idempotenza (risposta memorizzata), poi stato, versione e completezza.
+            def run() -> tuple[int, dict]:
+                version = drafts.parse_if_match(if_match, required=if_match_required)
+                return 200, fn(cur, ctx, version)
+
+            status, content, _ = idempotency.run(cur, ctx.household_id, f"drafts.{op}:{draft_id}", key, {}, run)
+        version = content["draft"]["version"] if "draft" in content else content["version"]
+        return _json(content, status, _etag(version))
+
+    @app.post("/v1/drafts/{draft_id}/confirm", response_model=ConfirmResult, tags=["bozze"], responses=ERRORS)
+    def confirm_draft(p: Auth, draft_id: UUID, key: IdemKey = None, if_match: IfMatch = None) -> JSONResponse:
+        def op(cur, ctx, version):
+            d, c = drafts.confirm(cur, ctx.household_id, draft_id, version)
+            return ConfirmResult(draft=d, commitment=c).model_dump(mode="json", by_alias=True)
+
+        return _decision(p, draft_id, "confirm", key, if_match, op, if_match_required=True)
+
+    @app.post("/v1/drafts/{draft_id}/discard", response_model=DraftView, tags=["bozze"], responses=ERRORS)
+    def discard_draft(p: Auth, draft_id: UUID, key: IdemKey = None, if_match: IfMatch = None) -> JSONResponse:
+        return _decision(p, draft_id, "discard", key, if_match,
+                         lambda cur, ctx, v: drafts.dump_view(drafts.discard(cur, draft_id, v)),
+                         if_match_required=False)
+
+    @app.post("/v1/drafts/{draft_id}/defer", response_model=DraftView, tags=["bozze"], responses=ERRORS)
+    def defer_draft(p: Auth, draft_id: UUID, key: IdemKey = None, if_match: IfMatch = None) -> JSONResponse:
+        return _decision(p, draft_id, "defer", key, if_match,
+                         lambda cur, ctx, v: drafts.dump_view(drafts.defer(cur, draft_id, v)),
+                         if_match_required=False)
+
+    @app.get("/v1/commitments", response_model=list[Commitment], tags=["impegni"], responses=ERRORS)
+    def list_commitments(p: Auth) -> JSONResponse:
+        with db.household_tx(p) as (cur, _):
+            return _json([c.model_dump(mode="json", by_alias=True) for c in drafts.list_commitments(cur)])
+
+    # --- prove ------------------------------------------------------------------
+
+    @app.post("/v1/trials", response_model=TrialView, status_code=201, tags=["prove"], responses=ERRORS)
+    def create_trial(p: Auth, body: TrialCreate, key: IdemKey = None) -> JSONResponse:
+        key = idempotency.require_key(key)
+        payload = body.model_dump(mode="json", by_alias=True)
+        with db.household_tx(p) as (cur, ctx):
+            status, content, _ = idempotency.run(
+                cur, ctx.household_id, "trials.create", key, payload,
+                lambda: (201, trials.create(cur, settings, ctx.household_id, body.case_id, body.method.value,
+                                            body.order_index).model_dump(mode="json", by_alias=True)))
+        return _json(content, status)
+
+    @app.get("/v1/trials", response_model=list[TrialView], tags=["prove"], responses=ERRORS)
+    def list_trials(p: Auth) -> JSONResponse:
+        with db.household_tx(p) as (cur, _):
+            return _json([t.model_dump(mode="json", by_alias=True) for t in trials.list_all(cur)])
+
+    @app.get("/v1/trials/{trial_id}", response_model=TrialView, tags=["prove"], responses=ERRORS)
+    def get_trial(p: Auth, trial_id: UUID) -> JSONResponse:
+        with db.household_tx(p) as (cur, _):
+            return _json(trials.get(cur, trial_id))
+
+    @app.patch("/v1/trials/{trial_id}", response_model=TrialView, tags=["prove"], responses=ERRORS)
+    def patch_trial(p: Auth, trial_id: UUID,
+                    body: Annotated[TrialClose | TrialSwitch, Body(discriminator="action")]) -> JSONResponse:
+        with db.household_tx(p) as (cur, _):
+            if isinstance(body, TrialSwitch):
+                return _json(trials.switch_to_manual(cur, trial_id))
+            return _json(trials.close(cur, settings, trial_id, body))
+
+    return app
+
+
+def create_internal_app(settings: Settings | None = None, db: Database | None = None) -> FastAPI:
+    settings = settings or Settings()
+    settings.validate()
+    owns = db is None
+    db = db or Database(settings.database_url)
+    app = FastAPI(title="Passo core (interno)", version="0.1.0", lifespan=_lifespan(settings, db, owns),
+                  docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.settings = settings
+    app.state.db = db
+    install(app)
+    _access_log(app, "core-internal")
+    Service = Depends(auth.service)
+
+    @app.get("/healthz")
+    def healthz() -> dict:
+        return {"status": "ok"}
+
+    @app.post("/internal/v1/jobs/{job_id}/source", response_model=SourcePayload, dependencies=[Service])
+    def job_source(job_id: UUID, body: Annotated[dict, Body()]) -> JSONResponse:
+        try:
+            attempt, token = int(body["attempt"]), UUID(str(body["token"]))
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ApiError(422, ErrorCode.VALIDATION_FAILED) from exc
+        return JSONResponse(internal.source(db, settings, job_id, attempt, token).model_dump(mode="json"))
+
+    @app.post("/internal/v1/jobs/{job_id}/complete", response_model=CompleteResponse, dependencies=[Service])
+    def job_complete(job_id: UUID, body: CompleteRequest) -> JSONResponse:
+        return JSONResponse(internal.complete(db, settings, job_id, body).model_dump(mode="json"))
+
+    return app

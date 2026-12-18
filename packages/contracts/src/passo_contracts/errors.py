@@ -1,0 +1,94 @@
+"""Codici d'errore condivisi da ai, core, worker e web (S1-05).
+
+Un solo enum: la sua forma è congelata nello snapshot dei contratti, e il web
+ne riceve una copia generata (apps/web/src/api/errorCodes.ts).
+"""
+
+from __future__ import annotations
+
+from enum import StrEnum
+
+from pydantic import BaseModel, ConfigDict, Field
+from pydantic.alias_generators import to_camel
+
+
+class ErrorCode(StrEnum):
+    # Esiti dell'estrazione (worker -> core) e del job
+    TIMEOUT = "TIMEOUT"
+    INVALID_RESPONSE = "INVALID_RESPONSE"
+    BUDGET_EXCEEDED = "BUDGET_EXCEEDED"
+    DEADLINE_EXCEEDED = "DEADLINE_EXCEEDED"
+    MAX_ATTEMPTS = "MAX_ATTEMPTS"
+    AI_UNAVAILABLE = "AI_UNAVAILABLE"
+    # Catalogo e import
+    UNKNOWN_CASE = "UNKNOWN_CASE"
+    CASE_INTEGRITY_FAILED = "CASE_INTEGRITY_FAILED"
+    JOB_ALREADY_READY = "JOB_ALREADY_READY"
+    JOB_ALREADY_FINISHED = "JOB_ALREADY_FINISHED"
+    JOB_CANCELLED = "JOB_CANCELLED"
+    ATTEMPT_SUPERSEDED = "ATTEMPT_SUPERSEDED"
+    # Bozze
+    DUE_TO_CLARIFY = "DUE_TO_CLARIFY"
+    MISSING_FIELDS = "MISSING_FIELDS"
+    DRAFT_ALREADY_DECIDED = "DRAFT_ALREADY_DECIDED"
+    VERSION_MISMATCH = "VERSION_MISMATCH"
+    IF_MATCH_REQUIRED = "IF_MATCH_REQUIRED"
+    # Prove
+    TRIAL_OPEN_ITEMS = "TRIAL_OPEN_ITEMS"
+    TRIAL_CLOSED = "TRIAL_CLOSED"
+    # Generici
+    IDEMPOTENCY_KEY_REQUIRED = "IDEMPOTENCY_KEY_REQUIRED"
+    IDEMPOTENCY_KEY_REUSED = "IDEMPOTENCY_KEY_REUSED"
+    VALIDATION_FAILED = "VALIDATION_FAILED"
+    NOT_FOUND = "NOT_FOUND"
+    UNAUTHENTICATED = "UNAUTHENTICATED"
+    FORBIDDEN = "FORBIDDEN"
+    NOT_READY = "NOT_READY"
+    INTERNAL = "INTERNAL"
+
+
+# Politica di ripetizione per esito (S1-05). Valore = numero massimo di tentativi
+# complessivi per quel tipo di errore.
+RETRY_POLICY: dict[ErrorCode, int] = {
+    ErrorCode.TIMEOUT: 3,
+    ErrorCode.AI_UNAVAILABLE: 3,
+    ErrorCode.INVALID_RESPONSE: 2,  # definitivo dopo 1 ripetizione
+    ErrorCode.BUDGET_EXCEEDED: 1,  # subito definitivo
+}
+
+
+class StrictModel(BaseModel):
+    """Base di tutti i contratti: campi extra vietati, input mai ripetuto negli errori (S1-10)."""
+
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
+
+
+class ApiModel(BaseModel):
+    """Base dei modelli dell'API pubblica: JSON in camelCase."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        hide_input_in_errors=True,
+        alias_generator=to_camel,
+        populate_by_name=True,
+    )
+
+
+class ProblemLocation(StrictModel):
+
+    loc: list[str | int]
+    type: str
+
+
+class Problem(ApiModel):
+    """application/problem+json. Mai dati originali: solo codice, posizione e tipo."""
+
+    type: str = "about:blank"
+    title: str
+    status: int
+    code: ErrorCode
+    detail: str | None = None
+    errors: list[ProblemLocation] | None = None
+    fields: list[str] | None = Field(default=None, description="Nomi dei campi coinvolti, mai i valori")
+    commitment_id: str | None = None
+    current_version: int | None = None

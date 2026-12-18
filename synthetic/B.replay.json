@@ -1,0 +1,127 @@
+{
+  "drafts": [
+    {
+      "slot": 0,
+      "kind": {
+        "basis": "EVIDENCE",
+        "value": "EXAM",
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "verifica"
+          }
+        ]
+      },
+      "subject": {
+        "basis": "EVIDENCE",
+        "value": "Fisica",
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "Fisica"
+          }
+        ]
+      },
+      "title": {
+        "basis": "EVIDENCE",
+        "value": "il moto rettilineo uniforme",
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "il moto rettilineo uniforme"
+          }
+        ]
+      },
+      "due": {
+        "basis": "EVIDENCE",
+        "value": {
+          "kind": "KNOWN",
+          "date": "2026-12-17"
+        },
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "Giovedì 17 dicembre 2026"
+          }
+        ]
+      },
+      "pages": {
+        "basis": "EVIDENCE",
+        "value": {
+          "from": 81,
+          "to": 104
+        },
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "pagine 81–104"
+          }
+        ]
+      },
+      "exercises": {
+        "basis": "MISSING",
+        "value": null,
+        "evidence": []
+      },
+      "issues": []
+    },
+    {
+      "slot": 1,
+      "kind": {
+        "basis": "INFERENCE",
+        "value": "HOMEWORK",
+        "inference_note": "Esercizi assegnati",
+        "evidence": []
+      },
+      "subject": {
+        "basis": "INFERENCE",
+        "value": "Fisica",
+        "inference_note": "Stessa comunicazione",
+        "evidence": []
+      },
+      "title": {
+        "basis": "EVIDENCE",
+        "value": "esercizi 17 e 18",
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "esercizi 17 e 18"
+          }
+        ]
+      },
+      "due": {
+        "basis": "EVIDENCE",
+        "value": {
+          "kind": "UNKNOWN"
+        },
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "vi comunicherò la scadenza"
+          }
+        ]
+      },
+      "pages": {
+        "basis": "MISSING",
+        "value": null,
+        "evidence": []
+      },
+      "exercises": {
+        "basis": "EVIDENCE",
+        "value": [
+          "17",
+          "18"
+        ],
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "esercizi 17 e 18"
+          }
+        ]
+      },
+      "issues": [
+        "MISSING_DUE_DATE"
+      ]
+    }
+  ]
+}

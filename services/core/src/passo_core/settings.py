@@ -1,0 +1,47 @@
+"""Configurazione del core da variabili d'ambiente (nessun segreto nel codice di produzione)."""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+
+LOCAL_ENVS = {"local", "test"}
+
+
+def _default_synthetic() -> str:
+    return str(Path(__file__).resolve().parents[4] / "synthetic")
+
+
+@dataclass(frozen=True)
+class Settings:
+    env: str = field(default_factory=lambda: os.environ.get("PASSO_ENV", "local"))
+    database_url: str = field(
+        default_factory=lambda: os.environ.get(
+            "PASSO_CORE_DATABASE_URL", "postgresql://passo_core:passo_core_local_only@localhost:54322/postgres"
+        )
+    )
+    synthetic_dir: Path = field(
+        default_factory=lambda: Path(os.environ.get("PASSO_SYNTHETIC_DIR", _default_synthetic()))
+    )
+    dev_jwt_secret: str = field(default_factory=lambda: os.environ.get("PASSO_DEV_JWT_SECRET", ""))
+    service_token: str = field(default_factory=lambda: os.environ.get("PASSO_SERVICE_TOKEN", ""))
+    job_deadline_s: int = field(default_factory=lambda: int(os.environ.get("PASSO_JOB_DEADLINE_S", "80")))
+    retry_base_s: int = field(default_factory=lambda: int(os.environ.get("PASSO_RETRY_BASE_S", "2")))
+    max_attempts: int = field(default_factory=lambda: int(os.environ.get("PASSO_MAX_ATTEMPTS", "3")))
+    ai_mode: str = field(default_factory=lambda: os.environ.get("PASSO_AI_MODE", "REPLAY"))
+    public_port: int = field(default_factory=lambda: int(os.environ.get("PASSO_CORE_PORT", "8000")))
+    internal_port: int = field(default_factory=lambda: int(os.environ.get("PASSO_CORE_INTERNAL_PORT", "8001")))
+    host: str = field(default_factory=lambda: os.environ.get("PASSO_CORE_HOST", "127.0.0.1"))
+
+    @property
+    def is_local(self) -> bool:
+        return self.env in LOCAL_ENVS
+
+    def validate(self) -> None:
+        if self.is_local and not self.dev_jwt_secret:
+            raise RuntimeError("PASSO_DEV_JWT_SECRET mancante")
+        if not self.service_token:
+            raise RuntimeError("PASSO_SERVICE_TOKEN mancante")
+        if self.ai_mode != "REPLAY":
+            raise RuntimeError("Sprint 1: è ammessa solo PASSO_AI_MODE=REPLAY")
