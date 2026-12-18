@@ -14,15 +14,14 @@ in un ambiente Linux temporaneo. Nessuna chiamata a servizi AI a pagamento, ness
 | Servizi | core, ai e worker avviati con gli stessi comandi delle immagini (`python -m passo_*`) sull'host; database in compose |
 
 **Limite dell'ambiente.** Qui le immagini Docker dei servizi non si sono potute costruire, perché la
-rete della sandbox non raggiungeva i registri dei pacchetti dall'interno della build. Per questo `make up`
-completo (C1) **non è stato eseguito qui**. Il job `stack` della CI lo esegue con `scripts/c1.sh` e
-allega il registro dei tempi.
+rete della sandbox non raggiungeva i registri dei pacchetti dall'interno della build. `make up` completo
+(C1) è stato eseguito nel job `stack` della CI con `scripts/c1.sh`, che allega il registro dei tempi.
 
 ## Criteri di chiusura
 
 | Criterio | Stato | Evidenza |
 |---|---|---|
-| C1 | **Parziale** | Su database pulito: `alembic upgrade head` e due `seed` in 1,5 s. Il secondo seed riporta solo righe invariate (sotto). `make up` con le immagini: da verificare nel job CI `stack` |
+| C1 | Superato in CI | Job `stack` (ubuntu-latest, run [50316775303](https://github.com/ascatox/passo/actions/runs/50316775303)): `make up` 73 s a freddo con build delle immagini, `make migrate` 7 s, `make seed` 1 s due volte, totale 82 s, sotto i 10 minuti. Il secondo seed riporta solo righe invariate (sotto). Registro `var/c1-*.log` tra gli artefatti |
 | C2 | Superato (Chromium) | e2e `import-assisted.spec.ts`: due bozze accanto all'originale, verifica 15/12/2026, pagine 125–148, esercizi con «Data da chiarire» e `MISSING_DUE_DATE`. Screenshot `test-results/screens/c2-caso-a-1024x768.png` |
 | C3 | Superato | Stesso e2e, più `test_c2_c3_c4_t02_single_exam_after_reimport`: titolo corretto, conferma della sola verifica, ricaricamento senza perdita |
 | C4 | Superato | Reimport: 200 con lo stesso risultato. Doppio tocco: una sola richiesta e la stessa risposta. Conteggi: 1 fonte, 2 bozze, 1 impegno, titolo invariato. Doppio tocco concorrente a livello API: `test_double_tap_50ms_same_key_one_commitment` |
@@ -94,7 +93,7 @@ conosce già i casi (L08). Nessuna stima ottenuta con il replay è un dato sul m
 
 ## Non provato
 
-- **C1 con le immagini Docker.** Va eseguito nella CI o in locale con `make c1`.
+- **C1 sul computer del fondatore.** Eseguito solo in CI; in locale `make c1`.
 - **WebKit e Safari reale su iPad.** Non eseguiti qui. Il job CI esegue WebKit. La prova su iPad reale
   (`make ipad`, C2–C4, VoiceOver, tastiera virtuale) richiede il dispositivo, e il rapporto dovrà indicare
   il modello e la versione di iPadOS (L11).
