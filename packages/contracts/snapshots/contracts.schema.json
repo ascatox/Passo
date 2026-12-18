@@ -82,6 +82,34 @@
             "mode": {
               "$ref": "#/$defs/ExtractMode"
             },
+            "model": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Modello che ha risposto. null in REPLAY",
+              "title": "Model"
+            },
+            "prompt_version": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Es. extract@1. null in REPLAY",
+              "title": "Prompt Version"
+            },
             "schema_version": {
               "title": "Schema Version",
               "type": "string"
@@ -281,7 +309,10 @@
           "type": "string"
         },
         "mime": {
-          "const": "image/png",
+          "enum": [
+            "image/png",
+            "application/pdf"
+          ],
           "title": "Mime",
           "type": "string"
         },
@@ -490,6 +521,34 @@
             },
             "mode": {
               "$ref": "#/$defs/ExtractMode"
+            },
+            "model": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Modello che ha risposto. null in REPLAY",
+              "title": "Model"
+            },
+            "prompt_version": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Es. extract@1. null in REPLAY",
+              "title": "Prompt Version"
             },
             "schema_version": {
               "title": "Schema Version",
@@ -1595,6 +1654,32 @@
             "mode": {
               "$ref": "#/$defs/ExtractMode"
             },
+            "model": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Model"
+            },
+            "prompt_version": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Prompt Version"
+            },
             "schema_version": {
               "title": "Schema Version",
               "type": "string"
@@ -2039,5 +2124,5 @@
     "INVALID_RESPONSE": 2,
     "TIMEOUT": 3
   },
-  "schema_version": "2026-12-18.2"
+  "schema_version": "2026-12-18.3"
 }

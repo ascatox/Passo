@@ -1,13 +1,17 @@
-"""passo-ai: servizio privato di estrazione. Nessuna credenziale DB, Storage o fornitore reale nello Sprint 1."""
+"""passo-ai: servizio privato di estrazione e indizi. Nessuna credenziale DB o Storage.
+
+REPLAY (predefinito): risposte registrate, nessuna spesa. LIVE: AnthropicAdapter, solo con tetto di spesa (D2)."""
 
 from __future__ import annotations
 
 import hmac
+import json
 import logging
 import os
 from pathlib import Path
 from typing import Annotated
 
+import anthropic
 from fastapi import Depends, FastAPI, Header, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -16,6 +20,8 @@ from passo_contracts.errors import ErrorCode, Problem
 from passo_contracts.extraction import ExtractRequest, ExtractResponse
 from passo_contracts.hint import HintEnvelope, HintRequest
 
+from .anthropic_adapter import AnthropicAdapter, ModelConfig
+from .budget import SpendCap
 from .replay import AdapterError, ReplayAdapter, Scenario
 
 log = logging.getLogger("passo.ai")
@@ -38,14 +44,47 @@ def _default_synthetic() -> Path:
     return Path(__file__).resolve().parents[4] / "synthetic"
 
 
-def create_app(adapter: ReplayAdapter | None = None, service_token: str | None = None) -> FastAPI:
+def catalog_sha256(synthetic_dir: Path) -> set[str]:
+    """Hash ammessi: catalogo dell'app e casi di valutazione (synthetic/extraction). Nient'altro."""
+    out: set[str] = set()
+    for path in (synthetic_dir / "catalog.json", synthetic_dir / "extraction" / "catalog.json"):
+        if path.exists():
+            out |= {c["sha256"] for c in json.loads(path.read_text(encoding="utf-8"))["cases"]}
+    return out
+
+
+def live_adapter(env: dict[str, str] | None = None) -> AnthropicAdapter:
+    """PASSO_AI_MODE=LIVE (decisione D2): servono chiave, tetto di spesa e registro della spesa.
+    Senza uno di questi il servizio non parte, invece di chiamare il fornitore senza limiti."""
+    env = dict(os.environ if env is None else env)
+    if not env.get("ANTHROPIC_API_KEY"):
+        raise RuntimeError("PASSO_AI_MODE=LIVE richiede ANTHROPIC_API_KEY")
+    try:
+        limit = float(env.get("PASSO_AI_BUDGET_EUR", ""))
+    except ValueError:
+        limit = 0.0
+    if not limit > 0:
+        raise RuntimeError("PASSO_AI_MODE=LIVE richiede PASSO_AI_BUDGET_EUR > 0 (tetto mensile in euro)")
+    ledger = env.get("PASSO_AI_SPEND_LEDGER")
+    if not ledger:
+        raise RuntimeError("PASSO_AI_MODE=LIVE richiede PASSO_AI_SPEND_LEDGER (registro della spesa)")
+    synthetic = Path(env.get("PASSO_SYNTHETIC_DIR", str(_default_synthetic())))
+    config = ModelConfig.load(override_model=env.get("PASSO_AI_MODEL") or None)
+    client = anthropic.AsyncAnthropic(api_key=env["ANTHROPIC_API_KEY"])
+    return AnthropicAdapter(client, config, SpendCap(limit, Path(ledger)), catalog_sha256(synthetic))
+
+
+def create_app(adapter: ReplayAdapter | AnthropicAdapter | None = None, service_token: str | None = None) -> FastAPI:
     env = os.environ.get("PASSO_ENV", "local")
     mode = os.environ.get("PASSO_AI_MODE", "REPLAY")
-    if mode != "REPLAY":
-        raise RuntimeError("Sprint 1: nessuna chiamata a servizi AI a pagamento. Solo PASSO_AI_MODE=REPLAY.")
+    if mode not in {"REPLAY", "LIVE"}:
+        raise RuntimeError("PASSO_AI_MODE ammessi: REPLAY (predefinito) o LIVE (solo con tetto di spesa, D2)")
     token = service_token if service_token is not None else os.environ.get("PASSO_SERVICE_TOKEN", "")
     if not token:
         raise RuntimeError("PASSO_SERVICE_TOKEN mancante")
+    if adapter is None and mode == "LIVE":
+        adapter = live_adapter()
+        log.warning("passo-ai in modalità LIVE: chiamate reali con tetto di %s €", adapter.cap.limit_eur)
     if adapter is None:
         scenario_path = os.environ.get("PASSO_REPLAY_SCENARIO")
         scenario = Scenario(Path(scenario_path) if scenario_path else None, enabled=env in {"local", "test"})
