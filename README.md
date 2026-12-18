@@ -3,12 +3,14 @@
 Assistente allo studio per ragazzi di 11–19 anni. Questo repository contiene lo **Sprint 1**
 (importazione e conferma delle consegne su campioni sintetici) e la **Fase 2** (login con Supabase Auth
 locale e isolamento tra famiglie, profilo e disponibilità, agenda con conflitti tra fonti, ritagli di
-evidenza). Tutto solo in locale, con estrazione in **replay**: nessuna chiamata a servizi AI a pagamento,
+evidenza) e la **Fase 3** (planner deterministico del giorno, vista Oggi con piano accettato esplicitamente,
+riordino, rifiuto e ripianificazione dopo un ritardo). Tutto solo in locale, con estrazione in **replay**: nessuna chiamata a servizi AI a pagamento,
 nessuna risorsa cloud.
 
 Documenti di progetto in [`docs/`](docs/) (architettura, sprint, contratti, demo, roadmap, revisione)
 e in [`design/Guida.md`](design/Guida.md). Rapporti di consegna:
-[`docs/Rapporto_Sprint_1.md`](docs/Rapporto_Sprint_1.md) e [`docs/Rapporto_Fase_2.md`](docs/Rapporto_Fase_2.md).
+[`docs/Rapporto_Sprint_1.md`](docs/Rapporto_Sprint_1.md), [`docs/Rapporto_Fase_2.md`](docs/Rapporto_Fase_2.md) e
+[`docs/Rapporto_Fase_3.md`](docs/Rapporto_Fase_3.md).
 
 ## Avvio rapido
 
@@ -48,15 +50,16 @@ elabora job finché lo schema non esiste.
 ## Struttura
 
 ```
-apps/web            React + Vite: accesso, viste Importa (manuale e assistita, ritagli), Agenda e Profilo
+apps/web            React + Vite: accesso, viste Importa (manuale e assistita, ritagli), Agenda, Oggi e Profilo
 services/core       FastAPI: API pubblica /v1 (porta 8000) e API interna per il worker (porta 8001, mai pubblicata)
-                    Identità da token Supabase, profilo e disponibilità, agenda e conflitti (Fase 2)
+                    Identità da token Supabase, profilo e disponibilità, agenda e conflitti (Fase 2), piani (Fase 3)
+                    Planner puro e deterministico in passo_core.domain.planner (nessuna AI)
 services/ai         FastAPI privato: estrazione in replay, scenari di guasto da configurazione
 services/worker     Consegna dei job da pgmq, tentativi, retry; nessun accesso alle tabelle di famiglia
 packages/contracts  Modelli Pydantic, enum ErrorCode, snapshot degli schemi
 db                  Migrazioni Alembic (unica autorità), seed e reset
 synthetic           Catalogo chiuso: PNG, trascrizioni, replay con riquadri misurati, valori attesi per lo scorer
-tests/integration   Test di integrazione (TI01–TI08, permessi, import, guasti, cadute, conferme, prove, agenda, profilo)
+tests/integration   Test di integrazione (TI01–TI08, permessi, import, guasti, cadute, conferme, prove, agenda, profilo, piani)
 ```
 
 ## Profili e dati

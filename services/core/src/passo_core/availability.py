@@ -1,4 +1,4 @@
-"""Disponibilità (B09): regole pure, senza database, usate dal core e in futuro dal planner (B11).
+"""Disponibilità (B09): regole pure, senza database, usate dal core e dal planner (B11).
 
 Per una data: fasce settimanali AVAILABLE del giorno + eccezioni AVAILABLE sulla data, meno ogni
 fascia UNAVAILABLE (settimanale o sulla data). Nessuna disponibilità presunta: senza fasce, zero minuti.
@@ -66,6 +66,12 @@ def effective(slots: Sequence[AvailabilitySlot], day: date) -> list[Interval]:
     unavailable = _merge(Interval(to_min(s.start), to_min(s.end)) for s in todays
                          if s.kind is AvailabilityKind.UNAVAILABLE)
     return _subtract(available, unavailable)
+
+
+def unavailable(slots: Sequence[AvailabilitySlot], day: date) -> list[Interval]:
+    """Indisponibilità del giorno (settimanali e sulla data), unite: il planner le mostra e le usa per i fissati."""
+    return _merge(Interval(to_min(s.start), to_min(s.end)) for s in slots
+                  if applies(s, day) and s.kind is AvailabilityKind.UNAVAILABLE)
 
 
 def problems(slots: Sequence[AvailabilitySlot]) -> tuple[str | None, list[str]]:

@@ -1,4 +1,4 @@
-"""Azzera prove, bozze, agenda e conflitti di una famiglia di prova lasciando intatto il seed (S1-15).
+"""Azzera prove, bozze, agenda, conflitti e piani di una famiglia di prova lasciando intatto il seed (S1-15).
 
 Profilo e disponibilità restano: sono configurazione, non dati di una prova.
 
@@ -14,6 +14,8 @@ import psycopg
 from .config import owner_dsn
 
 TABLES = [
+    "app.plan_block",
+    "app.plan",
     "ingest.conflict",
     "app.commitment_distinct",
     "app.work_item",

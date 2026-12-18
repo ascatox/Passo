@@ -17,6 +17,7 @@ from passo_contracts.api import (
     AgendaItem,
     AvailabilityPut,
     AvailabilityView,
+    BlockProgress,
     CatalogItem,
     Commitment,
     CompleteRequest,
@@ -32,8 +33,12 @@ from passo_contracts.api import (
     ImportCreate,
     ImportView,
     Me,
+    PlanDay,
+    PlanRequest,
+    PlanView,
     PreparationPatch,
     ProfilePatch,
+    ReplanRequest,
     SameAsRequest,
     SameAsResult,
     SourcePayload,
@@ -45,7 +50,7 @@ from passo_contracts.api import (
 )
 from passo_contracts.errors import ErrorCode, Problem
 
-from . import agenda, auth, catalog, drafts, idempotency, imports, internal, profiles, trials
+from . import agenda, auth, catalog, drafts, idempotency, imports, internal, planning, profiles, trials
 from .db import Database, Principal
 from .errors import ApiError, install
 from .settings import Settings
@@ -95,8 +100,8 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
     settings.validate()
     owns = db is None
     db = db or Database(settings.database_url)
-    app = FastAPI(title="Passo core", version="0.2.0", lifespan=_lifespan(settings, db, owns),
-                  description="API pubblica di Passo (Fase 2). Errori application/problem+json con code stabile.")
+    app = FastAPI(title="Passo core", version="0.3.0", lifespan=_lifespan(settings, db, owns),
+                  description="API pubblica di Passo (Fase 3). Errori application/problem+json con code stabile.")
     app.state.settings = settings
     app.state.db = db
     install(app)
@@ -360,6 +365,66 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
                 lambda: (200, agenda.resolve(cur, ctx.household_id, conflict_id, body.choice)
                          .model_dump(mode="json", by_alias=True)))
         return _json(content, status)
+
+    # --- pianificazione (B11, B12) ---------------------------------------------------
+
+    def _idem(p: Principal, op: str, key: str | None, body: dict, fn: Callable) -> JSONResponse:
+        key = idempotency.require_key(key)
+        with db.household_tx(p) as (cur, ctx):
+            status, content, _ = idempotency.run(cur, ctx.household_id, op, key, body,
+                                                 lambda: fn(cur, ctx))
+        return _json(content, status, _etag(content["version"]))
+
+    @app.get("/v1/profiles/{profile_id}/plans/{day}", response_model=PlanDay, tags=["piano"], responses=ERRORS)
+    def get_plan_day(p: Auth, profile_id: UUID, day: date) -> JSONResponse:
+        """Disponibilità del giorno, piano attivo, proposta aperta e attività da pianificare."""
+        with db.household_tx(p) as (cur, _):
+            return _json(planning.day_view(cur, profile_id, day))
+
+    @app.post("/v1/profiles/{profile_id}/plans/{day}/proposals", response_model=PlanView, status_code=201,
+              tags=["piano"], responses=ERRORS)
+    def propose_plan(p: Auth, profile_id: UUID, day: date, body: PlanRequest, key: IdemKey = None) -> JSONResponse:
+        """Nuova proposta (RF04). Il piano attivo non cambia finché la proposta non è accettata."""
+        payload = body.model_dump(mode="json", by_alias=True)
+        return _idem(p, f"plans.propose:{profile_id}:{day}", key, payload, lambda cur, ctx: (
+            201, planning.propose(cur, ctx.household_id, profile_id, day, body).model_dump(mode="json",
+                                                                                         by_alias=True)))
+
+    @app.post("/v1/profiles/{profile_id}/plans/{day}/replan", response_model=PlanView, status_code=201,
+              tags=["piano"], responses=ERRORS)
+    def replan_day(p: Auth, profile_id: UUID, day: date, body: ReplanRequest, key: IdemKey = None) -> JSONResponse:
+        """Dopo un ritardo (RF05): proposta con «cosa cambia», calcolata sugli stati effettivi."""
+        payload = body.model_dump(mode="json", by_alias=True)
+        return _idem(p, f"plans.replan:{profile_id}:{day}", key, payload, lambda cur, ctx: (
+            201, planning.replan(cur, ctx.household_id, profile_id, day, body.now).model_dump(mode="json",
+                                                                                            by_alias=True)))
+
+    @app.get("/v1/plans/{plan_id}", response_model=PlanView, tags=["piano"], responses=ERRORS)
+    def get_plan(p: Auth, plan_id: UUID) -> JSONResponse:
+        with db.household_tx(p) as (cur, _):
+            v = planning.view(cur, plan_id)
+        return _json(v, headers=_etag(v.version))
+
+    @app.post("/v1/plans/{plan_id}/accept", response_model=PlanView, tags=["piano"], responses=ERRORS)
+    def accept_plan(p: Auth, plan_id: UUID, key: IdemKey = None) -> JSONResponse:
+        """Conferma esplicita: la proposta diventa il piano attivo, il precedente resta in storico."""
+        return _idem(p, f"plans.accept:{plan_id}", key, {}, lambda cur, ctx: (
+            200, planning.accept(cur, plan_id).model_dump(mode="json", by_alias=True)))
+
+    @app.post("/v1/plans/{plan_id}/reject", response_model=PlanView, tags=["piano"], responses=ERRORS)
+    def reject_plan(p: Auth, plan_id: UUID, key: IdemKey = None) -> JSONResponse:
+        """Rifiuto: resta il piano attivo, la proposta passa a REJECTED."""
+        return _idem(p, f"plans.reject:{plan_id}", key, {}, lambda cur, ctx: (
+            200, planning.reject(cur, plan_id).model_dump(mode="json", by_alias=True)))
+
+    @app.patch("/v1/plans/{plan_id}/blocks/{seq}", response_model=PlanView, tags=["piano"], responses=ERRORS)
+    def block_progress(p: Auth, plan_id: UUID, seq: int, body: BlockProgress,
+                       if_match: IfMatch = None) -> JSONResponse:
+        """Stato effettivo di un blocco del piano attivo: base della ripianificazione."""
+        version = drafts.parse_if_match(if_match, required=True)
+        with db.household_tx(p) as (cur, _):
+            v = planning.progress(cur, plan_id, seq, body, version)
+        return _json(v, headers=_etag(v.version))
 
     # --- prove ------------------------------------------------------------------
 

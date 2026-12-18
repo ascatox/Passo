@@ -7,6 +7,7 @@ import { Header, type View } from "./components/Header";
 import { ImportScreen } from "./components/ImportScreen";
 import { LoginScreen } from "./components/LoginScreen";
 import { ProfileScreen } from "./components/ProfileScreen";
+import { TodayScreen } from "./components/TodayScreen";
 
 const VIEW_KEY = "passo.view";
 
@@ -74,6 +75,7 @@ export function App() {
     );
   } else if (me) {
     if (view === "agenda") content = <AgendaScreen />;
+    else if (view === "today" && profile) content = <TodayScreen key={profile.id} profileId={profile.id} />;
     else if (view === "profile" && profile) {
       content = <ProfileScreen profile={profile} onSaved={(p) => {
         setMe({ ...me, profiles: me.profiles.map((x) => (x.id === p.id ? p : x)) });
