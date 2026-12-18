@@ -365,6 +365,182 @@ class ConflictResolve(ApiModel):
     choice: ConflictChoice
 
 
+# --- Pianificazione (B11, B12) ---------------------------------------------------
+
+
+class BlockType(StrEnum):
+    WORK = "WORK"
+    BREAK = "BREAK"
+    MARGIN = "MARGIN"
+    PINNED = "PINNED"
+    UNAVAILABLE = "UNAVAILABLE"
+
+
+class BlockState(StrEnum):
+    PENDING = "PENDING"
+    IN_PROGRESS = "IN_PROGRESS"
+    DONE = "DONE"
+    SKIPPED = "SKIPPED"
+
+
+class OrderReason(StrEnum):
+    EARLIEST_DEADLINE = "EARLIEST_DEADLINE"
+    NO_DEADLINE = "NO_DEADLINE"
+    USER_ORDER = "USER_ORDER"
+
+
+class PlanStatus(StrEnum):
+    PROPOSED = "PROPOSED"
+    ACTIVE = "ACTIVE"
+    SUPERSEDED = "SUPERSEDED"
+    REJECTED = "REJECTED"
+
+
+class PlanKind(StrEnum):
+    DAY = "DAY"
+    REPLAN = "REPLAN"
+
+
+class PlanOrder(StrEnum):
+    AUTO = "AUTO"
+    AS_GIVEN = "AS_GIVEN"
+
+
+class PlanIssueCode(StrEnum):
+    DEADLINE_CONFLICT = "DEADLINE_CONFLICT"
+    BREAK_NOT_PLACED = "BREAK_NOT_PLACED"
+    PINNED_CONFLICT = "PINNED_CONFLICT"
+    ACTUAL_OVERLAPS_PINNED = "ACTUAL_OVERLAPS_PINNED"
+
+
+class PlanChangeType(StrEnum):
+    MOVED = "MOVED"
+    SHORTENED = "SHORTENED"
+    REMOVED = "REMOVED"
+    ADDED = "ADDED"
+    BREAKS = "BREAKS"
+    BREAK_ABSORBED = "BREAK_ABSORBED"
+    MARGIN_CONSUMED = "MARGIN_CONSUMED"
+
+
+Minutes = Annotated[int, Field(ge=5, le=600, multiple_of=5)]
+
+
+class PlanItemInput(ApiModel):
+    commitment_id: UUID
+    minutes: Minutes = Field(description="Durata stimata, a passi di 5 minuti")
+    splittable: bool = Field(default=True, description="Si può dividere in più blocchi")
+
+
+class PinnedInput(ApiModel):
+    label: Annotated[str, Field(min_length=1, max_length=40)]
+    start: time
+    end: time
+
+
+class PlanRequest(ApiModel):
+    items: list[PlanItemInput] = Field(min_length=1, max_length=20)
+    pinned: list[PinnedInput] = Field(default_factory=list, max_length=10)
+    order: PlanOrder = Field(default=PlanOrder.AUTO, description="AUTO = per scadenza; AS_GIVEN = ordine scelto")
+
+
+class ReplanRequest(ApiModel):
+    now: time = Field(description="Ora locale da cui ripianificare")
+
+
+class BlockProgress(ApiModel):
+    state: BlockState
+    actual_start: time | None = None
+    actual_end: time | None = None
+
+
+class PlanBlock(ApiModel):
+    seq: int
+    start: time
+    end: time
+    minutes: int
+    type: BlockType
+    commitment_id: UUID | None
+    label: str | None
+    reason: OrderReason | None
+    deadline: date | None
+    state: BlockState
+    actual_start: time | None
+    actual_end: time | None
+
+
+class PlanIssue(ApiModel):
+    code: PlanIssueCode
+    commitment_id: UUID | None = None
+    label: str | None = None
+    minutes: int | None = None
+    start: time | None = None
+    end: time | None = None
+
+
+class PlanCarry(ApiModel):
+    """Lavoro residuo: minuti che non stanno nel giorno. Mai spostati da soli."""
+
+    commitment_id: UUID
+    label: str
+    minutes: int
+    deadline: date | None
+    suggested_day: date | None = Field(description="Primo giorno con tempo libero entro la scadenza, se esiste")
+
+
+class PlanChange(ApiModel):
+    type: PlanChangeType
+    commitment_id: UUID | None = None
+    label: str | None = None
+    before: list[TimeInterval] = Field(default_factory=list)
+    after: list[TimeInterval] = Field(default_factory=list)
+    minutes: int | None = None
+
+
+class PlanView(ApiModel):
+    id: UUID
+    profile_id: UUID
+    day: date
+    kind: PlanKind
+    status: PlanStatus
+    version: int
+    based_on_id: UUID | None = Field(description="Piano attivo da cui parte la proposta")
+    order: PlanOrder
+    items: list[PlanItemInput]
+    pinned: list[PinnedInput]
+    blocks: list[PlanBlock]
+    issues: list[PlanIssue]
+    carry: list[PlanCarry]
+    changes: list[PlanChange] = Field(description="Cosa cambia rispetto al piano attivo")
+    margin_minutes: int
+    margin_consumed: int
+    inputs_hash: str
+    created_at: datetime
+    decided_at: datetime | None
+
+
+class PlanCandidate(ApiModel):
+    commitment_id: UUID
+    kind: DraftKind
+    subject: str
+    title: str
+    due: Due
+    deadline: date | None = Field(description="Entro quando va fatto: preparazione o giorno prima della consegna")
+    suggested_minutes: int
+
+
+class PlanDay(ApiModel):
+    profile_id: UUID
+    day: date
+    availability: list[TimeInterval]
+    unavailable: list[TimeInterval]
+    block_minutes: int
+    break_minutes: int
+    active: PlanView | None
+    proposal: PlanView | None
+    candidates: list[PlanCandidate]
+
+
 # --- API interna core <-> worker (S1-01) --------------------------------------
 
 
