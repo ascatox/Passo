@@ -97,9 +97,12 @@ export function TodayScreen({ profileId, onStudy }: { profileId: string; onStudy
 
   const load = useCallback(async () => {
     try {
-      const d = await api<PlanDay>(`/v1/profiles/${profileId}/plans/${day}`);
+      // In parallelo: una richiesta in più in fila lascerebbe i pulsanti disattivati più a lungo dopo ogni azione.
+      const [d, open] = await Promise.all([
+        api<PlanDay>(`/v1/profiles/${profileId}/plans/${day}`),
+        api<SessionView[]>(`/v1/profiles/${profileId}/sessions?open=true`).catch(() => [] as SessionView[]),
+      ]);
       setData(d);
-      const open = await api<SessionView[]>(`/v1/profiles/${profileId}/sessions?open=true`).catch(() => []);
       setOpenSession(open[0] ?? null);
       const known = new Map<string, PlanItemInput>(
         [...(d.active?.items ?? []), ...(d.proposal?.items ?? [])].map((i) => [i.commitmentId, i]));

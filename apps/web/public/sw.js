@@ -18,6 +18,13 @@ async function precache() {
 }
 
 self.addEventListener("install", (event) => {
+  // API e accesso non passano mai dal service worker (Static Routing API, dove c'è): una richiesta keepalive
+  // inviata alla chiusura della pagina arriva al core prima della pagina ricaricata, come senza service worker.
+  if (event.addRoutes && typeof URLPattern !== "undefined") {
+    event.addRoutes(["/v1/*", "/auth/*", "/readyz"].map((pathname) => ({
+      condition: { urlPattern: new URLPattern({ pathname }) }, source: "network",
+    })));
+  }
   event.waitUntil(precache().then(() => self.skipWaiting()));
 });
 
