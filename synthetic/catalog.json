@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "note": "Catalogo chiuso di campioni sintetici. Gli ID sono opachi; le etichette servono solo all'interfaccia. Nessun dato personale.",
+  "cases": [
+    {
+      "id": "case_7f3a",
+      "label": "Esempio A",
+      "file": "A.png",
+      "mime": "image/png",
+      "pages": 1,
+      "received_on": "2026-12-10",
+      "transcript": "A.txt",
+      "replay": "A.replay.json",
+      "expected": "A.expected.json",
+      "sha256": "72eba4729dc50b3f8ffcc95724c78d3dabf2d95662a17eaab83d22f255ee5f67"
+    },
+    {
+      "id": "case_c21b",
+      "label": "Esempio B",
+      "file": "B.png",
+      "mime": "image/png",
+      "pages": 1,
+      "received_on": "2026-12-10",
+      "transcript": "B.txt",
+      "replay": "B.replay.json",
+      "expected": "B.expected.json",
+      "sha256": "b9afc8587a8fdb33d2c2b88266bfe797d9d86f0faff8007475208cfa31c85886"
+    }
+  ]
+}

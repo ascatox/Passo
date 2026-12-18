@@ -1,0 +1,119 @@
+"""Adattatore replay: sceglie la risposta sintetica in base allo sha256 dei byte.
+
+Non è la registrazione di un modello reale. Lo scenario di guasto si legge solo da
+configurazione di processo (S1-05), mai da parametri della richiesta, ed è attivo
+solo con PASSO_ENV=local|test.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import base64
+import copy
+import hashlib
+import json
+import logging
+import threading
+from dataclasses import dataclass
+from pathlib import Path
+
+from passo_contracts.errors import ErrorCode
+from passo_contracts.extraction import (
+    SCHEMA_VERSION,
+    ExtractMeta,
+    ExtractMode,
+    ExtractRequest,
+    ExtractResponse,
+    Usage,
+    validate_extraction,
+)
+
+log = logging.getLogger("passo.ai.replay")
+
+OUTCOMES = {"OK", "TIMEOUT", "INVALID_RESPONSE", "BUDGET_EXCEEDED"}
+CANARY = "CANARY-PASSO-7Q2"
+
+
+class AdapterError(Exception):
+    def __init__(self, code: ErrorCode) -> None:
+        super().__init__(code.value)
+        self.code = code
+
+
+@dataclass(frozen=True)
+class ReplayCase:
+    case_id: str
+    replay_file: Path
+
+
+class Scenario:
+    """Righe «<caseId|*> <attempt|*> <ESITO>». Il file è riletto a ogni chiamata (make demo-fault)."""
+
+    def __init__(self, path: Path | None, enabled: bool) -> None:
+        self.path = path
+        self.enabled = enabled and path is not None
+
+    def outcome(self, case_id: str, attempt: int) -> str:
+        if not self.enabled or not self.path.exists():
+            return "OK"
+        best = "OK"
+        best_rank = -1
+        for raw in self.path.read_text(encoding="utf-8").splitlines():
+            line = raw.split("#", 1)[0].split()
+            if len(line) != 3 or line[2] not in OUTCOMES:
+                continue
+            c, a, outcome = line
+            if c not in ("*", case_id) or a not in ("*", str(attempt)):
+                continue
+            rank = (c != "*") * 2 + (a != "*")  # la regola più specifica vince
+            if rank > best_rank:
+                best, best_rank = outcome, rank
+        return best
+
+
+class ReplayAdapter:
+    mode = ExtractMode.REPLAY
+
+    def __init__(self, synthetic_dir: Path, scenario: Scenario, timeout_delay_ms: int = 0) -> None:
+        catalog = json.loads((synthetic_dir / "catalog.json").read_text(encoding="utf-8"))
+        self.by_hash = {c["sha256"]: ReplayCase(c["id"], synthetic_dir / c["replay"]) for c in catalog["cases"]}
+        self.scenario = scenario
+        self.timeout_delay_ms = timeout_delay_ms
+        self._lock = threading.Lock()
+        self.calls = 0
+
+    async def extract(self, req: ExtractRequest) -> ExtractResponse:
+        with self._lock:
+            self.calls += 1
+        data = base64.b64decode(req.content_b64, validate=True)
+        case = self.by_hash.get(hashlib.sha256(data).hexdigest())
+        if case is None:
+            raise AdapterError(ErrorCode.CASE_INTEGRITY_FAILED)
+        outcome = self.scenario.outcome(case.case_id, req.attempt)
+        if outcome == "TIMEOUT":
+            # Nessuna attesa reale: errore immediato, con ritardo massimo configurabile.
+            await asyncio.sleep(min(self.timeout_delay_ms, 5000) / 1000)
+            raise AdapterError(ErrorCode.TIMEOUT)
+        if outcome == "BUDGET_EXCEEDED":
+            raise AdapterError(ErrorCode.BUDGET_EXCEEDED)
+        payload = json.loads(case.replay_file.read_text(encoding="utf-8"))
+        if outcome == "INVALID_RESPONSE":
+            payload = self._corrupt(payload)
+        try:
+            result = validate_extraction(payload, page_count=req.page_count)
+        except ValueError as exc:  # ValidationError: mai il messaggio nei log (S1-10)
+            log.warning("output del modello non valido: %s", type(exc).__name__)
+            raise AdapterError(ErrorCode.INVALID_RESPONSE) from None
+        meta = ExtractMeta(schema_version=SCHEMA_VERSION, mode=self.mode, attempt=req.attempt, latency_ms=None,
+                           usage=Usage(cost_known=True, cost_eur=0.0))
+        return ExtractResponse(result=result, meta=meta)
+
+    @staticmethod
+    def _corrupt(payload: dict) -> dict:
+        """Risposta invalida sintetica: canarino in un campo testo, slot duplicato, orario impossibile."""
+        bad = copy.deepcopy(payload)
+        bad["drafts"][0]["title"]["value"] = CANARY
+        bad["drafts"][0]["due"]["value"]["time"] = "29:59"
+        if len(bad["drafts"]) > 1:
+            bad["drafts"][1]["slot"] = bad["drafts"][0]["slot"]
+        return bad

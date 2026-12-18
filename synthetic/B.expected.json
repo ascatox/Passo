@@ -1,0 +1,22 @@
+{
+  "case": "case_c21b",
+  "note": "Valori attesi per campo, scritti a mano a partire da B.txt e indipendenti dal replay. Il titolo è testo libero e non viene confrontato.",
+  "items": [
+    {
+      "key": "verifica",
+      "kind": "EXAM",
+      "subject": "Fisica",
+      "due": {"kind": "KNOWN", "date": "2026-12-17"},
+      "pages": {"from": 81, "to": 104},
+      "exercises": null
+    },
+    {
+      "key": "esercizi",
+      "kind": "HOMEWORK",
+      "subject": "Fisica",
+      "due": {"kind": "UNKNOWN"},
+      "pages": null,
+      "exercises": ["17", "18"]
+    }
+  ]
+}

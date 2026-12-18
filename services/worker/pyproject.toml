@@ -1,0 +1,19 @@
+[project]
+name = "passo-worker"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+  "httpx>=0.27",
+  "psycopg[binary]>=3.2",
+  "passo-contracts",
+]
+
+[tool.uv.sources]
+passo-contracts = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/passo_worker"]

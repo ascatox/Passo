@@ -1,0 +1,1620 @@
+{
+  "error_codes": [
+    "TIMEOUT",
+    "INVALID_RESPONSE",
+    "BUDGET_EXCEEDED",
+    "DEADLINE_EXCEEDED",
+    "MAX_ATTEMPTS",
+    "AI_UNAVAILABLE",
+    "UNKNOWN_CASE",
+    "CASE_INTEGRITY_FAILED",
+    "JOB_ALREADY_READY",
+    "JOB_ALREADY_FINISHED",
+    "JOB_CANCELLED",
+    "ATTEMPT_SUPERSEDED",
+    "DUE_TO_CLARIFY",
+    "MISSING_FIELDS",
+    "DRAFT_ALREADY_DECIDED",
+    "VERSION_MISMATCH",
+    "IF_MATCH_REQUIRED",
+    "TRIAL_OPEN_ITEMS",
+    "TRIAL_CLOSED",
+    "IDEMPOTENCY_KEY_REQUIRED",
+    "IDEMPOTENCY_KEY_REUSED",
+    "VALIDATION_FAILED",
+    "NOT_FOUND",
+    "UNAUTHENTICATED",
+    "FORBIDDEN",
+    "NOT_READY",
+    "INTERNAL"
+  ],
+  "models": {
+    "CompleteRequest": {
+      "$defs": {
+        "ExtractMeta": {
+          "additionalProperties": false,
+          "properties": {
+            "attempt": {
+              "minimum": 1,
+              "title": "Attempt",
+              "type": "integer"
+            },
+            "latency_ms": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Latenza del modello. null in REPLAY",
+              "title": "Latency Ms"
+            },
+            "mode": {
+              "$ref": "#/$defs/ExtractMode"
+            },
+            "schema_version": {
+              "title": "Schema Version",
+              "type": "string"
+            },
+            "usage": {
+              "$ref": "#/$defs/Usage"
+            }
+          },
+          "required": [
+            "schema_version",
+            "mode",
+            "attempt",
+            "usage"
+          ],
+          "title": "ExtractMeta",
+          "type": "object"
+        },
+        "ExtractMode": {
+          "enum": [
+            "REPLAY",
+            "LIVE"
+          ],
+          "title": "ExtractMode",
+          "type": "string"
+        },
+        "Usage": {
+          "additionalProperties": false,
+          "description": "Consumi. Per il replay il costo è noto e pari a zero; mai presumere zero per LIVE incerto.",
+          "properties": {
+            "cost_eur": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Cost Eur"
+            },
+            "cost_known": {
+              "title": "Cost Known",
+              "type": "boolean"
+            },
+            "input_tokens": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Input Tokens"
+            },
+            "output_tokens": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Output Tokens"
+            }
+          },
+          "required": [
+            "cost_known"
+          ],
+          "title": "Usage",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "attempt": {
+          "minimum": 1,
+          "title": "Attempt",
+          "type": "integer"
+        },
+        "envelope": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Risultato grezzo dell'AI, rivalidato dal core",
+          "title": "Envelope"
+        },
+        "meta": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExtractMeta"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "outcome": {
+          "enum": [
+            "OK",
+            "TIMEOUT",
+            "INVALID_RESPONSE",
+            "BUDGET_EXCEEDED",
+            "AI_UNAVAILABLE"
+          ],
+          "title": "Outcome",
+          "type": "string"
+        },
+        "token": {
+          "format": "uuid",
+          "title": "Token",
+          "type": "string"
+        }
+      },
+      "required": [
+        "attempt",
+        "token",
+        "outcome"
+      ],
+      "title": "CompleteRequest",
+      "type": "object"
+    },
+    "CompleteResponse": {
+      "$defs": {
+        "ImportStatus": {
+          "enum": [
+            "QUEUED",
+            "RUNNING",
+            "READY",
+            "FAILED",
+            "CANCELLED"
+          ],
+          "title": "ImportStatus",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "retry": {
+          "title": "Retry",
+          "type": "boolean"
+        },
+        "retry_in_s": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Retry In S"
+        },
+        "status": {
+          "$ref": "#/$defs/ImportStatus"
+        }
+      },
+      "required": [
+        "status",
+        "retry"
+      ],
+      "title": "CompleteResponse",
+      "type": "object"
+    },
+    "ExtractRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "attempt": {
+          "minimum": 1,
+          "title": "Attempt",
+          "type": "integer"
+        },
+        "content_b64": {
+          "maxLength": 8000000,
+          "minLength": 1,
+          "title": "Content B64",
+          "type": "string"
+        },
+        "job_id": {
+          "title": "Job Id",
+          "type": "string"
+        },
+        "mime": {
+          "const": "image/png",
+          "title": "Mime",
+          "type": "string"
+        },
+        "page_count": {
+          "maximum": 20,
+          "minimum": 1,
+          "title": "Page Count",
+          "type": "integer"
+        },
+        "received_on": {
+          "format": "date",
+          "title": "Received On",
+          "type": "string"
+        }
+      },
+      "required": [
+        "job_id",
+        "attempt",
+        "received_on",
+        "mime",
+        "page_count",
+        "content_b64"
+      ],
+      "title": "ExtractRequest",
+      "type": "object"
+    },
+    "ExtractResponse": {
+      "$defs": {
+        "Basis": {
+          "enum": [
+            "EVIDENCE",
+            "INFERENCE",
+            "MISSING"
+          ],
+          "title": "Basis",
+          "type": "string"
+        },
+        "DraftKind": {
+          "enum": [
+            "EXAM",
+            "HOMEWORK",
+            "STUDY",
+            "OTHER"
+          ],
+          "title": "DraftKind",
+          "type": "string"
+        },
+        "DueKnown": {
+          "additionalProperties": false,
+          "properties": {
+            "date": {
+              "format": "date",
+              "title": "Date",
+              "type": "string"
+            },
+            "kind": {
+              "const": "KNOWN",
+              "title": "Kind",
+              "type": "string"
+            },
+            "time": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Time"
+            }
+          },
+          "required": [
+            "kind",
+            "date"
+          ],
+          "title": "DueKnown",
+          "type": "object"
+        },
+        "DueNone": {
+          "additionalProperties": false,
+          "description": "Non è prevista una scadenza: «Nessuna scadenza».",
+          "properties": {
+            "kind": {
+              "const": "NONE",
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "title": "DueNone",
+          "type": "object"
+        },
+        "DueUnknown": {
+          "additionalProperties": false,
+          "description": "La data esiste ma è ancora da comunicare: «Data da chiarire».",
+          "properties": {
+            "kind": {
+              "const": "UNKNOWN",
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "title": "DueUnknown",
+          "type": "object"
+        },
+        "Evidence": {
+          "additionalProperties": false,
+          "properties": {
+            "page_index": {
+              "minimum": 0,
+              "title": "Page Index",
+              "type": "integer"
+            },
+            "quote": {
+              "maxLength": 300,
+              "minLength": 1,
+              "title": "Quote",
+              "type": "string"
+            }
+          },
+          "required": [
+            "page_index",
+            "quote"
+          ],
+          "title": "Evidence",
+          "type": "object"
+        },
+        "ExtractMeta": {
+          "additionalProperties": false,
+          "properties": {
+            "attempt": {
+              "minimum": 1,
+              "title": "Attempt",
+              "type": "integer"
+            },
+            "latency_ms": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Latenza del modello. null in REPLAY",
+              "title": "Latency Ms"
+            },
+            "mode": {
+              "$ref": "#/$defs/ExtractMode"
+            },
+            "schema_version": {
+              "title": "Schema Version",
+              "type": "string"
+            },
+            "usage": {
+              "$ref": "#/$defs/Usage"
+            }
+          },
+          "required": [
+            "schema_version",
+            "mode",
+            "attempt",
+            "usage"
+          ],
+          "title": "ExtractMeta",
+          "type": "object"
+        },
+        "ExtractMode": {
+          "enum": [
+            "REPLAY",
+            "LIVE"
+          ],
+          "title": "ExtractMode",
+          "type": "string"
+        },
+        "ExtractedDraft": {
+          "additionalProperties": false,
+          "properties": {
+            "due": {
+              "$ref": "#/$defs/Extracted_Annotated_Union_DueKnown__DueUnknown__DueNone___FieldInfo_annotation_NoneType__required_True__discriminator__kind____"
+            },
+            "exercises": {
+              "$ref": "#/$defs/Extracted_Annotated_list_Annotated_str__FieldInfo_annotation_NoneType__required_True__metadata__MinLen_min_length_1___MaxLen_max_length_40_______FieldInfo_annotation_NoneType__required_True__metadata__MinLen_min_length_1___MaxLen_max_length_50_____"
+            },
+            "issues": {
+              "items": {
+                "$ref": "#/$defs/IssueCode"
+              },
+              "maxItems": 10,
+              "title": "Issues",
+              "type": "array"
+            },
+            "kind": {
+              "$ref": "#/$defs/Extracted_DraftKind_"
+            },
+            "pages": {
+              "$ref": "#/$defs/Extracted_PageRange_"
+            },
+            "slot": {
+              "maximum": 19,
+              "minimum": 0,
+              "title": "Slot",
+              "type": "integer"
+            },
+            "subject": {
+              "$ref": "#/$defs/Extracted_Annotated_str__FieldInfo_annotation_NoneType__required_True__metadata__MinLen_min_length_1___MaxLen_max_length_80_____"
+            },
+            "title": {
+              "$ref": "#/$defs/Extracted_Annotated_str__FieldInfo_annotation_NoneType__required_True__metadata__MinLen_min_length_1___MaxLen_max_length_200_____"
+            }
+          },
+          "required": [
+            "slot",
+            "kind",
+            "subject",
+            "title",
+            "due",
+            "pages",
+            "exercises"
+          ],
+          "title": "ExtractedDraft",
+          "type": "object"
+        },
+        "Extracted_Annotated_Union_DueKnown__DueUnknown__DueNone___FieldInfo_annotation_NoneType__required_True__discriminator__kind____": {
+          "additionalProperties": false,
+          "properties": {
+            "basis": {
+              "$ref": "#/$defs/Basis"
+            },
+            "evidence": {
+              "items": {
+                "$ref": "#/$defs/Evidence"
+              },
+              "maxItems": 10,
+              "title": "Evidence",
+              "type": "array"
+            },
+            "inference_note": {
+              "anyOf": [
+                {
+                  "maxLength": 300,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Inference Note"
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "discriminator": {
+                    "mapping": {
+                      "KNOWN": "#/$defs/DueKnown",
+                      "NONE": "#/$defs/DueNone",
+                      "UNKNOWN": "#/$defs/DueUnknown"
+                    },
+                    "propertyName": "kind"
+                  },
+                  "oneOf": [
+                    {
+                      "$ref": "#/$defs/DueKnown"
+                    },
+                    {
+                      "$ref": "#/$defs/DueUnknown"
+                    },
+                    {
+                      "$ref": "#/$defs/DueNone"
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Value"
+            }
+          },
+          "required": [
+            "basis",
+            "value"
+          ],
+          "title": "Extracted[Annotated[Union[DueKnown, DueUnknown, DueNone], FieldInfo(annotation=NoneType, required=True, discriminator='kind')]]",
+          "type": "object"
+        },
+        "Extracted_Annotated_list_Annotated_str__FieldInfo_annotation_NoneType__required_True__metadata__MinLen_min_length_1___MaxLen_max_length_40_______FieldInfo_annotation_NoneType__required_True__metadata__MinLen_min_length_1___MaxLen_max_length_50_____": {
+          "additionalProperties": false,
+          "properties": {
+            "basis": {
+              "$ref": "#/$defs/Basis"
+            },
+            "evidence": {
+              "items": {
+                "$ref": "#/$defs/Evidence"
+              },
+              "maxItems": 10,
+              "title": "Evidence",
+              "type": "array"
+            },
+            "inference_note": {
+              "anyOf": [
+                {
+                  "maxLength": 300,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Inference Note"
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "items": {
+                    "maxLength": 40,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "minItems": 1,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Value"
+            }
+          },
+          "required": [
+            "basis",
+            "value"
+          ],
+          "title": "Extracted[Annotated[list[Annotated[str, FieldInfo(annotation=NoneType, required=True, metadata=[MinLen(min_length=1), MaxLen(max_length=40)])]], FieldInfo(annotation=NoneType, required=True, metadata=[MinLen(min_length=1), MaxLen(max_length=50)])]]",
+          "type": "object"
+        },
+        "Extracted_Annotated_str__FieldInfo_annotation_NoneType__required_True__metadata__MinLen_min_length_1___MaxLen_max_length_200_____": {
+          "additionalProperties": false,
+          "properties": {
+            "basis": {
+              "$ref": "#/$defs/Basis"
+            },
+            "evidence": {
+              "items": {
+                "$ref": "#/$defs/Evidence"
+              },
+              "maxItems": 10,
+              "title": "Evidence",
+              "type": "array"
+            },
+            "inference_note": {
+              "anyOf": [
+                {
+                  "maxLength": 300,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Inference Note"
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Value"
+            }
+          },
+          "required": [
+            "basis",
+            "value"
+          ],
+          "title": "Extracted[Annotated[str, FieldInfo(annotation=NoneType, required=True, metadata=[MinLen(min_length=1), MaxLen(max_length=200)])]]",
+          "type": "object"
+        },
+        "Extracted_Annotated_str__FieldInfo_annotation_NoneType__required_True__metadata__MinLen_min_length_1___MaxLen_max_length_80_____": {
+          "additionalProperties": false,
+          "properties": {
+            "basis": {
+              "$ref": "#/$defs/Basis"
+            },
+            "evidence": {
+              "items": {
+                "$ref": "#/$defs/Evidence"
+              },
+              "maxItems": 10,
+              "title": "Evidence",
+              "type": "array"
+            },
+            "inference_note": {
+              "anyOf": [
+                {
+                  "maxLength": 300,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Inference Note"
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Value"
+            }
+          },
+          "required": [
+            "basis",
+            "value"
+          ],
+          "title": "Extracted[Annotated[str, FieldInfo(annotation=NoneType, required=True, metadata=[MinLen(min_length=1), MaxLen(max_length=80)])]]",
+          "type": "object"
+        },
+        "Extracted_DraftKind_": {
+          "additionalProperties": false,
+          "properties": {
+            "basis": {
+              "$ref": "#/$defs/Basis"
+            },
+            "evidence": {
+              "items": {
+                "$ref": "#/$defs/Evidence"
+              },
+              "maxItems": 10,
+              "title": "Evidence",
+              "type": "array"
+            },
+            "inference_note": {
+              "anyOf": [
+                {
+                  "maxLength": 300,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Inference Note"
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/DraftKind"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "basis",
+            "value"
+          ],
+          "title": "Extracted[DraftKind]",
+          "type": "object"
+        },
+        "Extracted_PageRange_": {
+          "additionalProperties": false,
+          "properties": {
+            "basis": {
+              "$ref": "#/$defs/Basis"
+            },
+            "evidence": {
+              "items": {
+                "$ref": "#/$defs/Evidence"
+              },
+              "maxItems": 10,
+              "title": "Evidence",
+              "type": "array"
+            },
+            "inference_note": {
+              "anyOf": [
+                {
+                  "maxLength": 300,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Inference Note"
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PageRange"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "basis",
+            "value"
+          ],
+          "title": "Extracted[PageRange]",
+          "type": "object"
+        },
+        "ExtractionResult": {
+          "additionalProperties": false,
+          "properties": {
+            "drafts": {
+              "items": {
+                "$ref": "#/$defs/ExtractedDraft"
+              },
+              "maxItems": 20,
+              "title": "Drafts",
+              "type": "array"
+            }
+          },
+          "required": [
+            "drafts"
+          ],
+          "title": "ExtractionResult",
+          "type": "object"
+        },
+        "IssueCode": {
+          "enum": [
+            "MISSING_DUE_DATE",
+            "RELATIVE_DATE",
+            "AMBIGUOUS_REFERENCE",
+            "UNREADABLE"
+          ],
+          "title": "IssueCode",
+          "type": "string"
+        },
+        "PageRange": {
+          "additionalProperties": false,
+          "properties": {
+            "from": {
+              "minimum": 1,
+              "title": "From",
+              "type": "integer"
+            },
+            "to": {
+              "minimum": 1,
+              "title": "To",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "from",
+            "to"
+          ],
+          "title": "PageRange",
+          "type": "object"
+        },
+        "Usage": {
+          "additionalProperties": false,
+          "description": "Consumi. Per il replay il costo è noto e pari a zero; mai presumere zero per LIVE incerto.",
+          "properties": {
+            "cost_eur": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Cost Eur"
+            },
+            "cost_known": {
+              "title": "Cost Known",
+              "type": "boolean"
+            },
+            "input_tokens": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Input Tokens"
+            },
+            "output_tokens": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Output Tokens"
+            }
+          },
+          "required": [
+            "cost_known"
+          ],
+          "title": "Usage",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "meta": {
+          "$ref": "#/$defs/ExtractMeta"
+        },
+        "result": {
+          "$ref": "#/$defs/ExtractionResult"
+        }
+      },
+      "required": [
+        "result",
+        "meta"
+      ],
+      "title": "ExtractResponse",
+      "type": "object"
+    },
+    "ExtractionResult": {
+      "$defs": {
+        "Basis": {
+          "enum": [
+            "EVIDENCE",
+            "INFERENCE",
+            "MISSING"
+          ],
+          "title": "Basis",
+          "type": "string"
+        },
+        "DraftKind": {
+          "enum": [
+            "EXAM",
+            "HOMEWORK",
+            "STUDY",
+            "OTHER"
+          ],
+          "title": "DraftKind",
+          "type": "string"
+        },
+        "DueKnown": {
+          "additionalProperties": false,
+          "properties": {
+            "date": {
+              "format": "date",
+              "title": "Date",
+              "type": "string"
+            },
+            "kind": {
+              "const": "KNOWN",
+              "title": "Kind",
+              "type": "string"
+            },
+            "time": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Time"
+            }
+          },
+          "required": [
+            "kind",
+            "date"
+          ],
+          "title": "DueKnown",
+          "type": "object"
+        },
+        "DueNone": {
+          "additionalProperties": false,
+          "description": "Non è prevista una scadenza: «Nessuna scadenza».",
+          "properties": {
+            "kind": {
+              "const": "NONE",
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "title": "DueNone",
+          "type": "object"
+        },
+        "DueUnknown": {
+          "additionalProperties": false,
+          "description": "La data esiste ma è ancora da comunicare: «Data da chiarire».",
+          "properties": {
+            "kind": {
+              "const": "UNKNOWN",
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "title": "DueUnknown",
+          "type": "object"
+        },
+        "Evidence": {
+          "additionalProperties": false,
+          "properties": {
+            "page_index": {
+              "minimum": 0,
+              "title": "Page Index",
+              "type": "integer"
+            },
+            "quote": {
+              "maxLength": 300,
+              "minLength": 1,
+              "title": "Quote",
+              "type": "string"
+            }
+          },
+          "required": [
+            "page_index",
+            "quote"
+          ],
+          "title": "Evidence",
+          "type": "object"
+        },
+        "ExtractedDraft": {
+          "additionalProperties": false,
+          "properties": {
+            "due": {
+              "$ref": "#/$defs/Extracted_Annotated_Union_DueKnown__DueUnknown__DueNone___FieldInfo_annotation_NoneType__required_True__discriminator__kind____"
+            },
+            "exercises": {
+              "$ref": "#/$defs/Extracted_Annotated_list_Annotated_str__FieldInfo_annotation_NoneType__required_True__metadata__MinLen_min_length_1___MaxLen_max_length_40_______FieldInfo_annotation_NoneType__required_True__metadata__MinLen_min_length_1___MaxLen_max_length_50_____"
+            },
+            "issues": {
+              "items": {
+                "$ref": "#/$defs/IssueCode"
+              },
+              "maxItems": 10,
+              "title": "Issues",
+              "type": "array"
+            },
+            "kind": {
+              "$ref": "#/$defs/Extracted_DraftKind_"
+            },
+            "pages": {
+              "$ref": "#/$defs/Extracted_PageRange_"
+            },
+            "slot": {
+              "maximum": 19,
+              "minimum": 0,
+              "title": "Slot",
+              "type": "integer"
+            },
+            "subject": {
+              "$ref": "#/$defs/Extracted_Annotated_str__FieldInfo_annotation_NoneType__required_True__metadata__MinLen_min_length_1___MaxLen_max_length_80_____"
+            },
+            "title": {
+              "$ref": "#/$defs/Extracted_Annotated_str__FieldInfo_annotation_NoneType__required_True__metadata__MinLen_min_length_1___MaxLen_max_length_200_____"
+            }
+          },
+          "required": [
+            "slot",
+            "kind",
+            "subject",
+            "title",
+            "due",
+            "pages",
+            "exercises"
+          ],
+          "title": "ExtractedDraft",
+          "type": "object"
+        },
+        "Extracted_Annotated_Union_DueKnown__DueUnknown__DueNone___FieldInfo_annotation_NoneType__required_True__discriminator__kind____": {
+          "additionalProperties": false,
+          "properties": {
+            "basis": {
+              "$ref": "#/$defs/Basis"
+            },
+            "evidence": {
+              "items": {
+                "$ref": "#/$defs/Evidence"
+              },
+              "maxItems": 10,
+              "title": "Evidence",
+              "type": "array"
+            },
+            "inference_note": {
+              "anyOf": [
+                {
+                  "maxLength": 300,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Inference Note"
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "discriminator": {
+                    "mapping": {
+                      "KNOWN": "#/$defs/DueKnown",
+                      "NONE": "#/$defs/DueNone",
+                      "UNKNOWN": "#/$defs/DueUnknown"
+                    },
+                    "propertyName": "kind"
+                  },
+                  "oneOf": [
+                    {
+                      "$ref": "#/$defs/DueKnown"
+                    },
+                    {
+                      "$ref": "#/$defs/DueUnknown"
+                    },
+                    {
+                      "$ref": "#/$defs/DueNone"
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Value"
+            }
+          },
+          "required": [
+            "basis",
+            "value"
+          ],
+          "title": "Extracted[Annotated[Union[DueKnown, DueUnknown, DueNone], FieldInfo(annotation=NoneType, required=True, discriminator='kind')]]",
+          "type": "object"
+        },
+        "Extracted_Annotated_list_Annotated_str__FieldInfo_annotation_NoneType__required_True__metadata__MinLen_min_length_1___MaxLen_max_length_40_______FieldInfo_annotation_NoneType__required_True__metadata__MinLen_min_length_1___MaxLen_max_length_50_____": {
+          "additionalProperties": false,
+          "properties": {
+            "basis": {
+              "$ref": "#/$defs/Basis"
+            },
+            "evidence": {
+              "items": {
+                "$ref": "#/$defs/Evidence"
+              },
+              "maxItems": 10,
+              "title": "Evidence",
+              "type": "array"
+            },
+            "inference_note": {
+              "anyOf": [
+                {
+                  "maxLength": 300,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Inference Note"
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "items": {
+                    "maxLength": 40,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "minItems": 1,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Value"
+            }
+          },
+          "required": [
+            "basis",
+            "value"
+          ],
+          "title": "Extracted[Annotated[list[Annotated[str, FieldInfo(annotation=NoneType, required=True, metadata=[MinLen(min_length=1), MaxLen(max_length=40)])]], FieldInfo(annotation=NoneType, required=True, metadata=[MinLen(min_length=1), MaxLen(max_length=50)])]]",
+          "type": "object"
+        },
+        "Extracted_Annotated_str__FieldInfo_annotation_NoneType__required_True__metadata__MinLen_min_length_1___MaxLen_max_length_200_____": {
+          "additionalProperties": false,
+          "properties": {
+            "basis": {
+              "$ref": "#/$defs/Basis"
+            },
+            "evidence": {
+              "items": {
+                "$ref": "#/$defs/Evidence"
+              },
+              "maxItems": 10,
+              "title": "Evidence",
+              "type": "array"
+            },
+            "inference_note": {
+              "anyOf": [
+                {
+                  "maxLength": 300,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Inference Note"
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Value"
+            }
+          },
+          "required": [
+            "basis",
+            "value"
+          ],
+          "title": "Extracted[Annotated[str, FieldInfo(annotation=NoneType, required=True, metadata=[MinLen(min_length=1), MaxLen(max_length=200)])]]",
+          "type": "object"
+        },
+        "Extracted_Annotated_str__FieldInfo_annotation_NoneType__required_True__metadata__MinLen_min_length_1___MaxLen_max_length_80_____": {
+          "additionalProperties": false,
+          "properties": {
+            "basis": {
+              "$ref": "#/$defs/Basis"
+            },
+            "evidence": {
+              "items": {
+                "$ref": "#/$defs/Evidence"
+              },
+              "maxItems": 10,
+              "title": "Evidence",
+              "type": "array"
+            },
+            "inference_note": {
+              "anyOf": [
+                {
+                  "maxLength": 300,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Inference Note"
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Value"
+            }
+          },
+          "required": [
+            "basis",
+            "value"
+          ],
+          "title": "Extracted[Annotated[str, FieldInfo(annotation=NoneType, required=True, metadata=[MinLen(min_length=1), MaxLen(max_length=80)])]]",
+          "type": "object"
+        },
+        "Extracted_DraftKind_": {
+          "additionalProperties": false,
+          "properties": {
+            "basis": {
+              "$ref": "#/$defs/Basis"
+            },
+            "evidence": {
+              "items": {
+                "$ref": "#/$defs/Evidence"
+              },
+              "maxItems": 10,
+              "title": "Evidence",
+              "type": "array"
+            },
+            "inference_note": {
+              "anyOf": [
+                {
+                  "maxLength": 300,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Inference Note"
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/DraftKind"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "basis",
+            "value"
+          ],
+          "title": "Extracted[DraftKind]",
+          "type": "object"
+        },
+        "Extracted_PageRange_": {
+          "additionalProperties": false,
+          "properties": {
+            "basis": {
+              "$ref": "#/$defs/Basis"
+            },
+            "evidence": {
+              "items": {
+                "$ref": "#/$defs/Evidence"
+              },
+              "maxItems": 10,
+              "title": "Evidence",
+              "type": "array"
+            },
+            "inference_note": {
+              "anyOf": [
+                {
+                  "maxLength": 300,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Inference Note"
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PageRange"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "basis",
+            "value"
+          ],
+          "title": "Extracted[PageRange]",
+          "type": "object"
+        },
+        "IssueCode": {
+          "enum": [
+            "MISSING_DUE_DATE",
+            "RELATIVE_DATE",
+            "AMBIGUOUS_REFERENCE",
+            "UNREADABLE"
+          ],
+          "title": "IssueCode",
+          "type": "string"
+        },
+        "PageRange": {
+          "additionalProperties": false,
+          "properties": {
+            "from": {
+              "minimum": 1,
+              "title": "From",
+              "type": "integer"
+            },
+            "to": {
+              "minimum": 1,
+              "title": "To",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "from",
+            "to"
+          ],
+          "title": "PageRange",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "drafts": {
+          "items": {
+            "$ref": "#/$defs/ExtractedDraft"
+          },
+          "maxItems": 20,
+          "title": "Drafts",
+          "type": "array"
+        }
+      },
+      "required": [
+        "drafts"
+      ],
+      "title": "ExtractionResult",
+      "type": "object"
+    },
+    "Problem": {
+      "$defs": {
+        "ErrorCode": {
+          "enum": [
+            "TIMEOUT",
+            "INVALID_RESPONSE",
+            "BUDGET_EXCEEDED",
+            "DEADLINE_EXCEEDED",
+            "MAX_ATTEMPTS",
+            "AI_UNAVAILABLE",
+            "UNKNOWN_CASE",
+            "CASE_INTEGRITY_FAILED",
+            "JOB_ALREADY_READY",
+            "JOB_ALREADY_FINISHED",
+            "JOB_CANCELLED",
+            "ATTEMPT_SUPERSEDED",
+            "DUE_TO_CLARIFY",
+            "MISSING_FIELDS",
+            "DRAFT_ALREADY_DECIDED",
+            "VERSION_MISMATCH",
+            "IF_MATCH_REQUIRED",
+            "TRIAL_OPEN_ITEMS",
+            "TRIAL_CLOSED",
+            "IDEMPOTENCY_KEY_REQUIRED",
+            "IDEMPOTENCY_KEY_REUSED",
+            "VALIDATION_FAILED",
+            "NOT_FOUND",
+            "UNAUTHENTICATED",
+            "FORBIDDEN",
+            "NOT_READY",
+            "INTERNAL"
+          ],
+          "title": "ErrorCode",
+          "type": "string"
+        },
+        "ProblemLocation": {
+          "additionalProperties": false,
+          "properties": {
+            "loc": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              },
+              "title": "Loc",
+              "type": "array"
+            },
+            "type": {
+              "title": "Type",
+              "type": "string"
+            }
+          },
+          "required": [
+            "loc",
+            "type"
+          ],
+          "title": "ProblemLocation",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "description": "application/problem+json. Mai dati originali: solo codice, posizione e tipo.",
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/ErrorCode"
+        },
+        "commitmentId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Commitmentid"
+        },
+        "currentVersion": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Currentversion"
+        },
+        "detail": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Detail"
+        },
+        "errors": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/ProblemLocation"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Errors"
+        },
+        "fields": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Nomi dei campi coinvolti, mai i valori",
+          "title": "Fields"
+        },
+        "status": {
+          "title": "Status",
+          "type": "integer"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "type": {
+          "default": "about:blank",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "status",
+        "code"
+      ],
+      "title": "Problem",
+      "type": "object"
+    },
+    "SourcePayload": {
+      "additionalProperties": false,
+      "properties": {
+        "content_b64": {
+          "title": "Content B64",
+          "type": "string"
+        },
+        "mime": {
+          "const": "image/png",
+          "title": "Mime",
+          "type": "string"
+        },
+        "page_count": {
+          "title": "Page Count",
+          "type": "integer"
+        },
+        "received_on": {
+          "title": "Received On",
+          "type": "string"
+        }
+      },
+      "required": [
+        "mime",
+        "received_on",
+        "page_count",
+        "content_b64"
+      ],
+      "title": "SourcePayload",
+      "type": "object"
+    }
+  },
+  "retry_policy": {
+    "AI_UNAVAILABLE": 3,
+    "BUDGET_EXCEEDED": 1,
+    "INVALID_RESPONSE": 2,
+    "TIMEOUT": 3
+  },
+  "schema_version": "2026-12-18.1"
+}

@@ -1,0 +1,195 @@
+"""Infrastruttura dei test di integrazione: database effimero, servizi in-process, worker pilotabile.
+
+Richiede PostgreSQL con pgmq (immagine supabase/postgres di compose.yaml):
+    PASSO_TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:54322/postgres
+Il database `passo_test` viene ricreato da zero e migrato con Alembic a ogni sessione.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import subprocess
+import sys
+import time
+import uuid
+from collections.abc import Iterator
+from dataclasses import dataclass, replace
+from pathlib import Path
+from urllib.parse import urlparse, urlunparse
+
+import psycopg
+import pytest
+from fastapi.testclient import TestClient
+
+from passo_ai.app import create_app as create_ai_app
+from passo_ai.replay import ReplayAdapter, Scenario
+from passo_core.app import create_internal_app, create_public_app
+from passo_core.db import Database
+from passo_core.settings import Settings
+from passo_db import reset as reset_mod
+from passo_db import seed as seed_mod
+from passo_worker.worker import Hooks, Worker
+from passo_worker.worker import Settings as WorkerSettings
+
+ROOT = Path(__file__).resolve().parents[2]
+SYN = ROOT / "synthetic"
+SERVICE_TOKEN = "test-service-token-0123456789"
+JWT_SECRET = "test-jwt-secret-0123456789abcdef"
+CANARY = "CANARY-PASSO-7Q2"
+CASE_A = "case_7f3a"
+CASE_B = "case_c21b"
+TEST_DB = "passo_test"
+
+
+def _with_db(url: str, dbname: str, user: str | None = None, password: str | None = None) -> str:
+    u = urlparse(url)
+    netloc = u.netloc
+    if user is not None:
+        host = netloc.split("@", 1)[-1]
+        netloc = f"{user}:{password}@{host}"
+    return urlunparse(u._replace(path=f"/{dbname}", netloc=netloc))
+
+
+@pytest.fixture(scope="session")
+def admin_url() -> str:
+    return os.environ.get("PASSO_TEST_DATABASE_URL", "postgresql://postgres:postgres@localhost:54322/postgres")
+
+
+@pytest.fixture(scope="session")
+def owner_dsn(admin_url: str) -> str:
+    try:
+        with psycopg.connect(admin_url, autocommit=True, connect_timeout=3) as conn:
+            conn.execute(f"DROP DATABASE IF EXISTS {TEST_DB} WITH (FORCE)")
+            conn.execute(f"CREATE DATABASE {TEST_DB}")
+    except psycopg.OperationalError:
+        pytest.skip("PostgreSQL di test non raggiungibile (make db-up, PASSO_TEST_DATABASE_URL)")
+    dsn = _with_db(admin_url, TEST_DB)
+    env = {**os.environ, "PASSO_MIGRATION_DATABASE_URL": dsn}
+    subprocess.run([sys.executable, "-m", "alembic", "-c", str(ROOT / "db" / "alembic.ini"), "upgrade", "head"],
+                   check=True, env=env, cwd=ROOT)
+    seed_mod.seed(dsn)
+    return dsn
+
+
+@pytest.fixture(scope="session")
+def core_dsn(owner_dsn: str) -> str:
+    return _with_db(owner_dsn, TEST_DB, "passo_core", os.environ.get("PASSO_CORE_DB_PASSWORD",
+                                                                     "passo_core_local_only"))
+
+
+@pytest.fixture(scope="session")
+def worker_dsn(owner_dsn: str) -> str:
+    return _with_db(owner_dsn, TEST_DB, "passo_worker", os.environ.get("PASSO_WORKER_DB_PASSWORD",
+                                                                       "passo_worker_local_only"))
+
+
+@pytest.fixture(scope="session")
+def core_settings(core_dsn: str) -> Settings:
+    return Settings(env="test", database_url=core_dsn, synthetic_dir=SYN, dev_jwt_secret=JWT_SECRET,
+                    service_token=SERVICE_TOKEN, job_deadline_s=80, retry_base_s=1, max_attempts=3)
+
+
+@pytest.fixture(scope="session")
+def db(core_settings: Settings) -> Iterator[Database]:
+    database = Database(core_settings.database_url)
+    database.pool.open(wait=True, timeout=10)
+    yield database
+    database.close()
+
+
+@pytest.fixture(autouse=True)
+def clean(request: pytest.FixtureRequest) -> None:
+    if "owner_dsn" not in request.fixturenames:
+        return
+    dsn = request.getfixturevalue("owner_dsn")
+    for slug in ("fam-1", "fam-2"):
+        reset_mod.reset(slug, dsn)
+    with psycopg.connect(dsn, autocommit=True) as conn:
+        conn.execute("SELECT pgmq.purge_queue('import_jobs')")
+        conn.execute("DELETE FROM pgmq.a_import_jobs")
+        conn.execute("UPDATE app.member SET revoked_at = NULL")
+
+
+def owner_query(owner_dsn: str, sql: str, params: tuple = ()) -> list[tuple]:
+    with psycopg.connect(owner_dsn, autocommit=True) as conn:
+        return conn.execute(sql, params).fetchall()
+
+
+@dataclass
+class Stack:
+    settings: Settings
+    api: TestClient
+    internal: TestClient
+    ai: TestClient
+    adapter: ReplayAdapter
+    scenario_file: Path
+    worker: Worker
+    owner_dsn: str
+
+    def login(self, actor: str = "profilo-a") -> dict[str, str]:
+        r = self.api.post("/dev/login", json={"actor": actor})
+        assert r.status_code == 200, r.text
+        return {"Authorization": f"Bearer {r.json()['token']}"}
+
+    def scenario(self, text: str) -> None:
+        self.scenario_file.write_text(text, encoding="utf-8")
+
+    def start_import(self, headers: dict, case_id: str = CASE_A, key: str | None = None,
+                     trial_id: str | None = None):
+        body = {"caseId": case_id}
+        if trial_id:
+            body["trialId"] = trial_id
+        return self.api.post("/v1/imports", json=body, headers={**headers, "Idempotency-Key": key or new_key()})
+
+    def drain(self, headers: dict, import_id: str, timeout: float = 20) -> dict:
+        """Esegue il worker finché il job non è terminale."""
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            self.worker.run_once()
+            view = self.api.get(f"/v1/imports/{import_id}", headers=headers).json()
+            if view["status"] in ("READY", "FAILED", "CANCELLED"):
+                return view
+            time.sleep(0.2)
+        raise AssertionError("job non terminato in tempo")
+
+    def queue_counts(self) -> tuple[int, int]:
+        q = owner_query(self.owner_dsn, "SELECT count(*) FROM pgmq.q_import_jobs")[0][0]
+        a = owner_query(self.owner_dsn, "SELECT count(*) FROM pgmq.a_import_jobs")[0][0]
+        return q, a
+
+
+def new_key() -> str:
+    return f"k-{uuid.uuid4()}"
+
+
+@pytest.fixture
+def stack(owner_dsn: str, core_settings: Settings, db: Database, worker_dsn: str, tmp_path: Path) -> Iterator[Stack]:
+    scenario_file = tmp_path / "replay-scenario.txt"
+    adapter = ReplayAdapter(SYN, Scenario(scenario_file, enabled=True))
+    ai = TestClient(create_ai_app(adapter, SERVICE_TOKEN))
+    api = TestClient(create_public_app(core_settings, db))
+    internal = TestClient(create_internal_app(core_settings, db))
+    ws = WorkerSettings(database_url=worker_dsn, service_token=SERVICE_TOKEN, vt_s=2, ai_timeout_s=5, poll_s=0.1)
+    conn = psycopg.connect(worker_dsn, autocommit=True)
+    worker = Worker(ws, internal, ai, conn, Hooks())
+    yield Stack(core_settings, api, internal, ai, adapter, scenario_file, worker, owner_dsn)
+    conn.close()
+
+
+@pytest.fixture
+def make_stack(stack: Stack, db: Database):
+    """Stack con impostazioni del core diverse (es. cartella sintetica alterata)."""
+
+    def _make(**overrides) -> Stack:
+        s = replace(stack.settings, **overrides)
+        return replace(stack, settings=s, api=TestClient(create_public_app(s, db)),
+                       internal=TestClient(create_internal_app(s, db)))
+
+    return _make
+
+
+@pytest.fixture
+def all_logs(caplog: pytest.LogCaptureFixture) -> pytest.LogCaptureFixture:
+    caplog.set_level(logging.DEBUG)
+    return caplog

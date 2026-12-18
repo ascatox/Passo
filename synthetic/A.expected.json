@@ -1,0 +1,22 @@
+{
+  "case": "case_7f3a",
+  "note": "Valori attesi per campo, scritti a mano a partire da A.txt e indipendenti dal replay. Il titolo è testo libero e non viene confrontato.",
+  "items": [
+    {
+      "key": "verifica",
+      "kind": "EXAM",
+      "subject": "Fisica",
+      "due": {"kind": "KNOWN", "date": "2026-12-15"},
+      "pages": {"from": 125, "to": 148},
+      "exercises": null
+    },
+    {
+      "key": "esercizi",
+      "kind": "HOMEWORK",
+      "subject": "Fisica",
+      "due": {"kind": "UNKNOWN"},
+      "pages": null,
+      "exercises": ["31", "32"]
+    }
+  ]
+}

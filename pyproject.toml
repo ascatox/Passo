@@ -1,0 +1,54 @@
+[project]
+name = "passo"
+version = "0.1.0"
+description = "Passo: assistente allo studio. Monorepo dello Sprint 1 (solo locale, replay, nessuna AI a pagamento)."
+requires-python = ">=3.12"
+dependencies = [
+  "passo-contracts",
+  "passo-core",
+  "passo-ai",
+  "passo-worker",
+  "passo-db",
+]
+
+[dependency-groups]
+dev = [
+  "pytest>=8.3",
+  "ruff>=0.8",
+  "pillow>=11",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["packages/contracts", "services/core", "services/ai", "services/worker", "db"]
+
+[tool.uv.sources]
+passo-contracts = { workspace = true }
+passo-core = { workspace = true }
+passo-ai = { workspace = true }
+passo-worker = { workspace = true }
+passo-db = { workspace = true }
+
+[tool.pytest.ini_options]
+testpaths = ["packages/contracts/tests", "services/ai/tests", "services/core/tests", "services/worker/tests", "tests/integration"]
+markers = ["db: richiede PostgreSQL con le migrazioni (PASSO_TEST_DATABASE_URL)"]
+addopts = "-q"
+filterwarnings = ["ignore::DeprecationWarning:fastapi.testclient", "ignore:Using `httpx`"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+ignore = ["S101", "S311", "B008"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S", "E501"]
+"tests/**" = ["S", "E501"]
+"db/migrations/**" = ["E501", "S608"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["passo_contracts", "passo_core", "passo_ai", "passo_worker", "passo_db"]
