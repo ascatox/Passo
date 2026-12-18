@@ -1,0 +1,101 @@
+{
+  "drafts": [
+    {
+      "slot": 0,
+      "kind": {
+        "basis": "EVIDENCE",
+        "value": "STUDY",
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "leggere le pagine",
+            "bbox": {
+              "x": 0.3266,
+              "y": 0.4613,
+              "w": 0.2326,
+              "h": 0.0387
+            }
+          }
+        ]
+      },
+      "subject": {
+        "basis": "EVIDENCE",
+        "value": "Scienze",
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "Scienze",
+            "bbox": {
+              "x": 0.0556,
+              "y": 0.2758,
+              "w": 0.1027,
+              "h": 0.029
+            }
+          }
+        ]
+      },
+      "title": {
+        "basis": "EVIDENCE",
+        "value": "la cellula",
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "sulla cellula",
+            "bbox": {
+              "x": 0.0556,
+              "y": 0.5565,
+              "w": 0.157,
+              "h": 0.029
+            }
+          }
+        ]
+      },
+      "due": {
+        "basis": "EVIDENCE",
+        "value": {
+          "kind": "KNOWN",
+          "date": "2026-12-14"
+        },
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "lunedì prossimo",
+            "bbox": {
+              "x": 0.1065,
+              "y": 0.4613,
+              "w": 0.2116,
+              "h": 0.0387
+            }
+          }
+        ]
+      },
+      "pages": {
+        "basis": "EVIDENCE",
+        "value": {
+          "from": 40,
+          "to": 45
+        },
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "pagine 40–45",
+            "bbox": {
+              "x": 0.4682,
+              "y": 0.4613,
+              "w": 0.1806,
+              "h": 0.0387
+            }
+          }
+        ]
+      },
+      "exercises": {
+        "basis": "MISSING",
+        "value": null,
+        "evidence": []
+      },
+      "issues": [
+        "RELATIVE_DATE"
+      ]
+    }
+  ]
+}

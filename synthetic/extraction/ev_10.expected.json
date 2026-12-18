@@ -1,0 +1,16 @@
+{
+  "case": "ev_10",
+  "note": "Valori attesi scritti a mano dal testo, indipendenti dal replay. Il titolo è testo libero e non viene confrontato.",
+  "items": [
+    {
+      "key": "ripasso",
+      "kind": "STUDY",
+      "subject": "Italiano",
+      "due": {
+        "kind": "NONE"
+      },
+      "pages": null,
+      "exercises": null
+    }
+  ]
+}

@@ -1,0 +1,57 @@
+{
+  "drafts": [
+    {
+      "slot": 0,
+      "kind": {
+        "basis": "EVIDENCE",
+        "value": "EXAM",
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "verifica"
+          }
+        ]
+      },
+      "subject": {
+        "basis": "INFERENCE",
+        "value": "Musica",
+        "inference_note": "Intestazione",
+        "evidence": []
+      },
+      "title": {
+        "basis": "EVIDENCE",
+        "value": "la scala maggiore",
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "scala maggiore"
+          }
+        ]
+      },
+      "due": {
+        "basis": "EVIDENCE",
+        "value": {
+          "kind": "KNOWN",
+          "date": "2026-12-21"
+        },
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "Lunedì 21 dicembre 2026"
+          }
+        ]
+      },
+      "pages": {
+        "basis": "MISSING",
+        "value": null,
+        "evidence": []
+      },
+      "exercises": {
+        "basis": "MISSING",
+        "value": null,
+        "evidence": []
+      },
+      "issues": []
+    }
+  ]
+}

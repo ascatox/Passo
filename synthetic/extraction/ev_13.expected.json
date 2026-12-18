@@ -1,0 +1,24 @@
+{
+  "case": "ev_13",
+  "note": "Valori attesi scritti a mano dal testo, indipendenti dal replay. Il titolo è testo libero e non viene confrontato.",
+  "items": [
+    {
+      "key": "compito",
+      "kind": "HOMEWORK",
+      "subject": "Matematica",
+      "due": {
+        "kind": "KNOWN",
+        "date": "2026-12-18"
+      },
+      "pages": {
+        "from": 212,
+        "to": 212
+      },
+      "exercises": [
+        "5",
+        "6",
+        "7"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "case": "ev_15",
+  "note": "Valori attesi scritti a mano dal testo, indipendenti dal replay. Il titolo è testo libero e non viene confrontato.",
+  "items": [
+    {
+      "key": "versione",
+      "kind": "HOMEWORK",
+      "subject": "Latino",
+      "due": {
+        "kind": "KNOWN",
+        "date": "2026-12-16"
+      },
+      "pages": null,
+      "exercises": [
+        "30"
+      ]
+    },
+    {
+      "key": "verifica",
+      "kind": "EXAM",
+      "subject": "Latino",
+      "due": {
+        "kind": "KNOWN",
+        "date": "2026-12-21"
+      },
+      "pages": null,
+      "exercises": null
+    },
+    {
+      "key": "aoristo",
+      "kind": "STUDY",
+      "subject": "Greco",
+      "due": null,
+      "pages": {
+        "from": 120,
+        "to": 126
+      },
+      "exercises": null
+    }
+  ]
+}

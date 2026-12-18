@@ -1,0 +1,87 @@
+{
+  "drafts": [
+    {
+      "slot": 0,
+      "kind": {
+        "basis": "EVIDENCE",
+        "value": "EXAM",
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "verifica scritta",
+            "bbox": {
+              "x": 0.305,
+              "y": 0.4629,
+              "w": 0.191,
+              "h": 0.029
+            }
+          }
+        ]
+      },
+      "subject": {
+        "basis": "EVIDENCE",
+        "value": "Inglese",
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "Inglese",
+            "bbox": {
+              "x": 0.0556,
+              "y": 0.2758,
+              "w": 0.0958,
+              "h": 0.0371
+            }
+          }
+        ]
+      },
+      "title": {
+        "basis": "EVIDENCE",
+        "value": "verbi irregolari",
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "verbi irregolari",
+            "bbox": {
+              "x": 0.1022,
+              "y": 0.5565,
+              "w": 0.1961,
+              "h": 0.0371
+            }
+          }
+        ]
+      },
+      "due": {
+        "basis": "EVIDENCE",
+        "value": {
+          "kind": "KNOWN",
+          "date": "2026-12-18"
+        },
+        "evidence": [
+          {
+            "page_index": 0,
+            "quote": "Tra una settimana",
+            "bbox": {
+              "x": 0.0556,
+              "y": 0.4629,
+              "w": 0.2409,
+              "h": 0.029
+            }
+          }
+        ]
+      },
+      "pages": {
+        "basis": "MISSING",
+        "value": null,
+        "evidence": []
+      },
+      "exercises": {
+        "basis": "MISSING",
+        "value": null,
+        "evidence": []
+      },
+      "issues": [
+        "RELATIVE_DATE"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "case": "ev_06",
+  "note": "Valori attesi scritti a mano dal testo, indipendenti dal replay. Il titolo è testo libero e non viene confrontato.",
+  "items": [
+    {
+      "key": "lettura",
+      "kind": "STUDY",
+      "subject": "Scienze",
+      "due": {
+        "kind": "KNOWN",
+        "date": "2026-12-14"
+      },
+      "pages": {
+        "from": 40,
+        "to": 45
+      },
+      "exercises": null
+    }
+  ]
+}

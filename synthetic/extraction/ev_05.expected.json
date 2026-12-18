@@ -1,0 +1,20 @@
+{
+  "case": "ev_05",
+  "note": "Valori attesi scritti a mano dal testo, indipendenti dal replay. Il titolo è testo libero e non viene confrontato.",
+  "items": [
+    {
+      "key": "interrogazione",
+      "kind": "EXAM",
+      "subject": "Storia",
+      "due": {
+        "kind": "KNOWN",
+        "date": "2026-12-21"
+      },
+      "pages": {
+        "from": 88,
+        "to": 104
+      },
+      "exercises": null
+    }
+  ]
+}

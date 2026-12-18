@@ -9,6 +9,7 @@ members = [
     "passo-contracts",
     "passo-core",
     "passo-db",
+    "passo-eval",
     "passo-worker",
 ]
 
@@ -645,6 +646,7 @@ dependencies = [
     { name = "passo-contracts" },
     { name = "passo-core" },
     { name = "passo-db" },
+    { name = "passo-eval" },
     { name = "passo-worker" },
 ]
 
@@ -662,6 +664,7 @@ requires-dist = [
     { name = "passo-contracts", editable = "packages/contracts" },
     { name = "passo-core", editable = "services/core" },
     { name = "passo-db", editable = "db" },
+    { name = "passo-eval", editable = "eval" },
     { name = "passo-worker", editable = "services/worker" },
 ]
 
@@ -743,6 +746,23 @@ requires-dist = [
     { name = "alembic", specifier = ">=1.14" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2" },
     { name = "sqlalchemy", specifier = ">=2.0" },
+]
+
+[[package]]
+name = "passo-eval"
+version = "0.1.0"
+source = { editable = "eval" }
+dependencies = [
+    { name = "passo-ai" },
+    { name = "passo-contracts" },
+    { name = "passo-core" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "passo-ai", editable = "services/ai" },
+    { name = "passo-contracts", editable = "packages/contracts" },
+    { name = "passo-core", editable = "services/core" },
 ]
 
 [[package]]

@@ -1,0 +1,34 @@
+{
+  "case": "ev_08",
+  "note": "Valori attesi scritti a mano dal testo, indipendenti dal replay. Il titolo è testo libero e non viene confrontato.",
+  "items": [
+    {
+      "key": "esercizi",
+      "kind": "HOMEWORK",
+      "subject": "Inglese",
+      "due": {
+        "kind": "KNOWN",
+        "date": "2026-12-16"
+      },
+      "pages": {
+        "from": 57,
+        "to": 57
+      },
+      "exercises": [
+        "1",
+        "2"
+      ]
+    },
+    {
+      "key": "verifica",
+      "kind": "EXAM",
+      "subject": "Inglese",
+      "due": {
+        "kind": "KNOWN",
+        "date": "2026-12-17"
+      },
+      "pages": null,
+      "exercises": null
+    }
+  ]
+}

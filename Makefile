@@ -11,7 +11,7 @@ FAULT ?= TIMEOUT
 CASE ?= *
 ATTEMPT ?= *
 
-.PHONY: help up down migrate seed check test test-unit e2e contracts reset-trials demo-fault demo-fault-clear \
+.PHONY: help up down migrate seed check test test-unit e2e eval eval-live contracts reset-trials demo-fault demo-fault-clear \
         logs ps ipad ipad-offline db-up clean c1
 
 help: ## Elenca i comandi
@@ -60,6 +60,12 @@ test-unit: ## Solo test senza database
 
 e2e: ## Test end-to-end Playwright sullo stack avviato (make up migrate seed)
 	cd apps/web && PASSO_E2E_DB_URL=$(DB_URL) npx playwright test
+
+eval: ## Valutazione su 20 casi e indizi con il replay (B23): verifica l'harness, nessuna spesa. Report in var/eval
+	uv run python -m passo_eval
+
+eval-live: ## Solo dopo D2: valutazione con chiamate reali e tetto di spesa: make eval-live MODEL=claude-haiku-5-5
+	uv run python -m passo_eval --adapter live $(if $(MODEL),--model $(MODEL))
 
 contracts: ## Rigenera gli snapshot dei contratti e dell'OpenAPI dopo una modifica voluta
 	uv run python -m passo_contracts.snapshot --write

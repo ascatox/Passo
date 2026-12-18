@@ -20,6 +20,7 @@ COPY pyproject.toml uv.lock ./
 COPY packages packages
 COPY services services
 COPY db db
+COPY eval eval
 RUN test -n "$PACKAGE" && uv sync --frozen --no-dev --no-editable --package "$PACKAGE" \
     && useradd --system --uid 10001 passo \
     && mkdir -p /var/passo/blobs && chown passo /var/passo/blobs
