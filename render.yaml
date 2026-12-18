@@ -1,0 +1,130 @@
+# Passo · staging su Render (B22, decisione D1). Blueprint: Render > New > Blueprint > repo ascatox/passo.
+# Guida passo per passo, valori dei segreti e costi: docs/Staging_Render.md.
+#
+# Solo dati sintetici. Ingresso pubblico unico: passo-web (nginx), che inoltra /v1 al core sulla rete privata e
+# /auth/v1 all'Auth del progetto Supabase. Core, ai e worker non hanno un indirizzo pubblico.
+# Database, Auth e bucket privato: progetto Supabase Free in regione UE (D3), creato a mano da Antonio.
+# I valori con sync: false li chiede Render alla prima creazione e non finiscono mai nel repository.
+
+services:
+  - type: web
+    name: passo-web
+    runtime: docker
+    plan: free            # si addormenta dopo 15 minuti senza visite: aprirlo un minuto prima della demo
+    region: frankfurt
+    dockerfilePath: ./apps/web/Dockerfile
+    dockerContext: ./apps/web
+    healthCheckPath: /
+    autoDeployTrigger: checksPass
+    buildFilter:
+      paths: ["apps/web/**"]
+    envVars:
+      - key: PORT
+        value: "8080"
+      - key: PASSO_CORE_HOST
+        fromService: { name: passo-core, type: pserv, property: host }
+      - key: PASSO_AUTH_UPSTREAM      # https://<ref>.supabase.co/auth/v1/  (con la barra finale)
+        sync: false
+      - key: PASSO_AUTH_HOST          # <ref>.supabase.co
+        sync: false
+      - key: PASSO_AUTH_APIKEY        # chiave pubblicabile sb_publishable_… (pubblica per costruzione)
+        sync: false
+
+  - type: pserv
+    name: passo-core
+    runtime: docker
+    region: frankfurt
+    dockerfilePath: ./docker/python.Dockerfile
+    dockerContext: .
+    autoDeployTrigger: checksPass
+    buildFilter:
+      paths: ["services/core/**", "packages/**", "synthetic/**", "uv.lock", "docker/**"]
+    # Porte fisse: 8000 API pubblica (solo da passo-web), 8001 API interna (solo dal worker, con token di servizio).
+    dockerCommand: sh -c 'PASSO_AI_URL="http://$PASSO_AI_HOST_PRIVATE:8100" exec python -m passo_core'
+    envVars:
+      - key: PACKAGE                  # diventa l'argomento di build dell'immagine
+        value: passo-core
+      - key: PASSO_ENV
+        value: staging
+      - key: PASSO_CORE_HOST
+        value: 0.0.0.0
+      - key: PASSO_AI_HOST_PRIVATE
+        fromService: { name: passo-ai, type: pserv, property: host }
+      - key: PASSO_CORE_DATABASE_URL  # postgresql://passo_core.<ref>:<pw>@aws-0-eu-central-1.pooler.supabase.com:5432/postgres
+        sync: false
+      - key: PASSO_AUTH_JWKS_URL      # https://<ref>.supabase.co/auth/v1/.well-known/jwks.json
+        sync: false
+      - key: PASSO_AUTH_ISSUER        # https://<ref>.supabase.co/auth/v1
+        sync: false
+      - key: PASSO_BLOB_BACKEND
+        value: supabase
+      - key: PASSO_SUPABASE_URL       # https://<ref>.supabase.co
+        sync: false
+      - key: PASSO_SUPABASE_SECRET_KEY  # sb_secret_… : solo qui e sul tuo Mac per il seed
+        sync: false
+      - key: PASSO_URL_SIGNING_SECRET   # segreto degli URL firmati, separato da tutto il resto (S2)
+        generateValue: true
+      - fromGroup: passo-internal     # PASSO_SERVICE_TOKEN
+
+  - type: pserv
+    name: passo-ai
+    runtime: docker
+    region: frankfurt
+    dockerfilePath: ./docker/python.Dockerfile
+    dockerContext: .
+    autoDeployTrigger: checksPass
+    buildFilter:
+      paths: ["services/ai/**", "packages/**", "synthetic/**", "uv.lock", "docker/**"]
+    dockerCommand: python -m passo_ai
+    disk:                             # registro della spesa del mese: un riavvio non azzera il tetto
+      name: passo-ai-spend
+      mountPath: /var/passo/ai
+      sizeGB: 1
+    envVars:
+      - key: PACKAGE
+        value: passo-ai
+      - key: PASSO_ENV
+        value: staging
+      - key: PASSO_AI_HOST
+        value: 0.0.0.0
+      - key: PASSO_AI_MODE            # REPLAY finché non vuoi l'indizio vero (B24b)
+        value: LIVE
+      - key: PASSO_AI_BUDGET_EUR      # D2: 10 €/mese in tutto, 3 € tenuti per make eval-live dal Mac
+        value: "7"
+      - key: PASSO_AI_SPEND_LEDGER
+        value: /var/passo/ai/spend.json
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - fromGroup: passo-internal     # PASSO_SERVICE_TOKEN
+
+  - type: worker
+    name: passo-worker
+    runtime: docker
+    region: frankfurt
+    dockerfilePath: ./docker/python.Dockerfile
+    dockerContext: .
+    autoDeployTrigger: checksPass
+    buildFilter:
+      paths: ["services/worker/**", "packages/**", "uv.lock", "docker/**"]
+    # Import dalle foto e spazzino ogni ora (PASSO_SWEEP_INTERVAL_S, predefinito 3600).
+    dockerCommand: >-
+      sh -c 'PASSO_CORE_INTERNAL_URL="http://$PASSO_CORE_HOST_PRIVATE:8001"
+      PASSO_AI_URL="http://$PASSO_AI_HOST_PRIVATE:8100" exec python -m passo_worker'
+    envVars:
+      - key: PACKAGE
+        value: passo-worker
+      - key: PASSO_ENV
+        value: staging
+      - key: PASSO_CORE_HOST_PRIVATE
+        fromService: { name: passo-core, type: pserv, property: host }
+      - key: PASSO_AI_HOST_PRIVATE
+        fromService: { name: passo-ai, type: pserv, property: host }
+      - key: PASSO_WORKER_DATABASE_URL  # postgresql://passo_worker.<ref>:<pw>@aws-0-eu-central-1.pooler.supabase.com:5432/postgres
+        sync: false
+      - fromGroup: passo-internal     # PASSO_SERVICE_TOKEN
+
+envVarGroups:
+  - name: passo-internal
+    envVars:
+      - key: PASSO_SERVICE_TOKEN      # token dell'API interna tra worker, core e ai
+        generateValue: true

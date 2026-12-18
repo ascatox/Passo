@@ -1,4 +1,7 @@
 # Incluso nel contesto http di nginx. Nessun corpo né query string nei log.
+# Modello: all'avvio l'immagine nginx sostituisce le variabili ${PASSO_...} (envsubst) con l'ambiente.
+# Locale (compose): core e GoTrue. Staging (Render, B22): core sulla rete privata, Auth del progetto Supabase
+# con la chiave pubblicabile nell'header apikey (vuota in locale: nginx non manda un header vuoto).
 log_format passo '$remote_addr "$request_method $uri" $status $request_time';
 
 server {
@@ -10,15 +13,17 @@ server {
   location ~ ^/(v1|readyz)(/|$) {
     # Fase 5: caricamento delle fonti fino a 10 MB (il core rifiuta oltre, con 413 TOO_LARGE).
     client_max_body_size 11m;
-    proxy_pass http://core:8000;
+    proxy_pass http://${PASSO_CORE_HOST}:8000;
     proxy_set_header Host $host;
     proxy_read_timeout 30s;
   }
 
-  # Supabase Auth locale (GoTrue): stesso percorso di un progetto Supabase (/auth/v1).
+  # Supabase Auth: GoTrue in locale, il progetto ospitato in staging. Stesso percorso (/auth/v1).
   location /auth/v1/ {
-    proxy_pass http://auth:9999/;
-    proxy_set_header Host $host;
+    proxy_pass ${PASSO_AUTH_UPSTREAM};
+    proxy_ssl_server_name on;
+    proxy_set_header Host ${PASSO_AUTH_HOST};
+    proxy_set_header apikey "${PASSO_AUTH_APIKEY}";
     proxy_read_timeout 30s;
   }
 

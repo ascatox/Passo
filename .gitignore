@@ -13,3 +13,5 @@ var/fault/*
 .env
 *.pem
 !var/fault/.keep
+.env.*
+!.env.staging.example

@@ -33,7 +33,7 @@ from passo_contracts.api import (
 from passo_contracts.errors import ErrorCode
 
 from . import catalog, signing
-from .blobs import LocalBlobStore
+from .blobs import BlobStore
 from .db import Database
 from .errors import ApiError
 from .inspect_file import ALLOWED_MIME, InspectError, chunks, inspect
@@ -170,7 +170,7 @@ def reserve(cur: psycopg.Cursor, settings: Settings, household_id: UUID,
     return 201, _ticket(settings, cur, _row(cur, source_id))
 
 
-def receive(db: Database, settings: Settings, blobs: LocalBlobStore, token: str, data: bytes) -> None:
+def receive(db: Database, settings: Settings, blobs: BlobStore, token: str, data: bytes) -> None:
     """Passo 2: PUT su URL firmato. L'oggetto resta inutilizzabile fino alla verifica."""
     claims = signing.verify(settings.url_signing_secret, token, "up")
     if claims is None:
@@ -195,7 +195,7 @@ class Completed:
     error: ApiError | None = None
 
 
-def complete(cur: psycopg.Cursor, settings: Settings, blobs: LocalBlobStore, household_id: UUID,
+def complete(cur: psycopg.Cursor, settings: Settings, blobs: BlobStore, household_id: UUID,
              source_id: UUID) -> Completed:
     """Passo 3: ricalcolo di sha256 e dimensione, magic bytes, struttura, pagine, testo. Se qualcosa non
     torna l'oggetto si elimina e la fonte passa a REJECTED (l'errore si restituisce dopo il commit)."""
@@ -262,7 +262,7 @@ def page_link(cur: psycopg.Cursor, settings: Settings, household_id: UUID, sourc
                     page_number=page, printed_number=printed, text_origin=origin, text=text)
 
 
-def file_bytes(db: Database, settings: Settings, blobs: LocalBlobStore, token: str) -> tuple[bytes, str]:
+def file_bytes(db: Database, settings: Settings, blobs: BlobStore, token: str) -> tuple[bytes, str]:
     """URL firmato: ricontrolla la fonte a ogni richiesta. Fonte eliminata o firma scaduta: 404."""
     claims = signing.verify(settings.url_signing_secret, token, "pg")
     if claims is None:
@@ -445,7 +445,7 @@ def delete(cur: psycopg.Cursor, household_id: UUID, source_id: UUID, *, dry_run:
     return impact
 
 
-def drop_blob(db: Database, blobs: LocalBlobStore, household_id: UUID, source_id: UUID) -> bool:
+def drop_blob(db: Database, blobs: BlobStore, household_id: UUID, source_id: UUID) -> bool:
     """Dopo il commit: elimina l'oggetto e lo registra. Se fallisce, lo sweeper riprova."""
     try:
         blobs.delete(household_id, source_id)
@@ -463,7 +463,7 @@ def drop_blob(db: Database, blobs: LocalBlobStore, household_id: UUID, source_id
 # --- sweeper (§3.5) -------------------------------------------------------------------
 
 
-def sweep(db: Database, settings: Settings, blobs: LocalBlobStore) -> dict[str, int]:
+def sweep(db: Database, settings: Settings, blobs: BlobStore) -> dict[str, int]:
     out = {"pendingExpired": 0, "blobsRemoved": 0, "jobsCancelled": 0, "orphansRemoved": 0}
     with db.tx() as cur:
         cur.execute("SELECT household_id, source_id, reason FROM ingest.sweep_candidates(%s)",

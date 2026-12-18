@@ -8,8 +8,11 @@ riordino, rifiuto e ripianificazione dopo un ritardo) e la **Fase 4** (studio gu
 pausa e ripresa anche senza rete, riepilogo selettivo) e la **Fase 5** (materiali sintetici caricati e verificati,
 indizio con fonte citata o rifiuto senza evidenza, eliminazione completa) e la **Fase 6a** (verifiche di accessibilità su
 tutte le schermate, 20 casi di valutazione con `make eval`, adattatore Anthropic spento finché non c'è un tetto di spesa,
-prova generale della demo). Tutto solo in locale, con estrazione in **replay**: nessuna chiamata a servizi AI a pagamento,
-nessuna risorsa cloud.
+prova generale della demo). In locale tutto gira con estrazione in **replay**: nessuna chiamata a servizi AI a pagamento,
+nessuna risorsa cloud. La **Fase 6b** aggiunge lo staging su Render e Supabase ([`render.yaml`](render.yaml),
+[`docs/Staging_Render.md`](docs/Staging_Render.md)) e la misura su un modello vero con tetto di spesa
+([`docs/Valutazione_modello.md`](docs/Valutazione_modello.md)): entrambi si attivano solo con chiavi e account che
+non sono nel repository.
 
 Documenti di progetto in [`docs/`](docs/) (architettura, sprint, contratti, demo, roadmap, revisione)
 e in [`design/Guida.md`](design/Guida.md). Rapporti di consegna:

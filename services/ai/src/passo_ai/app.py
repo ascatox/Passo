@@ -53,6 +53,19 @@ def catalog_sha256(synthetic_dir: Path) -> set[str]:
     return out
 
 
+def _check_writable(ledger: Path) -> None:
+    """Il registro deve essere scrivibile prima della prima chiamata: altrimenti il tetto non si può garantire
+    (su Render, un disco montato senza permessi per l'utente del container)."""
+    try:
+        ledger.parent.mkdir(parents=True, exist_ok=True)
+        probe = ledger.parent / f".scrivibile-{os.getpid()}"
+        probe.write_text("ok", encoding="utf-8")
+        probe.unlink()
+    except OSError as exc:
+        raise RuntimeError(f"PASSO_AI_SPEND_LEDGER non scrivibile ({type(exc).__name__}): "
+                           "il tetto non è garantito") from None
+
+
 def live_adapter(env: dict[str, str] | None = None) -> AnthropicAdapter:
     """PASSO_AI_MODE=LIVE (decisione D2): servono chiave, tetto di spesa e registro della spesa.
     Senza uno di questi il servizio non parte, invece di chiamare il fornitore senza limiti."""
@@ -68,6 +81,7 @@ def live_adapter(env: dict[str, str] | None = None) -> AnthropicAdapter:
     ledger = env.get("PASSO_AI_SPEND_LEDGER")
     if not ledger:
         raise RuntimeError("PASSO_AI_MODE=LIVE richiede PASSO_AI_SPEND_LEDGER (registro della spesa)")
+    _check_writable(Path(ledger))
     synthetic = Path(env.get("PASSO_SYNTHETIC_DIR", str(_default_synthetic())))
     config = ModelConfig.load(override_model=env.get("PASSO_AI_MODEL") or None)
     client = anthropic.AsyncAnthropic(api_key=env["ANTHROPIC_API_KEY"])

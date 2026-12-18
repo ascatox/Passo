@@ -31,6 +31,9 @@ class Settings:
     # B08: token di Supabase Auth. In locale (GoTrue in compose) HS256 con segreto condiviso; con un
     # progetto ospitato si passerà alle chiavi asimmetriche (JWKS) [V], senza cambiare il resto del percorso.
     auth_jwt_secret: str = field(default_factory=lambda: os.environ.get("PASSO_AUTH_JWT_SECRET", ""))
+    # B22 · Auth ospitata: con questo URL (https://<progetto>.supabase.co/auth/v1/.well-known/jwks.json) il
+    # core verifica ES256/RS256 con le chiavi pubbliche e ignora il segreto condiviso. Obbligatorio fuori dal locale.
+    auth_jwks_url: str = field(default_factory=lambda: os.environ.get("PASSO_AUTH_JWKS_URL", ""))
     auth_issuer: str = field(default_factory=lambda: os.environ.get("PASSO_AUTH_ISSUER", "passo-local-auth"))
     auth_audience: str = field(default_factory=lambda: os.environ.get("PASSO_AUTH_AUDIENCE", "authenticated"))
     service_token: str = field(default_factory=lambda: os.environ.get("PASSO_SERVICE_TOKEN", ""))
@@ -44,6 +47,12 @@ class Settings:
     # Fase 5 · fonti. BlobStore locale al posto del bucket privato di Supabase Storage (§3.5, §3.15): stessi
     # percorsi {famiglia}/{fonte}/original, URL firmati dal core con un segreto che non lascia il server.
     blob_dir: Path = field(default_factory=lambda: Path(os.environ.get("PASSO_BLOB_DIR", _default_blobs())))
+    # B22 · staging: "supabase" usa il bucket privato di Supabase Storage con la chiave segreta del progetto,
+    # che resta nel core (mai nel browser). "local" (predefinito) è il LocalBlobStore.
+    blob_backend: str = field(default_factory=lambda: os.environ.get("PASSO_BLOB_BACKEND", "local"))
+    supabase_url: str = field(default_factory=lambda: os.environ.get("PASSO_SUPABASE_URL", ""))
+    supabase_secret_key: str = field(default_factory=lambda: os.environ.get("PASSO_SUPABASE_SECRET_KEY", ""))
+    storage_bucket: str = field(default_factory=lambda: os.environ.get("PASSO_STORAGE_BUCKET", "sources"))
     url_signing_secret: str = field(default_factory=lambda: os.environ.get("PASSO_URL_SIGNING_SECRET", ""))
     upload_url_ttl_s: int = field(default_factory=lambda: int(os.environ.get("PASSO_UPLOAD_URL_TTL_S", "600")))
     page_url_ttl_s: int = field(default_factory=lambda: int(os.environ.get("PASSO_PAGE_URL_TTL_S", "60")))
@@ -60,8 +69,19 @@ class Settings:
         return self.env in LOCAL_ENVS
 
     def validate(self) -> None:
-        if len(self.auth_jwt_secret) < 32:
+        if self.auth_jwks_url:
+            if not self.auth_jwks_url.startswith("https://") and not self.is_local:
+                raise RuntimeError("PASSO_AUTH_JWKS_URL deve essere https fuori dal locale")
+        elif not self.is_local:
+            raise RuntimeError("Fuori dal locale serve PASSO_AUTH_JWKS_URL: HS256 con segreto condiviso solo in locale")
+        elif len(self.auth_jwt_secret) < 32:
             raise RuntimeError("PASSO_AUTH_JWT_SECRET mancante o più corto di 32 caratteri")
+        if self.blob_backend not in {"local", "supabase"}:
+            raise RuntimeError("PASSO_BLOB_BACKEND ammessi: local, supabase")
+        supabase_ok = self.supabase_url.startswith("https://") and bool(self.supabase_secret_key)
+        if self.blob_backend == "supabase" and not supabase_ok:
+            raise RuntimeError("PASSO_BLOB_BACKEND=supabase richiede PASSO_SUPABASE_URL (https) "
+                               "e PASSO_SUPABASE_SECRET_KEY")
         if len(self.url_signing_secret) < 32:
             raise RuntimeError("PASSO_URL_SIGNING_SECRET mancante o più corto di 32 caratteri")
         if not self.service_token:

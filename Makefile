@@ -1,4 +1,4 @@
-# Passo · comandi (Sprint 1, Fasi 2–5, solo locale).
+# Passo · comandi (Sprint 1, Fasi 2–6). Tutto locale tranne i comandi staging-* (B22).
 # Prerequisiti: Docker con Compose v2 e make. Per check/test/e2e anche uv e Node 22.
 SHELL := /bin/bash
 -include .env
@@ -12,7 +12,7 @@ CASE ?= *
 ATTEMPT ?= *
 
 .PHONY: help up down migrate seed check test test-unit e2e eval eval-live contracts reset-trials demo-fault demo-fault-clear \
-        logs ps ipad ipad-offline db-up clean c1
+        logs ps ipad ipad-offline db-up clean c1 staging-migrate staging-seed staging-smoke
 
 help: ## Elenca i comandi
 	@grep -hE '^[a-zA-Z0-9_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
@@ -66,6 +66,24 @@ eval: ## Valutazione su 20 casi e indizi con il replay (B23): verifica l'harness
 
 eval-live: ## Solo dopo D2: valutazione con chiamate reali e tetto di spesa: make eval-live MODEL=claude-haiku-5-5
 	uv run python -m passo_eval --adapter live $(if $(MODEL),--model $(MODEL))
+
+STAGING_ENV ?= .env.staging
+STAGING_RUN = docker run --rm --env-file $(STAGING_ENV) passo/migrate:local
+
+$(STAGING_ENV):
+	@echo "Manca $(STAGING_ENV): copia .env.staging.example e riempilo (docs/Staging_Render.md)"; exit 1
+
+staging-migrate: $(STAGING_ENV) ## B22: migrazioni sul database Supabase dello staging (valori in .env.staging)
+	$(COMPOSE) build migrate
+	$(STAGING_RUN) alembic -c db/alembic.ini upgrade head
+
+staging-seed: $(STAGING_ENV) ## B22: bucket privato, dati e account sintetici nello staging (ripetibile)
+	$(COMPOSE) build migrate
+	$(STAGING_RUN) python -m passo_db.storage_bucket
+	$(STAGING_RUN) python -m passo_db.seed
+
+staging-smoke: ## B22: prova di fumo contro lo staging: make staging-smoke URL=https://... [ARGS="--hint --load 30"]
+	PASSO_STAGING_URL=$(URL) uv run python scripts/staging_smoke.py $(ARGS)
 
 contracts: ## Rigenera gli snapshot dei contratti e dell'OpenAPI dopo una modifica voluta
 	uv run python -m passo_contracts.snapshot --write
