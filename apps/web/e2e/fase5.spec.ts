@@ -134,7 +134,10 @@ test("B16 · indizio con citazione apribile, rifiuto senza fonte; B19 · elimina
   await impact.getByRole("button", { name: "Elimina definitivamente" }).press("Enter");
   await expect(page.getByText("Nessun materiale caricato.")).toBeVisible();
 
+  // Uscire dalla scheda Studio mette in pausa (Fase 4): si riprende sullo stesso passaggio.
   await go(page, "Studio", "Studio");
+  await expect(page.getByTestId("paused")).toBeVisible();
+  await page.getByRole("button", { name: "Riprendi" }).press("Enter");
   await expect(page.getByRole("heading", { name: "Trova i dati" })).toBeVisible();
   await expect(page.getByTestId("derived-notes")).toHaveCount(0);
   await expect(page.getByTestId("session-sources")).toContainText("nessuno scelto");

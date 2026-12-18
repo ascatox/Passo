@@ -16,7 +16,11 @@ test("C5 · con TIMEOUT continuo il modulo manuale resta operativo", async ({ pa
   await page.getByRole("button", { name: "Continua a mano" }).click();
   const d = page.getByTestId("draft-0");
   await d.getByLabel("Tipo").selectOption("EXAM");
+  // Si ricarica dopo il salvataggio: una modifica ancora in coda mentre un'altra è in volo non è garantita.
+  const saved = page.waitForResponse((r) => r.request().method() === "PATCH" && /\/v1\/drafts\//.test(r.url())
+    && (r.request().postData() ?? "").includes("Fisica"));
   await d.getByLabel("Materia").fill("Fisica");
+  await saved;
   await page.reload();
   await expect(page.getByTestId("draft-0").getByLabel("Materia")).toHaveValue("Fisica");
 });
