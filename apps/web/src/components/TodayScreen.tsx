@@ -94,6 +94,8 @@ export function TodayScreen({ profileId, onStudy }: { profileId: string; onStudy
   const [replanAt, setReplanAt] = useState(() => nowHHMM());
   const [openSession, setOpenSession] = useState<SessionView | null>(null);
   const focusNext = useRef<string | null>(null);
+  const currentDay = useRef(day);
+  currentDay.current = day;
 
   const load = useCallback(async () => {
     try {
@@ -102,6 +104,7 @@ export function TodayScreen({ profileId, onStudy }: { profileId: string; onStudy
         api<PlanDay>(`/v1/profiles/${profileId}/plans/${day}`),
         api<SessionView[]>(`/v1/profiles/${profileId}/sessions?open=true`).catch(() => [] as SessionView[]),
       ]);
+      if (d.day !== currentDay.current) return; // risposta di un giorno già cambiato: arriva tardi, si ignora
       setData(d);
       setOpenSession(open[0] ?? null);
       const known = new Map<string, PlanItemInput>(
@@ -112,7 +115,7 @@ export function TodayScreen({ profileId, onStudy }: { profileId: string; onStudy
         splittable: known.get(c.commitmentId)?.splittable ?? true,
       }])));
     } catch (err) {
-      setMessage(errorText(err));
+      if (day === currentDay.current) setMessage(errorText(err));
     }
   }, [profileId, day]);
 
