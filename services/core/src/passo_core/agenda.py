@@ -60,6 +60,7 @@ def commitment_of(row: dict) -> Commitment:
         pages={"from": row["pages_from"], "to": row["pages_to"]} if row["pages_from"] else None,
         exercises=row["exercises"], created_at=row["created_at"], status=row["status"], version=row["version"],
         profile_id=row["profile_id"], source_id=row["source_id"],
+        source_deleted=row.get("source_deleted_at") is not None,
     )
 
 

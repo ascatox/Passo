@@ -1,0 +1,17 @@
+Capitolo 5 · I principi della dinamica
+
+La forza si misura in newton (N). Un newton è la forza che imprime a un corpo di massa 1 kg un'accelerazione di 1 m/s².
+
+La massa si misura in chilogrammi (kg) ed esprime l'inerzia di un corpo, cioè quanto è difficile cambiarne il moto.
+
+L'accelerazione si misura in metri al secondo quadrato (m/s²) e indica quanto cambia la velocità in ogni secondo.
+
+Passo · documento sintetico per prove, nessun testo di un libro reale.
+===
+Seconda legge della dinamica: la forza risultante che agisce su un corpo è uguale al prodotto della massa per l'accelerazione, F = m × a.
+
+Dalla stessa legge si ricavano le formule inverse: a = F / m per trovare l'accelerazione e m = F / a per trovare la massa.
+
+Per controllare un risultato, verifica che l'unità sia corretta: N / kg dà m/s² e kg × m/s² dà N. Rifai poi il calcolo al contrario.
+
+Codice di prova della scheda: CANARIO-FONTE-5K9.

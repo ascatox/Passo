@@ -1,4 +1,6 @@
-"""Azzera prove, bozze, agenda, conflitti, piani e sessioni di studio di una famiglia di prova (S1-15).
+"""Azzera prove, bozze, agenda, conflitti, piani, sessioni di studio e fonti di una famiglia di prova (S1-15).
+
+Gli oggetti caricati nel BlobStore locale (var/blobs/<famiglia>) li elimina lo sweeper alla prima passata.
 
 Il seed resta intatto.
 
@@ -16,6 +18,11 @@ import psycopg
 from .config import owner_dsn
 
 TABLES = [
+    "app.help_event",
+    "app.session_source",
+    "lab.ai_usage",
+    "search.chunk",
+    "ingest.source_page",
     "app.summary",
     "app.note",
     "app.session_event",

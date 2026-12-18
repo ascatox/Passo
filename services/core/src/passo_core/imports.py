@@ -51,10 +51,11 @@ def create(cur: psycopg.Cursor, settings: Settings, household_id: UUID, case_id:
             raise ApiError(404, ErrorCode.NOT_FOUND, "Prova inesistente o chiusa")
     cur.execute(
         "INSERT INTO ingest.source (household_id, catalog_id, sha256) VALUES (%s, %s, %s) "
-        "ON CONFLICT (household_id, sha256) DO NOTHING",
+        "ON CONFLICT (household_id, sha256) WHERE status IN ('PENDING_UPLOAD', 'READY') DO NOTHING",
         (household_id, case.id, case.sha256),
     )
-    cur.execute("SELECT id FROM ingest.source WHERE household_id = %s AND sha256 = %s FOR UPDATE",
+    cur.execute("SELECT id FROM ingest.source WHERE household_id = %s AND sha256 = %s "
+                "AND status IN ('PENDING_UPLOAD', 'READY') FOR UPDATE",
                 (household_id, case.sha256))
     source_id = cur.fetchone()["id"]
     cur.execute("SELECT id, status FROM ingest.import_job WHERE source_id = %s ORDER BY created_at DESC LIMIT 1",

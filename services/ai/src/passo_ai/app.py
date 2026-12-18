@@ -14,6 +14,7 @@ from fastapi.responses import JSONResponse
 
 from passo_contracts.errors import ErrorCode, Problem
 from passo_contracts.extraction import ExtractRequest, ExtractResponse
+from passo_contracts.hint import HintEnvelope, HintRequest
 
 from .replay import AdapterError, ReplayAdapter, Scenario
 
@@ -80,9 +81,16 @@ def create_app(adapter: ReplayAdapter | None = None, service_token: str | None =
         log.info("estrazione completata: %d bozze, tentativo %d", len(res.result.drafts), req.attempt)
         return JSONResponse(res.model_dump(mode="json", by_alias=True))
 
+    @app.post("/internal/v1/hint", response_model=HintEnvelope, dependencies=[Depends(service)])
+    async def hint(req: HintRequest) -> JSONResponse:
+        """Indizio con fonte (B16). Il contratto vieta richieste senza estratti: senza fonte, nessuna chiamata."""
+        res = await adapter.hint(req)
+        log.info("indizio: %s, %d estratti", res.output.status.value, len(req.excerpts))
+        return JSONResponse(res.model_dump(mode="json"))
+
     @app.get("/internal/v1/stats", dependencies=[Depends(service)])
     def stats() -> dict:
-        """Contatore delle invocazioni dell'adattatore (evidenza C6 e C8)."""
-        return {"extract_calls": adapter.calls, "mode": adapter.mode.value}
+        """Contatore delle invocazioni dell'adattatore (evidenza C6, C8 e T05: zero indizi senza estratti)."""
+        return {"extract_calls": adapter.calls, "hint_calls": adapter.hint_calls, "mode": adapter.mode.value}
 
     return app

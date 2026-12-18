@@ -1,0 +1,99 @@
+%PDF-1.4
+%âãÏÓ
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [6 0 R 8 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Length 661 >>
+stream
+BT
+/F1 11 Tf
+14 TL
+60 780 Td
+/F2 14 Tf
+(Capitolo 5 · I principi della dinamica) Tj T*
+T*
+/F1 11 Tf
+(La forza si misura in newton \(N\). Un newton è la forza che imprime a un corpo di) Tj T*
+(massa 1 kg un'accelerazione di 1 m/s².) Tj T*
+T*
+/F1 11 Tf
+(La massa si misura in chilogrammi \(kg\) ed esprime l'inerzia di un corpo, cioè) Tj T*
+(quanto è difficile cambiarne il moto.) Tj T*
+T*
+/F1 11 Tf
+(L'accelerazione si misura in metri al secondo quadrato \(m/s²\) e indica quanto) Tj T*
+(cambia la velocità in ogni secondo.) Tj T*
+T*
+/F1 11 Tf
+(Passo · documento sintetico per prove, nessun testo di un libro reale.) Tj T*
+T*
+ET
+BT
+/F1 10 Tf
+280 40 Td
+(125) Tj
+ET
+endstream
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 5 0 R >>
+endobj
+7 0 obj
+<< /Length 617 >>
+stream
+BT
+/F1 11 Tf
+14 TL
+60 780 Td
+/F1 11 Tf
+(Seconda legge della dinamica: la forza risultante che agisce su un corpo è) Tj T*
+(uguale al prodotto della massa per l'accelerazione, F = m × a.) Tj T*
+T*
+/F1 11 Tf
+(Dalla stessa legge si ricavano le formule inverse: a = F / m per trovare) Tj T*
+(l'accelerazione e m = F / a per trovare la massa.) Tj T*
+T*
+/F1 11 Tf
+(Per controllare un risultato, verifica che l'unità sia corretta: N / kg dà m/s²) Tj T*
+(e kg × m/s² dà N. Rifai poi il calcolo al contrario.) Tj T*
+T*
+/F1 11 Tf
+(Codice di prova della scheda: CANARIO-FONTE-5K9.) Tj T*
+T*
+ET
+BT
+/F1 10 Tf
+280 40 Td
+(126) Tj
+ET
+endstream
+endobj
+8 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 7 0 R >>
+endobj
+xref
+0 9
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000127 00000 n 
+0000000224 00000 n 
+0000000326 00000 n 
+0000001038 00000 n 
+0000001174 00000 n 
+0000001842 00000 n 
+trailer
+<< /Size 9 /Root 1 0 R >>
+startxref
+1978
+%%EOF

@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import re
 import unicodedata
+from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 from typing import Annotated
@@ -30,6 +31,7 @@ class _Step(StrictModel):
     id: Id
     title: str
     prompt: str
+    search: list[str] = Field(default_factory=list, max_length=8)  # termini per cercare nel materiale (B16)
     helps: dict[HelpKind, str]
 
 
@@ -98,6 +100,25 @@ def exercise(exercise_id: str) -> Exercise:
     return Exercise(id=e.id, subject=e.subject, topic=e.topic, title=e.title, statement=e.statement,
                     steps=[StudyStep(id=s.id, title=s.title, prompt=s.prompt, helps=dict(s.helps)) for s in e.steps],
                     content_version=pack().version, reviewed=pack().reviewedBy is not None)
+
+
+@dataclass(frozen=True)
+class HintStep:
+    exercise_id: str
+    step_id: str
+    prompt: str
+    curated_hint: str
+    search: tuple[str, ...]
+    forbidden: tuple[str, ...]
+
+
+def hint_step(exercise_id: str, step_id: str) -> HintStep:
+    """Quanto serve all'indizio con fonte. Il risultato non esce: solo le stringhe vietate, per il controllo."""
+    ex = _find(exercise_id)
+    for s in ex.steps:
+        if s.id == step_id:
+            return HintStep(ex.id, s.id, s.prompt, s.helps[HelpKind.HINT], tuple(s.search), tuple(ex.forbidden))
+    raise ApiError(422, ErrorCode.VALIDATION_FAILED, "Passaggio sconosciuto", fields=["stepId"])
 
 
 def step_title(exercise_id: str, step_id: str) -> str:

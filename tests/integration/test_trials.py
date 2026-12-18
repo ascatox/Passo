@@ -92,4 +92,6 @@ def test_s1_15_reset_trials_allows_next_trial(stack: Stack) -> None:
     reset("fam-1", stack.owner_dsn)
     r = stack.start_import(h)
     assert r.status_code == 202 and r.json()["preexisting"] is False
-    assert owner_query(stack.owner_dsn, "SELECT count(*) FROM lab.synthetic_catalog")[0][0] == 3
+    # Il seed resta: 3 casi di import e 3 materiali di studio sintetici (Fase 5).
+    assert owner_query(stack.owner_dsn, "SELECT purpose, count(*) FROM lab.synthetic_catalog GROUP BY purpose "
+                                        "ORDER BY purpose") == [("EXTRACTION", 3), ("MATERIAL", 3)]

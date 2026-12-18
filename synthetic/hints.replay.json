@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "note": "Risposte registrate per l'indizio con fonte (B16), scelte per passaggio. Non sono registrazioni di un modello reale: il replay cita la frase indicata solo se compare in uno degli estratti ricevuti; altrimenti restituisce la citazione senza riscontro, che il core deve scartare (RN05).",
+  "hints": {
+    "fis-newton-01/dati": {"text": "Il tuo materiale spiega quale unità ha ciascuna grandezza. Cerca nel testo del problema il numero seguito da N e quello seguito da kg.", "quote": "La forza si misura in newton (N)."},
+    "fis-newton-02/dati": {"text": "Nel tuo materiale c'è l'unità della massa. Cerca nel problema il numero seguito da kg e quello seguito da m/s².", "quote": "La massa si misura in chilogrammi (kg)"},
+    "fis-newton-03/dati": {"text": "Il tuo materiale dice come si misura l'accelerazione. Cerca nel problema il numero seguito da m/s² e quello seguito da N.", "quote": "L'accelerazione si misura in metri al secondo quadrato (m/s²)"},
+    "fis-newton-01/formula": {"text": "Rileggi la legge che lega forza, massa e accelerazione nella tua scheda e scrivila con i simboli.", "quote": "la forza risultante che agisce su un corpo è uguale al prodotto della massa per l'accelerazione"},
+    "fis-newton-02/formula": {"text": "Rileggi la legge che lega forza, massa e accelerazione nella tua scheda e scrivila con i simboli.", "quote": "la forza risultante che agisce su un corpo è uguale al prodotto della massa per l'accelerazione"},
+    "fis-newton-03/formula": {"text": "Rileggi la legge che lega forza, massa e accelerazione nella tua scheda e scrivila con i simboli.", "quote": "la forza risultante che agisce su un corpo è uguale al prodotto della massa per l'accelerazione"},
+    "fis-newton-01/calcolo": {"text": "La tua scheda mostra la formula inversa per l'accelerazione. Sostituisci forza e massa con i tuoi dati, unità comprese, poi fai la divisione.", "quote": "a = F / m per trovare l'accelerazione"},
+    "fis-newton-02/calcolo": {"text": "La tua scheda dice che la forza è il prodotto di massa e accelerazione. Moltiplica i tuoi due dati e scrivi l'unità del risultato.", "quote": "uguale al prodotto della massa per l'accelerazione"},
+    "fis-newton-03/calcolo": {"text": "La tua scheda mostra la formula inversa per la massa. Sostituisci forza e accelerazione con i tuoi dati, poi fai la divisione.", "quote": "m = F / a per trovare la massa"},
+    "fis-newton-01/controllo": {"text": "Controlla l'unità del risultato come suggerisce la tua scheda, poi rifai il calcolo al contrario.", "quote": "verifica che l'unità sia corretta"},
+    "fis-newton-02/controllo": {"text": "Controlla l'unità del risultato come suggerisce la tua scheda, poi rifai il calcolo al contrario.", "quote": "verifica che l'unità sia corretta"},
+    "fis-newton-03/controllo": {"text": "Controlla l'unità del risultato come suggerisce la tua scheda, poi rifai il calcolo al contrario.", "quote": "verifica che l'unità sia corretta"}
+  }
+}

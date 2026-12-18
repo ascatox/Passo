@@ -2,9 +2,9 @@
 
 «Rossi» = Profilo A (Famiglia di prova 1), «Bianchi» = Profilo B (Famiglia di prova 2).
 TI07 (stessa connessione fisica) è in test_isolation.py, TI06 (revoca) in test_auth.py.
-TI03 (riepiloghi) copre sessioni, note e riepiloghi della Fase 4. TI04 (ricerca) riguarda percorsi che arrivano
-con B15; test_every_scoped_route_is_covered obbliga a includerli in CALLS appena esistono. TI05 (bucket) non ha ancora
-un bucket: i file escono solo dal core dopo il controllo di appartenenza (/v1/sources/{id}/pages/{n}).
+TI03 (riepiloghi) copre sessioni, note e riepiloghi della Fase 4. TI04 (ricerca) copre ricerca, materiali della
+sessione e indizi della Fase 5. TI05 (file): i byte escono solo dal core, dopo il controllo di appartenenza o da un
+URL firmato che ricontrolla la fonte (test_sources.py).
 """
 
 from __future__ import annotations
@@ -49,7 +49,13 @@ def build_household(stack: Stack, actor: str) -> dict[str, str]:
          "noteId": str(uuid.uuid4()), "noteKind": "PRIVATE", "body": f"nota {CANARY}"}]})
     summary = stack.api.post(f"/v1/sessions/{session['id']}/summaries", headers={**h, "Idempotency-Key": new_key()},
                              json={"audience": "FAMILY", "include": ["done"]}).json()
-    return {"session_id": session["id"], "summary_id": summary["id"],
+    # Fase 5: una fonte caricata, scelta per la sessione, e un indizio con fonte (TI04: ricerca).
+    upload = stack.upload(h)
+    stack.api.put(f"/v1/sessions/{session['id']}/sources", headers=h, json={"sourceIds": [upload["id"]]})
+    help_ = stack.hint(h, session["id"]).json()
+    assert help_["ai"]["status"] == "OK", help_
+    return {"session_id": session["id"], "summary_id": summary["id"], "upload_id": upload["id"],
+            "request_id": help_["requestId"],
             "plan_id": plan["id"], "seq": "1", "source_id": exam["sourceId"], "import_id": view["id"], "draft_id": hw["id"],
             "commitment_id": first["commitment"]["id"], "other_id": second["commitment"]["id"],
             "conflict_id": conflict["id"], "trial_id": trial["id"], "profile_id": pid}
@@ -70,7 +76,11 @@ def snapshot(stack: Stack) -> list:
                   (SELECT json_agg(t ORDER BY t.plan_id, t.seq) FROM (SELECT plan_id, seq, state FROM app.plan_block) t),
                   (SELECT json_agg(t ORDER BY t.id) FROM (SELECT id, state, event_count FROM app.study_session) t),
                   (SELECT json_agg(t ORDER BY t.id) FROM (SELECT id, body FROM app.note) t),
-                  (SELECT count(*) FROM app.summary)"""
+                  (SELECT count(*) FROM app.summary),
+                  (SELECT json_agg(t ORDER BY t.id) FROM (SELECT id, status, blob_state FROM ingest.source) t),
+                  (SELECT count(*) FROM ingest.source_page), (SELECT count(*) FROM search.chunk),
+                  (SELECT count(*) FROM app.session_source), (SELECT count(*) FROM app.help_event),
+                  (SELECT count(*) FROM lab.ai_usage)"""
     return list(owner_query(stack.owner_dsn, q)[0])
 
 
@@ -113,13 +123,25 @@ CALLS: list[tuple[str, str, dict | None, dict[str, str]]] = [
     ("GET", "/v1/sessions/{session_id}/summary-items", None, {}),
     ("POST", "/v1/sessions/{session_id}/summaries", {"audience": "FAMILY", "include": []}, {}),
     ("GET", "/v1/summaries/{summary_id}", None, {}),
+    ("GET", "/v1/sources/{upload_id}", None, {}),
+    ("POST", "/v1/sources/{upload_id}/complete", None, {}),
+    ("GET", "/v1/sources/{upload_id}/pages/{page}/url", None, {}),
+    ("DELETE", "/v1/sources/{upload_id}", None, {}),
+    ("PUT", "/v1/sessions/{session_id}/sources", {"sourceIds": ["{upload_id}"]}, {}),
+    ("GET", "/v1/sessions/{session_id}/search", None, {}),
+    ("POST", "/v1/sessions/{session_id}/help", {"requestId": "{request_id}", "stepId": "dati"}, {}),
+    ("GET", "/v1/sessions/{session_id}/help/{request_id}", None, {}),
 ]
+# Percorsi con un token firmato dal core al posto della sessione (TI05): provati in test_sources.py.
+TOKEN_SCOPED = {"/v1/files/{token}", "/v1/uploads/{token}"}
 # Catalogo sintetico e contenuti curati: uguali per tutte le famiglie.
 NOT_HOUSEHOLD_SCOPED = {"/v1/catalog/{case_id}/image", "/v1/catalog/{case_id}/transcript",
-                        "/v1/study/exercises/{exercise_id}"}
+                        "/v1/study/exercises/{exercise_id}", "/v1/materials/{material_id}/file"} | TOKEN_SCOPED
 
 
 def _fill(template: str, ids: dict[str, str]) -> str:
+    if "/search" in template:
+        template += "?q=newton"
     return re.sub(r"\{(\w+)\}", lambda m: ids[m.group(1)], template)
 
 
@@ -127,7 +149,8 @@ def test_every_scoped_route_is_covered(stack: Stack) -> None:
     """Un nuovo percorso con un ID (es. riepiloghi TI03, ricerca TI04) non passa finché non entra in CALLS."""
     scoped = {(m, r.path) for r in stack.api.app.routes if isinstance(r, APIRoute) and "{" in r.path
               for m in r.methods if r.path.startswith("/v1/") and r.path not in NOT_HOUSEHOLD_SCOPED}
-    assert scoped == {(m, p) for m, p, _, _ in CALLS}
+    shape = lambda path: re.sub(r"\{\w+\}", "{}", path)  # noqa: E731 (stesso percorso, nomi diversi)
+    assert {(m, shape(p)) for m, p in scoped} == {(m, shape(p)) for m, p, _, _ in CALLS}
 
 
 def test_ti01_ti02_ti05_cross_household_access_is_404_and_changes_nothing(stack: Stack) -> None:
@@ -149,7 +172,7 @@ def test_ti01_ti02_ti05_cross_household_access_is_404_and_changes_nothing(stack:
     assert snapshot(stack) == before
 
     # Liste: la famiglia 2 non vede nulla della famiglia 1.
-    for path in ("/v1/drafts", "/v1/commitments", "/v1/conflicts", "/v1/trials"):
+    for path in ("/v1/drafts", "/v1/commitments", "/v1/conflicts", "/v1/trials", "/v1/sources"):
         assert stack.api.get(path, headers=h_bianchi).json() == [], path
     # TI03: una sessione non si avvia su un profilo di un'altra famiglia.
     r = stack.api.post("/v1/sessions", headers={**h_bianchi, "Idempotency-Key": new_key()},

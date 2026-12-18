@@ -29,8 +29,13 @@ class Case:
     expected: str
 
 
+COLUMNS = "id, label, file_name, mime, page_count, sha256, received_on, transcript, expected"
+
+
 def get_case(cur: psycopg.Cursor, case_id: str, *, status_if_unknown: int = 422) -> Case:
-    cur.execute("SELECT * FROM lab.synthetic_catalog WHERE id = %s", (case_id,))
+    """Solo i casi di importazione: i materiali di studio (Fase 5) non si importano."""
+    cur.execute(f"SELECT {COLUMNS} FROM lab.synthetic_catalog WHERE id = %s AND purpose = 'EXTRACTION'",  # noqa: S608
+                (case_id,))
     row = cur.fetchone()
     if row is None:
         raise ApiError(status_if_unknown, ErrorCode.UNKNOWN_CASE, "Esempio sconosciuto")
@@ -38,7 +43,8 @@ def get_case(cur: psycopg.Cursor, case_id: str, *, status_if_unknown: int = 422)
 
 
 def list_cases(cur: psycopg.Cursor) -> list[Case]:
-    cur.execute("SELECT * FROM lab.synthetic_catalog ORDER BY label, id")
+    cur.execute(f"SELECT {COLUMNS} FROM lab.synthetic_catalog WHERE purpose = 'EXTRACTION' "  # noqa: S608
+                "ORDER BY label, id")
     return [Case(**r) for r in cur.fetchall()]
 
 
@@ -56,6 +62,17 @@ def verified_bytes(base: Path, case: Case, *, status: int = 422) -> bytes:
         raise ApiError(status, ErrorCode.CASE_INTEGRITY_FAILED, "Campione non disponibile") from exc
     if hashlib.sha256(data).hexdigest() != case.sha256:
         raise ApiError(status, ErrorCode.CASE_INTEGRITY_FAILED, "Il campione non corrisponde al catalogo")
+    return data
+
+
+def verified_file(base: Path, file_name: str, sha256: str) -> bytes:
+    """Byte di un file del catalogo di import per un URL firmato (fonte di origine CATALOG)."""
+    try:
+        data = _safe(base, file_name).read_bytes()
+    except OSError as exc:
+        raise ApiError(410, ErrorCode.CASE_INTEGRITY_FAILED, "Campione non disponibile") from exc
+    if hashlib.sha256(data).hexdigest() != sha256:
+        raise ApiError(410, ErrorCode.CASE_INTEGRITY_FAILED, "Il campione non corrisponde al catalogo")
     return data
 
 

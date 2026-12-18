@@ -10,7 +10,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import api, errors, extraction
+from . import api, errors, extraction, hint
 
 SNAPSHOT = Path(__file__).resolve().parents[2] / "snapshots" / "contracts.schema.json"
 
@@ -21,6 +21,8 @@ MODELS = {
     "CompleteRequest": api.CompleteRequest,
     "CompleteResponse": api.CompleteResponse,
     "SourcePayload": api.SourcePayload,
+    "HintRequest": hint.HintRequest,
+    "HintEnvelope": hint.HintEnvelope,
     "Problem": errors.Problem,
 }
 
