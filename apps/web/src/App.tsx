@@ -7,9 +7,11 @@ import { Header, type View } from "./components/Header";
 import { ImportScreen } from "./components/ImportScreen";
 import { LoginScreen } from "./components/LoginScreen";
 import { ProfileScreen } from "./components/ProfileScreen";
+import { prefetchContent, type StartContext, StudyScreen } from "./components/StudyScreen";
 import { TodayScreen } from "./components/TodayScreen";
 
 const VIEW_KEY = "passo.view";
+const ME_KEY = "passo.me"; // ultima risposta di /v1/me, per aprire Studio senza rete (B14)
 
 function applyTextSize(p: StudentProfile | undefined) {
   // RF01: dimensione del testo dal profilo, per tutta l'interfaccia.
@@ -21,6 +23,8 @@ export function App() {
   const [me, setMe] = useState<Me | null>(null);
   const [problem, setProblem] = useState<"forbidden" | "unreachable" | null>(null);
   const [view, setView] = useState<View>(() => (sessionStorage.getItem(VIEW_KEY) as View | null) ?? "import");
+  const [offline, setOffline] = useState(false);
+  const [studyStart, setStudyStart] = useState<StartContext | null>(null);
 
   useEffect(() => onSessionChange(setSession), []);
 
@@ -29,13 +33,39 @@ export function App() {
     try {
       const m = await api<Me>("/v1/me");
       setMe(m);
+      setOffline(false);
+      sessionStorage.setItem(ME_KEY, JSON.stringify(m));
       applyTextSize(m.profiles[0]);
+      void prefetchContent().catch(() => undefined); // esercizi curati in cache per lo studio offline
     } catch (err) {
+      const cached = sessionStorage.getItem(ME_KEY);
+      if (!(err instanceof ApiError) && cached) {
+        // Senza rete: si entra con l'ultima famiglia nota; Studio funziona dalla cache del dispositivo.
+        const m = JSON.parse(cached) as Me;
+        setMe(m);
+        setOffline(true);
+        applyTextSize(m.profiles[0]);
+        return;
+      }
       setMe(null);
       if (err instanceof ApiError && err.status === 403) setProblem("forbidden");
       else if (!(err instanceof ApiError && err.status === 401)) setProblem("unreachable");
     }
   }, []);
+
+  useEffect(() => {
+    const on = () => {
+      setOffline(false);
+      if (session) void loadMe();
+    };
+    const off = () => setOffline(true);
+    window.addEventListener("online", on);
+    window.addEventListener("offline", off);
+    return () => {
+      window.removeEventListener("online", on);
+      window.removeEventListener("offline", off);
+    };
+  }, [session, loadMe]);
 
   useEffect(() => {
     if (session) void loadMe();
@@ -75,7 +105,15 @@ export function App() {
     );
   } else if (me) {
     if (view === "agenda") content = <AgendaScreen />;
-    else if (view === "today" && profile) content = <TodayScreen key={profile.id} profileId={profile.id} />;
+    else if (view === "today" && profile) {
+      content = <TodayScreen key={profile.id} profileId={profile.id} onStudy={(ctx) => {
+        setStudyStart(ctx);
+        go("study");
+      }} />;
+    } else if (view === "study" && profile) {
+      content = <StudyScreen key={profile.id} userId={session.userId} profileId={profile.id} start={studyStart}
+        onStartUsed={() => setStudyStart(null)} onToday={() => go("today")} />;
+    }
     else if (view === "profile" && profile) {
       content = <ProfileScreen profile={profile} onSaved={(p) => {
         setMe({ ...me, profiles: me.profiles.map((x) => (x.id === p.id ? p : x)) });
@@ -89,6 +127,11 @@ export function App() {
       <a className="skip" href="#page-title">Vai al contenuto</a>
       <Header household={me?.householdLabel} alias={profile?.alias} view={me ? view : undefined}
         onView={me ? go : undefined} onSignOut={session ? () => void signOut() : undefined} />
+      {offline && view !== "study" && (
+        <p className="notice offline-banner" role="status">
+          Sei offline. Lo studio già iniziato continua in Studio; il resto torna con la rete.
+        </p>
+      )}
       {content}
     </>
   );

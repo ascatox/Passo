@@ -208,6 +208,10 @@ def _titles(exercise_id: str, ids: list[str]) -> str:
     return ", ".join(f"«{content.step_title(exercise_id, i)}»" for i in ids)
 
 
+def _count(n: int) -> str:
+    return "1 passaggio" if n == 1 else f"{n} passaggi"
+
+
 def _plan_left(cur: psycopg.Cursor, s: SessionView) -> list[str]:
     if s.plan_id is None:
         return []
@@ -226,7 +230,7 @@ def summary_items(cur: psycopg.Cursor, session_id: UUID) -> list[SummaryItem]:
     left = [i for i in all_steps if i not in s.steps_done]
     items = [
         SummaryItem(id="done", kind=SummaryItemKind.DONE, label="Fatto",
-                    text=(f"{len(s.steps_done)} passaggi su {len(all_steps)}: {_titles(s.exercise_id, s.steps_done)}."
+                    text=(f"{_count(len(s.steps_done))} su {len(all_steps)}: {_titles(s.exercise_id, s.steps_done)}."
                           if s.steps_done else "Nessun passaggio segnato come fatto."), default_for=BOTH),
     ]
     rest = f"Passaggi da fare: {_titles(s.exercise_id, left)}." if left else "Nessun passaggio da fare."

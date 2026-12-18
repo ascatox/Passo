@@ -182,3 +182,28 @@ button.small { min-height: 44px; padding: 0.3rem 0.75rem; font-size: 0.95rem; }
 fieldset { border: 1px solid var(--line); border-radius: 10px; padding: 0.5rem 1rem 1rem; margin: 0.75rem 0; }
 legend { font-weight: 700; padding: 0 0.25rem; }
 .replan { margin-top: 1rem; }
+
+/* Studio (Fase 4): un passaggio alla volta, niente timer, stato leggibile anche senza colori. */
+main.study { max-width: 52rem; margin: 0 auto; padding: 0 1rem 2rem; }
+.study-head { margin-top: 0.75rem; }
+.statement { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 0.5rem 1rem; margin: 0.75rem 0; }
+.statement summary, .notes summary { font-weight: 700; cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+.statement p { font-size: 1.1rem; margin: 0.25rem 0 0.5rem; }
+.step h3 { font-size: 1.35rem; }
+.step-prompt { font-size: 1.15rem; }
+.help-chooser { border-top: 1px solid var(--line); margin-top: 1rem; padding-top: 0.75rem; }
+.help-panel { background: var(--ivory); border: 2px solid var(--action); border-radius: 10px; padding: 0.75rem 1rem; margin-top: 1rem; }
+.help-panel h4 { font-size: 1.1rem; margin: 0 0 0.25rem; display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+.badge { font-size: 0.8rem; font-weight: 600; border: 1px solid var(--ink); border-radius: 999px; padding: 0.05rem 0.5rem; }
+.paused { border-left: 6px solid var(--confirm); }
+.notes { margin: 1rem 0; }
+.exercise-list { list-style: none; padding: 0; margin: 0; }
+.exercise h3 { font-size: 1.15rem; }
+.summary-items { list-style: none; padding: 0; margin: 0; }
+.summary-items li { padding: 0.35rem 0; border-top: 1px solid var(--line); }
+.audience { display: flex; gap: 1.5rem; flex-wrap: wrap; }
+.preview { border: 2px dashed var(--ink); border-radius: 10px; padding: 0.75rem 1rem; margin-top: 1rem; background: #fff; }
+.preview dt { font-weight: 700; }
+.preview dd { margin: 0 0 0.5rem; }
+textarea { width: 100%; font: inherit; padding: 0.5rem; border: 1px solid var(--muted); border-radius: 8px; }
+.offline-banner { margin: 0.5rem 1rem; }

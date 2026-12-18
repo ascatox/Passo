@@ -1,0 +1,71 @@
+import type { HelpKind, OpenedHelp, SessionEventIn, SessionNote, SessionView } from "../api/types";
+
+/**
+ * Stato della sessione sul dispositivo (B13, B14): lo stato ricevuto dal server più gli eventi ancora in coda.
+ * Stesse regole di passo_core.domain.study (casi condivisi in packages/contracts/fixtures/study_replay.json),
+ * senza il calcolo del tempo, che fa solo il server e non si mostra durante lo studio (RN02).
+ */
+export type LocalSession = Pick<SessionView,
+  "state" | "currentStepId" | "stepsDone" | "openedHelps" | "visibleHelp" | "notes">;
+
+export function initial(steps: string[]): LocalSession {
+  return { state: "ACTIVE", currentStepId: steps[0] ?? null, stepsDone: [], openedHelps: [], visibleHelp: null,
+    notes: [] };
+}
+
+const same = (h: OpenedHelp | null, stepId?: string, kind?: HelpKind) =>
+  !!h && h.stepId === stepId && h.kind === kind;
+
+/** Applica un evento. `ignored` vale true se l'evento non cambia nulla (es. passaggio non corrente). */
+export function apply(steps: string[], s: LocalSession, e: SessionEventIn): { s: LocalSession; ignored: boolean } {
+  if (e.type === "NOTE_SAVED" || e.type === "NOTE_DELETED") {
+    if (!e.noteId) return { s, ignored: true };
+    const others = s.notes.filter((n) => n.id !== e.noteId);
+    const body = (e.body ?? "").trim();
+    const notes: SessionNote[] = e.type === "NOTE_DELETED" || !body || !e.noteKind ? others
+      : [...others, { id: e.noteId, kind: e.noteKind, body, updatedAt: e.at }];
+    return { s: { ...s, notes }, ignored: false };
+  }
+  if (s.state === "COMPLETED") return { s, ignored: e.type !== "HEARTBEAT" };
+  switch (e.type) {
+    case "PAUSE":
+      return s.state === "ACTIVE" ? { s: { ...s, state: "PAUSED" }, ignored: false } : { s, ignored: true };
+    case "RESUME":
+      return s.state === "PAUSED" ? { s: { ...s, state: "ACTIVE" }, ignored: false } : { s, ignored: true };
+    case "HEARTBEAT":
+      return { s, ignored: false };
+    case "STEP_DONE": {
+      if (s.state !== "ACTIVE" || !e.stepId || e.stepId !== s.currentStepId) return { s, ignored: true };
+      const stepsDone = [...s.stepsDone, e.stepId];
+      const last = stepsDone.length === steps.length;
+      return { s: { ...s, stepsDone, visibleHelp: null, state: last ? "COMPLETED" : s.state,
+        currentStepId: last ? null : steps[stepsDone.length] }, ignored: false };
+    }
+    case "HELP_OPENED": {
+      if (s.state !== "ACTIVE" || !e.kind || e.stepId !== s.currentStepId) return { s, ignored: true };
+      const h = { stepId: e.stepId, kind: e.kind };
+      const openedHelps = s.openedHelps.some((x) => same(x, h.stepId, h.kind)) ? s.openedHelps : [...s.openedHelps, h];
+      return { s: { ...s, openedHelps, visibleHelp: h }, ignored: false };
+    }
+    case "HELP_CLOSED":
+      return same(s.visibleHelp, e.stepId, e.kind) ? { s: { ...s, visibleHelp: null }, ignored: false }
+        : { s, ignored: true };
+    case "FINISH":
+      return { s: { ...s, state: "COMPLETED", currentStepId: null, visibleHelp: null }, ignored: false };
+  }
+}
+
+export function fold(steps: string[], base: LocalSession, events: SessionEventIn[]): LocalSession {
+  const ordered = [...events].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.seq - b.seq));
+  return ordered.reduce((s, e) => apply(steps, s, e).s, base);
+}
+
+export const HELP_LABEL: Record<HelpKind, string> = {
+  REPHRASE: "Riformula",
+  HINT: "Indizio",
+  FORMULA: "Formula",
+  EXAMPLE: "Esempio diverso",
+  HUMAN: "Chiedi a una persona",
+};
+
+export const HELP_ORDER: HelpKind[] = ["REPHRASE", "HINT", "FORMULA", "EXAMPLE", "HUMAN"];
