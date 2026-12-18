@@ -25,6 +25,18 @@
       "replay": "B.replay.json",
       "expected": "B.expected.json",
       "sha256": "b9afc8587a8fdb33d2c2b88266bfe797d9d86f0faff8007475208cfa31c85886"
+    },
+    {
+      "id": "case_9d4e",
+      "label": "Esempio A bis",
+      "file": "A2.png",
+      "mime": "image/png",
+      "pages": 1,
+      "received_on": "2026-12-11",
+      "transcript": "A2.txt",
+      "replay": "A2.replay.json",
+      "expected": "A2.expected.json",
+      "sha256": "6a3799975a74959ed12261539cd81bcf9b1fbee43a7d6665fd9604a6d3be0d0d"
     }
   ]
 }

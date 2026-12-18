@@ -13,7 +13,7 @@ SNAPSHOT = Path(__file__).resolve().parents[1] / "snapshots" / "openapi.json"
 
 
 def render() -> str:
-    settings = Settings(env="test", database_url="postgresql://unused@127.0.0.1:1/x", dev_jwt_secret="x" * 32,
+    settings = Settings(env="test", database_url="postgresql://unused@127.0.0.1:1/x", auth_jwt_secret="x" * 32,
                         service_token="y" * 32)
     app = create_public_app(settings, Database(settings.database_url))
     return json.dumps(app.openapi(), indent=2, ensure_ascii=False, sort_keys=True) + "\n"

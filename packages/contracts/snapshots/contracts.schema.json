@@ -17,6 +17,10 @@
     "DRAFT_ALREADY_DECIDED",
     "VERSION_MISMATCH",
     "IF_MATCH_REQUIRED",
+    "AVAILABILITY_OVERLAP",
+    "PREPARATION_AFTER_DUE",
+    "COMMITMENTS_NOT_COMPARABLE",
+    "CONFLICT_ALREADY_RESOLVED",
     "TRIAL_OPEN_ITEMS",
     "TRIAL_CLOSED",
     "IDEMPOTENCY_KEY_REQUIRED",
@@ -284,6 +288,44 @@
     },
     "ExtractResponse": {
       "$defs": {
+        "BBox": {
+          "additionalProperties": false,
+          "description": "Riquadro della citazione sulla pagina, in frazioni (0–1) di larghezza e altezza. Origine in alto a sinistra.",
+          "properties": {
+            "h": {
+              "exclusiveMinimum": 0,
+              "maximum": 1,
+              "title": "H",
+              "type": "number"
+            },
+            "w": {
+              "exclusiveMinimum": 0,
+              "maximum": 1,
+              "title": "W",
+              "type": "number"
+            },
+            "x": {
+              "maximum": 1,
+              "minimum": 0,
+              "title": "X",
+              "type": "number"
+            },
+            "y": {
+              "maximum": 1,
+              "minimum": 0,
+              "title": "Y",
+              "type": "number"
+            }
+          },
+          "required": [
+            "x",
+            "y",
+            "w",
+            "h"
+          ],
+          "title": "BBox",
+          "type": "object"
+        },
         "Basis": {
           "enum": [
             "EVIDENCE",
@@ -371,6 +413,18 @@
         "Evidence": {
           "additionalProperties": false,
           "properties": {
+            "bbox": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/BBox"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Assente se il fornitore non dà coordinate: si mostra la pagina intera"
+            },
             "page_index": {
               "minimum": 0,
               "title": "Page Index",
@@ -913,6 +967,44 @@
     },
     "ExtractionResult": {
       "$defs": {
+        "BBox": {
+          "additionalProperties": false,
+          "description": "Riquadro della citazione sulla pagina, in frazioni (0–1) di larghezza e altezza. Origine in alto a sinistra.",
+          "properties": {
+            "h": {
+              "exclusiveMinimum": 0,
+              "maximum": 1,
+              "title": "H",
+              "type": "number"
+            },
+            "w": {
+              "exclusiveMinimum": 0,
+              "maximum": 1,
+              "title": "W",
+              "type": "number"
+            },
+            "x": {
+              "maximum": 1,
+              "minimum": 0,
+              "title": "X",
+              "type": "number"
+            },
+            "y": {
+              "maximum": 1,
+              "minimum": 0,
+              "title": "Y",
+              "type": "number"
+            }
+          },
+          "required": [
+            "x",
+            "y",
+            "w",
+            "h"
+          ],
+          "title": "BBox",
+          "type": "object"
+        },
         "Basis": {
           "enum": [
             "EVIDENCE",
@@ -1000,6 +1092,18 @@
         "Evidence": {
           "additionalProperties": false,
           "properties": {
+            "bbox": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/BBox"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Assente se il fornitore non dà coordinate: si mostra la pagina intera"
+            },
             "page_index": {
               "minimum": 0,
               "title": "Page Index",
@@ -1440,6 +1544,10 @@
             "DRAFT_ALREADY_DECIDED",
             "VERSION_MISMATCH",
             "IF_MATCH_REQUIRED",
+            "AVAILABILITY_OVERLAP",
+            "PREPARATION_AFTER_DUE",
+            "COMMITMENTS_NOT_COMPARABLE",
+            "CONFLICT_ALREADY_RESOLVED",
             "TRIAL_OPEN_ITEMS",
             "TRIAL_CLOSED",
             "IDEMPOTENCY_KEY_REQUIRED",
@@ -1616,5 +1724,5 @@
     "INVALID_RESPONSE": 2,
     "TIMEOUT": 3
   },
-  "schema_version": "2026-12-18.1"
+  "schema_version": "2026-12-18.2"
 }

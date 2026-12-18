@@ -18,6 +18,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from urllib.parse import urlparse, urlunparse
 
+import jwt
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
@@ -35,10 +36,15 @@ from passo_worker.worker import Settings as WorkerSettings
 ROOT = Path(__file__).resolve().parents[2]
 SYN = ROOT / "synthetic"
 SERVICE_TOKEN = "test-service-token-0123456789"
-JWT_SECRET = "test-jwt-secret-0123456789abcdef"
+JWT_SECRET = "test-auth-jwt-secret-0123456789abcdef"  # segreto di Supabase Auth nei test (HS256)
+AUTH_ISSUER = "passo-local-auth"
+ACTOR_IDS = {"profilo-a": "00000000-0000-4000-8000-0000000000a1", "profilo-b": "00000000-0000-4000-8000-0000000000b1"}
+PROFILE_A = "00000000-0000-4000-8000-0000000000c1"
+PROFILE_B = "00000000-0000-4000-8000-0000000000c2"
 CANARY = "CANARY-PASSO-7Q2"
 CASE_A = "case_7f3a"
 CASE_B = "case_c21b"
+CASE_A2 = "case_9d4e"  # Esempio A bis: stessa verifica di A con un'altra data (T09)
 TEST_DB = "passo_test"
 
 
@@ -86,7 +92,7 @@ def worker_dsn(owner_dsn: str) -> str:
 
 @pytest.fixture(scope="session")
 def core_settings(core_dsn: str) -> Settings:
-    return Settings(env="test", database_url=core_dsn, synthetic_dir=SYN, dev_jwt_secret=JWT_SECRET,
+    return Settings(env="test", database_url=core_dsn, synthetic_dir=SYN, auth_jwt_secret=JWT_SECRET,
                     service_token=SERVICE_TOKEN, job_deadline_s=80, retry_base_s=1, max_attempts=3)
 
 
@@ -109,6 +115,10 @@ def clean(request: pytest.FixtureRequest) -> None:
         conn.execute("SELECT pgmq.purge_queue('import_jobs')")
         conn.execute("DELETE FROM pgmq.a_import_jobs")
         conn.execute("UPDATE app.member SET revoked_at = NULL")
+        conn.execute("DELETE FROM app.availability")
+        conn.execute("UPDATE app.student_profile SET block_minutes = 25, break_minutes = 5, text_size = 'NORMAL', "
+                     "show_timer = true, show_progress = true, version = 1, availability_version = 1, "
+                     "alias = CASE id WHEN %s THEN 'Profilo A' ELSE 'Profilo B' END", (PROFILE_A,))
 
 
 def owner_query(owner_dsn: str, sql: str, params: tuple = ()) -> list[tuple]:
@@ -128,9 +138,8 @@ class Stack:
     owner_dsn: str
 
     def login(self, actor: str = "profilo-a") -> dict[str, str]:
-        r = self.api.post("/dev/login", json={"actor": actor})
-        assert r.status_code == 200, r.text
-        return {"Authorization": f"Bearer {r.json()['token']}"}
+        """Access token con la stessa forma di quelli di Supabase Auth locale (vedi supabase_token)."""
+        return {"Authorization": f"Bearer {supabase_token(ACTOR_IDS[actor])}"}
 
     def scenario(self, text: str) -> None:
         self.scenario_file.write_text(text, encoding="utf-8")
@@ -157,6 +166,17 @@ class Stack:
         q = owner_query(self.owner_dsn, "SELECT count(*) FROM pgmq.q_import_jobs")[0][0]
         a = owner_query(self.owner_dsn, "SELECT count(*) FROM pgmq.a_import_jobs")[0][0]
         return q, a
+
+
+def supabase_token(sub: str | None, *, secret: str = JWT_SECRET, ttl: int = 3600, **claims) -> str:
+    """Token come lo emette GoTrue: HS256, aud authenticated, role authenticated, iss configurato."""
+    now = int(time.time())
+    payload = {"aud": "authenticated", "iss": AUTH_ISSUER, "role": "authenticated", "iat": now, "exp": now + ttl,
+               "session_id": str(uuid.uuid4()), "aal": "aal1"}
+    if sub is not None:
+        payload["sub"] = sub
+    payload.update(claims)
+    return jwt.encode({k: v for k, v in payload.items() if v is not None}, secret, algorithm="HS256")
 
 
 def new_key() -> str:

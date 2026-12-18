@@ -303,7 +303,7 @@ export function ImportScreen({ actor }: { actor: string }) {
 
   return (
     <main className="import" aria-labelledby="page-title">
-      <h1 id="page-title">Controlla cosa c’è da fare</h1>
+      <h1 id="page-title" tabIndex={-1}>Controlla cosa c’è da fare</h1>
       <Announcer message={statusText} />
       <p className="status-line" data-testid="status-line" data-phase={phase}>{statusText}</p>
       {message && <p className="notice" role="alert">{message}</p>}

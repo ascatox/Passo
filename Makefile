@@ -1,4 +1,4 @@
-# Passo · comandi dello Sprint 1 (solo locale).
+# Passo · comandi (Sprint 1 e Fase 2, solo locale).
 # Prerequisiti: Docker con Compose v2 e make. Per check/test/e2e anche uv e Node 22.
 SHELL := /bin/bash
 -include .env
@@ -17,8 +17,8 @@ ATTEMPT ?= *
 help: ## Elenca i comandi
 	@grep -hE '^[a-zA-Z0-9_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
 
-up: ## Costruisce le immagini e avvia db, core, ai, worker, web
-	$(COMPOSE) up -d --build --wait db core
+up: ## Costruisce le immagini e avvia db, auth (Supabase Auth), core, ai, worker, web
+	$(COMPOSE) up -d --build --wait db auth core
 	$(COMPOSE) up -d --build ai worker web
 	@echo "Interfaccia: http://localhost:$(or $(PASSO_WEB_PORT),5173)  ·  prontezza: curl -s localhost:8000/readyz"
 
@@ -31,7 +31,7 @@ db-up: ## Avvia solo PostgreSQL (per make test)
 migrate: ## Applica le migrazioni Alembic
 	$(COMPOSE) run --rm --build migrate
 
-seed: ## Carica famiglie di prova e catalogo sintetico (ripetibile)
+seed: ## Famiglie, profili, catalogo e account di prova in Supabase Auth locale (ripetibile)
 	$(COMPOSE) run --rm migrate python -m passo_db.seed
 
 reset-trials: ## Azzera prove, bozze e impegni di una famiglia: make reset-trials HOUSEHOLD=fam-1

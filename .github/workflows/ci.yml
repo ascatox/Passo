@@ -23,15 +23,33 @@ jobs:
           --health-interval 2s --health-timeout 3s --health-retries 60
     env:
       PASSO_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:54322/postgres
+      PASSO_TEST_AUTH_URL: http://127.0.0.1:9999
+      PASSO_TEST_AUTH_REQUIRED: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
         with:
           version: "0.11.32"
       - run: uv sync --frozen
+      - name: Supabase Auth locale (GoTrue) per i test di login reale (B08)
+        run: |
+          echo "ALTER ROLE supabase_auth_admin WITH PASSWORD 'passo_auth_ci';" |
+            PGPASSWORD=postgres psql -h localhost -p 54322 -U supabase_admin -d postgres -v ON_ERROR_STOP=1
+          docker run -d --name auth --network host \
+            -e GOTRUE_API_HOST=127.0.0.1 -e GOTRUE_API_PORT=9999 -e API_EXTERNAL_URL=http://127.0.0.1:9999 \
+            -e GOTRUE_SITE_URL=http://127.0.0.1:5173 -e GOTRUE_DB_DRIVER=postgres \
+            -e GOTRUE_DB_DATABASE_URL=postgres://supabase_auth_admin:passo_auth_ci@127.0.0.1:54322/postgres \
+            -e GOTRUE_DISABLE_SIGNUP=true -e GOTRUE_EXTERNAL_EMAIL_ENABLED=true -e GOTRUE_MAILER_AUTOCONFIRM=true \
+            -e GOTRUE_JWT_SECRET=dev-only-supabase-jwt-secret-0123456789abcdef -e GOTRUE_JWT_ISSUER=passo-local-auth \
+            -e GOTRUE_JWT_AUD=authenticated -e GOTRUE_JWT_DEFAULT_GROUP_NAME=authenticated \
+            -e GOTRUE_JWT_ADMIN_ROLES=service_role -e GOTRUE_JWT_EXP=3600 supabase/gotrue:v2.186.0
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:9999/health && exit 0; sleep 1; done
+          docker logs auth; exit 1
       - run: uv run ruff check .
       - run: uv run python -m passo_contracts.snapshot
       - run: uv run pytest -ra
+      - if: failure()
+        run: docker logs auth --tail 100 || true
 
   web:
     name: Web · tipi, unit test, build
@@ -79,10 +97,10 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: evidenze-sprint-1
+          name: evidenze
           path: |
             var/c1-*.log
             apps/web/test-results/
             apps/web/playwright-report/
       - if: failure()
-        run: docker compose logs --tail=200 core ai worker
+        run: docker compose logs --tail=200 core ai worker auth

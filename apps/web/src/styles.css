@@ -112,3 +112,42 @@ legend { font-weight: 600; padding: 0; margin-bottom: 0.25rem; }
   .profile { margin-left: 0; }
 }
 /* L06: con testo molto ingrandito l'intestazione non resta fissa e non ruba spazio verticale. */
+
+/* --- Fase 2: accesso, navigazione, profilo, agenda, ritagli --------------------------------- */
+html[data-text-size="LARGE"] { font-size: 112.5%; }
+html[data-text-size="XLARGE"] { font-size: 125%; }
+
+main.login { max-width: 28rem; margin: 2rem auto; padding: 0 1.25rem; }
+main.login form { margin-top: 1rem; }
+.tabs { display: flex; gap: 0.25rem; }
+.tab { background: none; border: 2px solid transparent; color: var(--action); font-weight: 600; }
+.tab[aria-current="page"] { border-color: var(--action); background: #fff; color: var(--ink); }
+
+main.profile-screen, main.agenda { padding: 1rem 1.25rem 3rem; max-width: 960px; margin: 0 auto; }
+.card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 1rem 1.25rem; margin: 1rem 0; }
+.card h2, main.agenda h2 { font-size: 1.2rem; margin-bottom: 0.5rem; }
+.row { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
+.check { display: flex; align-items: center; gap: 0.5rem; min-height: 44px; }
+.check input { width: 1.25rem; height: 1.25rem; }
+.slots { list-style: none; padding: 0; margin: 0.5rem 0; }
+.slot { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 1rem; border-top: 1px solid var(--line); padding-top: 0.5rem; }
+.slot .error { flex-basis: 100%; }
+
+main.agenda section { margin: 1.25rem 0; }
+.agenda-items { list-style: none; padding: 0; margin: 0; }
+.agenda-item { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 0.75rem 1rem; margin-bottom: 0.75rem; }
+.agenda-item h3 { font-size: 1.1rem; }
+.agenda-item p { margin: 0.25rem 0; }
+.agenda-title { font-weight: 600; }
+.label { color: var(--muted); }
+.conflict { border: 2px solid var(--error); border-radius: 10px; padding: 0.5rem 0.75rem; margin: 0.5rem 0; }
+.similar { border: 2px dashed var(--action); border-radius: 10px; padding: 0.5rem 0.75rem; margin: 0.5rem 0; }
+
+.source-hint { display: flex; flex-direction: column; gap: 0.25rem; }
+.evidence { margin: 0.25rem 0 0; max-width: 22rem; }
+/* Bordo come outline: un bordo ridurrebbe l'altezza utile e sposterebbe il ritaglio (top in percentuale). */
+.evidence .crop { position: relative; overflow: hidden; outline: 1px solid var(--line); border-radius: 4px; background: #fff; }
+.evidence .crop img { position: absolute; max-width: none; height: auto; }
+.evidence.full img { width: 100%; border: 1px solid var(--line); border-radius: 6px; }
+.evidence figcaption { color: var(--muted); font-size: 0.85rem; }
+.agenda-drafts { list-style: none; padding: 0; margin: 0; }

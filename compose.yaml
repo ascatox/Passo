@@ -1,11 +1,16 @@
-# Passo · stack locale dello Sprint 1. Nessuna risorsa cloud, nessuna chiamata AI a pagamento.
-# Porte pubblicate: solo web (e core e db su 127.0.0.1 per strumenti e test).
+# Passo · stack locale (Sprint 1 + Fase 2). Nessuna risorsa cloud, nessuna chiamata AI a pagamento.
+# Porte pubblicate: solo web (e core, auth e db su 127.0.0.1 per strumenti e test).
 # passo-ai e l'API interna del core (8001) non sono mai pubblicati verso l'host (S1-12).
 name: passo
 
 x-secrets: &secrets
   PASSO_ENV: local
   PASSO_SERVICE_TOKEN: ${PASSO_SERVICE_TOKEN:-dev-only-service-token-0123456789}
+
+# Supabase Auth locale (B08). Stesso segreto HS256 per GoTrue, che firma, e per il core, che verifica.
+x-auth: &auth
+  PASSO_AUTH_JWT_SECRET: ${PASSO_AUTH_JWT_SECRET:-dev-only-supabase-jwt-secret-0123456789abcdef}
+  PASSO_AUTH_ISSUER: passo-local-auth
 
 services:
   db:
@@ -23,6 +28,51 @@ services:
       timeout: 3s
       retries: 60
 
+  # Supabase Auth richiede la password del ruolo supabase_auth_admin (già presente nell'immagine, senza
+  # password). Solo locale: la imposta il superutente dell'immagine, a ogni avvio, prima di GoTrue.
+  auth-db-init:
+    image: supabase/postgres:15.8.1.085
+    environment:
+      PGPASSWORD: ${PASSO_DB_PASSWORD:-postgres}
+      AUTH_DB_PASSWORD: ${PASSO_AUTH_DB_PASSWORD:-passo_auth_local_only}
+    entrypoint: ["sh", "-c"]
+    command:
+      - echo "ALTER ROLE supabase_auth_admin WITH PASSWORD :'pw';" |
+        psql -h db -U supabase_admin -d postgres -v ON_ERROR_STOP=1 -v pw="$$AUTH_DB_PASSWORD"
+    depends_on:
+      db: { condition: service_healthy }
+
+  # Supabase Auth (GoTrue): la stessa immagine usata dalla Supabase CLI, sullo stesso Postgres.
+  # Registrazioni disattivate: gli account di prova li crea `make seed` con l'API di amministrazione.
+  auth:
+    image: supabase/gotrue:v2.186.0
+    environment:
+      GOTRUE_API_HOST: 0.0.0.0
+      GOTRUE_API_PORT: "9999"
+      API_EXTERNAL_URL: http://localhost:${PASSO_WEB_PORT:-5173}/auth/v1
+      GOTRUE_SITE_URL: http://localhost:${PASSO_WEB_PORT:-5173}
+      GOTRUE_DB_DRIVER: postgres
+      GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:${PASSO_AUTH_DB_PASSWORD:-passo_auth_local_only}@db:5432/postgres
+      GOTRUE_DISABLE_SIGNUP: "true"
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
+      GOTRUE_MAILER_AUTOCONFIRM: "true"
+      GOTRUE_JWT_SECRET: ${PASSO_AUTH_JWT_SECRET:-dev-only-supabase-jwt-secret-0123456789abcdef}
+      GOTRUE_JWT_ISSUER: passo-local-auth
+      GOTRUE_JWT_AUD: authenticated
+      GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
+      GOTRUE_JWT_ADMIN_ROLES: service_role
+      GOTRUE_JWT_EXP: "3600"
+      GOTRUE_LOG_LEVEL: warn
+    ports:
+      - "127.0.0.1:${PASSO_AUTH_PORT:-9999}:9999"   # solo per seed e test sull'host; il web passa dal proxy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9999/health"]
+      interval: 2s
+      timeout: 3s
+      retries: 60
+    depends_on:
+      auth-db-init: { condition: service_completed_successfully }
+
   migrate:
     profiles: ["tools"]
     build:
@@ -34,6 +84,9 @@ services:
       PASSO_MIGRATION_DATABASE_URL: postgresql://postgres:${PASSO_DB_PASSWORD:-postgres}@db:5432/postgres
       PASSO_CORE_DB_PASSWORD: ${PASSO_CORE_DB_PASSWORD:-passo_core_local_only}
       PASSO_WORKER_DB_PASSWORD: ${PASSO_WORKER_DB_PASSWORD:-passo_worker_local_only}
+      <<: *auth
+      PASSO_AUTH_URL: http://auth:9999
+      PASSO_DEMO_PASSWORD: ${PASSO_DEMO_PASSWORD:-passo-locale-2026}
     command: ["alembic", "-c", "db/alembic.ini", "upgrade", "head"]
     depends_on:
       db: { condition: service_healthy }
@@ -46,9 +99,8 @@ services:
     image: passo/core:local
     command: ["python", "-m", "passo_core"]
     environment:
-      <<: *secrets
+      <<: [*secrets, *auth]
       PASSO_CORE_DATABASE_URL: postgresql://passo_core:${PASSO_CORE_DB_PASSWORD:-passo_core_local_only}@db:5432/postgres
-      PASSO_DEV_JWT_SECRET: ${PASSO_DEV_JWT_SECRET:-dev-only-jwt-secret-change-me-0123456789}
       PASSO_CORE_HOST: 0.0.0.0
       PASSO_JOB_DEADLINE_S: ${PASSO_JOB_DEADLINE_S:-80}
     ports:
@@ -104,6 +156,7 @@ services:
       - "${PASSO_WEB_BIND:-127.0.0.1}:${PASSO_WEB_PORT:-5173}:8080"
     depends_on:
       core: { condition: service_started }
+      auth: { condition: service_started }
 
 volumes:
   dbdata:

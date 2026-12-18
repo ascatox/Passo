@@ -1,0 +1,20 @@
+{
+  "case": "case_9d4e",
+  "note": "Seconda foto della stessa verifica di Esempio A con una data diversa (T09). Valori scritti a mano da A2.txt, indipendenti dal replay.",
+  "items": [
+    {
+      "key": "verifica",
+      "kind": "EXAM",
+      "subject": "Fisica",
+      "due": {
+        "kind": "KNOWN",
+        "date": "2026-12-16"
+      },
+      "pages": {
+        "from": 125,
+        "to": 148
+      },
+      "exercises": null
+    }
+  ]
+}

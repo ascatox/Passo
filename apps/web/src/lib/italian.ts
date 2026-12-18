@@ -35,3 +35,26 @@ export function formatDate(iso: string): string {
   const [y, m, d] = iso.split("-");
   return `${d}/${m}/${y}`;
 }
+
+export const WEEKDAYS = ["lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica"];
+const MONTHS = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre",
+  "ottobre", "novembre", "dicembre"];
+
+/** «martedì 15 dicembre 2026». Data di calendario, senza fuso: nessuna conversione d'orario. */
+export function longDate(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  const weekday = (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7;
+  return `${WEEKDAYS[weekday]} ${d} ${MONTHS[m - 1]} ${y}`;
+}
+
+/** Giorno precedente di una data ISO (regola «entro il giorno prima»). */
+export function dayBefore(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10);
+}
+
+export function dueSentence(due: { kind: string; date?: string }): string {
+  if (due.kind === "KNOWN" && due.date) return longDate(due.date);
+  if (due.kind === "UNKNOWN") return "data da chiarire";
+  return "nessuna scadenza";
+}

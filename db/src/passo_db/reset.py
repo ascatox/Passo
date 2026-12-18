@@ -1,4 +1,6 @@
-"""Azzera le prove di una famiglia di prova lasciando intatto il seed (S1-15).
+"""Azzera prove, bozze, agenda e conflitti di una famiglia di prova lasciando intatto il seed (S1-15).
+
+Profilo e disponibilità restano: sono configurazione, non dati di una prova.
 
     python -m passo_db.reset fam-1
 """
@@ -12,6 +14,9 @@ import psycopg
 from .config import owner_dsn
 
 TABLES = [
+    "ingest.conflict",
+    "app.commitment_distinct",
+    "app.work_item",
     "app.commitment",
     "ingest.draft_change",
     "ingest.draft",
@@ -23,7 +28,7 @@ TABLES = [
 ]
 
 
-def reset(slug: str, dsn: str | None = None) -> dict[str, int]:
+def reset(slug: str, dsn: str | None = None, *, profiles: bool = False) -> dict[str, int]:
     out: dict[str, int] = {}
     with psycopg.connect(dsn or owner_dsn()) as conn, conn.cursor() as cur:
         cur.execute("SELECT id FROM app.household WHERE slug = %s", (slug,))
@@ -42,15 +47,24 @@ def reset(slug: str, dsn: str | None = None) -> dict[str, int]:
         for table in TABLES:
             cur.execute(f"DELETE FROM {table} WHERE household_id = %s", (hid,))  # noqa: S608 (nomi fissi)
             out[table] = cur.rowcount
+        if profiles:  # anche preferenze e disponibilità tornano ai valori del seed
+            cur.execute("DELETE FROM app.availability WHERE household_id = %s", (hid,))
+            out["app.availability"] = cur.rowcount
+            cur.execute("UPDATE app.student_profile SET block_minutes = 25, break_minutes = 5, text_size = 'NORMAL', "
+                        "show_timer = true, show_progress = true, version = version + 1, "
+                        "availability_version = availability_version + 1, updated_at = now() "
+                        "WHERE household_id = %s", (hid,))
+            out["app.student_profile"] = cur.rowcount
     return out
 
 
 def main() -> int:
-    if len(sys.argv) != 2:
-        print("uso: python -m passo_db.reset <slug-famiglia>", file=sys.stderr)
+    args = [a for a in sys.argv[1:] if a != "--profili"]
+    if len(args) != 1:
+        print("uso: python -m passo_db.reset <slug-famiglia> [--profili]", file=sys.stderr)
         return 2
-    for table, n in reset(sys.argv[1]).items():
-        print(f"{table:22s} righe eliminate={n}")
+    for table, n in reset(args[0], profiles="--profili" in sys.argv).items():
+        print(f"{table:22s} righe={n}")
     return 0
 
 

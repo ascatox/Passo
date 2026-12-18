@@ -5,6 +5,7 @@ import logging
 import time
 from collections.abc import Awaitable, Callable
 from contextlib import asynccontextmanager
+from datetime import date
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -12,19 +13,31 @@ from fastapi import Body, Depends, FastAPI, Header, Query, Request, Response
 from fastapi.responses import JSONResponse, PlainTextResponse
 
 from passo_contracts.api import (
+    Agenda,
+    AgendaItem,
+    AvailabilityPut,
+    AvailabilityView,
     CatalogItem,
     Commitment,
     CompleteRequest,
     CompleteResponse,
     ConfirmResult,
-    DevLogin,
-    DevToken,
+    ConflictResolve,
+    ConflictView,
+    DistinctRequest,
     DraftCreate,
     DraftPatch,
     DraftView,
+    EffectiveAvailability,
     ImportCreate,
     ImportView,
+    Me,
+    PreparationPatch,
+    ProfilePatch,
+    SameAsRequest,
+    SameAsResult,
     SourcePayload,
+    StudentProfile,
     TrialClose,
     TrialCreate,
     TrialSwitch,
@@ -32,7 +45,7 @@ from passo_contracts.api import (
 )
 from passo_contracts.errors import ErrorCode, Problem
 
-from . import auth, catalog, drafts, idempotency, imports, internal, trials
+from . import agenda, auth, catalog, drafts, idempotency, imports, internal, profiles, trials
 from .db import Database, Principal
 from .errors import ApiError, install
 from .settings import Settings
@@ -82,8 +95,8 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
     settings.validate()
     owns = db is None
     db = db or Database(settings.database_url)
-    app = FastAPI(title="Passo core", version="0.1.0", lifespan=_lifespan(settings, db, owns),
-                  description="API pubblica dello Sprint 1. Errori application/problem+json con code stabile.")
+    app = FastAPI(title="Passo core", version="0.2.0", lifespan=_lifespan(settings, db, owns),
+                  description="API pubblica di Passo (Fase 2). Errori application/problem+json con code stabile.")
     app.state.settings = settings
     app.state.db = db
     install(app)
@@ -111,22 +124,51 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
             return JSONResponse({"status": "migrazioni non applicate"}, status_code=503)
         return JSONResponse({"status": "ok", "seeded": seeded, "env": settings.env})
 
-    if settings.is_local:
-        @app.post("/dev/login", response_model=DevToken, tags=["dev"], responses=ERRORS)
-        def dev_login(body: DevLogin) -> JSONResponse:
-            with db.tx() as cur:
-                cur.execute("SELECT household_label, actor_known FROM app.resolve_membership(%s)", (body.actor,))
-                rows = cur.fetchall()
-            if not rows:
-                raise ApiError(401, ErrorCode.UNAUTHENTICATED, "Profilo sconosciuto")
-            token, exp = auth.issue_token(settings.dev_jwt_secret, body.actor)
-            label = next((r["household_label"] for r in rows if r["household_label"]), "")
-            return _json(DevToken(token=token, actor=body.actor, household_label=label, expires_at=exp))
+    @app.get("/v1/me", response_model=Me, tags=["identità"], responses=ERRORS)
+    def me(p: Auth) -> JSONResponse:
+        with db.household_tx(p) as (cur, ctx):
+            return _json(Me(household_label=ctx.household_label, profiles=profiles.list_all(cur)))
 
-    @app.get("/v1/me", tags=["identità"], responses=ERRORS)
-    def me(p: Auth) -> dict:
-        with db.household_tx(p) as (_, ctx):
-            return {"actor": ctx.actor, "householdLabel": ctx.household_label}
+    # --- profilo e disponibilità (B09) ------------------------------------------------
+
+    @app.get("/v1/profiles", response_model=list[StudentProfile], tags=["profilo"], responses=ERRORS)
+    def list_profiles(p: Auth) -> JSONResponse:
+        with db.household_tx(p) as (cur, _):
+            return _json([x.model_dump(mode="json", by_alias=True) for x in profiles.list_all(cur)])
+
+    @app.get("/v1/profiles/{profile_id}", response_model=StudentProfile, tags=["profilo"], responses=ERRORS)
+    def get_profile(p: Auth, profile_id: UUID) -> JSONResponse:
+        with db.household_tx(p) as (cur, _):
+            v = profiles.get(cur, profile_id)
+        return _json(v, headers=_etag(v.version))
+
+    @app.patch("/v1/profiles/{profile_id}", response_model=StudentProfile, tags=["profilo"], responses=ERRORS)
+    def patch_profile(p: Auth, profile_id: UUID, body: ProfilePatch, if_match: IfMatch = None) -> JSONResponse:
+        version = drafts.parse_if_match(if_match, required=True)
+        with db.household_tx(p) as (cur, _):
+            v = profiles.patch(cur, profile_id, body, version)
+        return _json(v, headers=_etag(v.version))
+
+    @app.get("/v1/profiles/{profile_id}/availability", response_model=AvailabilityView, tags=["profilo"],
+             responses=ERRORS)
+    def get_availability(p: Auth, profile_id: UUID) -> JSONResponse:
+        with db.household_tx(p) as (cur, _):
+            v = profiles.get_availability(cur, profile_id)
+        return _json(v, headers=_etag(v.version))
+
+    @app.put("/v1/profiles/{profile_id}/availability", response_model=AvailabilityView, tags=["profilo"],
+             responses=ERRORS)
+    def put_availability(p: Auth, profile_id: UUID, body: AvailabilityPut, if_match: IfMatch = None) -> JSONResponse:
+        version = drafts.parse_if_match(if_match, required=True)
+        with db.household_tx(p) as (cur, ctx):
+            v = profiles.put_availability(cur, ctx.household_id, profile_id, body.slots, version)
+        return _json(v, headers=_etag(v.version))
+
+    @app.get("/v1/profiles/{profile_id}/availability/{day}", response_model=EffectiveAvailability,
+             tags=["profilo"], responses=ERRORS)
+    def effective_availability(p: Auth, profile_id: UUID, day: date) -> JSONResponse:
+        with db.household_tx(p) as (cur, _):
+            return _json(profiles.effective(cur, profile_id, day))
 
     # --- catalogo ---------------------------------------------------------------
 
@@ -151,6 +193,20 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
             case = catalog.get_case(cur, case_id, status_if_unknown=404)
         catalog.verified_bytes(settings.synthetic_dir, case, status=410)
         return PlainTextResponse(catalog.transcript(settings.synthetic_dir, case))
+
+    @app.get("/v1/sources/{source_id}/pages/{page}", tags=["fonti"], responses=ERRORS, response_class=Response)
+    def source_page(p: Auth, source_id: UUID, page: int) -> Response:
+        """Pagina di una fonte della famiglia (B18, TI01). Fonte di un'altra famiglia: 404, nessun byte."""
+        with db.household_tx(p) as (cur, _):
+            cur.execute("SELECT catalog_id FROM ingest.source WHERE id = %s", (source_id,))
+            row = cur.fetchone()
+            if row is None:
+                raise ApiError(404, ErrorCode.NOT_FOUND)
+            case = catalog.get_case(cur, row["catalog_id"], status_if_unknown=404)
+        if not 1 <= page <= case.page_count:
+            raise ApiError(404, ErrorCode.NOT_FOUND)
+        data = catalog.verified_bytes(settings.synthetic_dir, case, status=410)  # PNG di una pagina (catalogo)
+        return Response(data, media_type=case.mime, headers={"Cache-Control": "private, no-store"})
 
     # --- import -----------------------------------------------------------------
 
@@ -246,10 +302,64 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
                          lambda cur, ctx, v: drafts.dump_view(drafts.defer(cur, draft_id, v)),
                          if_match_required=False)
 
-    @app.get("/v1/commitments", response_model=list[Commitment], tags=["impegni"], responses=ERRORS)
+    @app.get("/v1/commitments", response_model=list[Commitment], tags=["agenda"], responses=ERRORS)
     def list_commitments(p: Auth) -> JSONResponse:
         with db.household_tx(p) as (cur, _):
-            return _json([c.model_dump(mode="json", by_alias=True) for c in drafts.list_commitments(cur)])
+            return _json([c.model_dump(mode="json", by_alias=True) for c in agenda.list_commitments(cur)])
+
+    # --- agenda e conflitti (B10, T09) ----------------------------------------------
+
+    @app.get("/v1/agenda", response_model=Agenda, tags=["agenda"], responses=ERRORS)
+    def get_agenda(p: Auth) -> JSONResponse:
+        with db.household_tx(p) as (cur, _):
+            return _json(agenda.build(cur))
+
+    @app.patch("/v1/commitments/{commitment_id}/preparation", response_model=AgendaItem, tags=["agenda"],
+               responses=ERRORS)
+    def patch_preparation(p: Auth, commitment_id: UUID, body: PreparationPatch,
+                          if_match: IfMatch = None) -> JSONResponse:
+        version = drafts.parse_if_match(if_match, required=True)
+        with db.household_tx(p) as (cur, _):
+            return _json(agenda.patch_preparation(cur, commitment_id, body.deadline, version))
+
+    @app.post("/v1/commitments/{commitment_id}/same-as", response_model=SameAsResult, tags=["agenda"],
+              responses=ERRORS)
+    def same_as(p: Auth, commitment_id: UUID, body: SameAsRequest, key: IdemKey = None) -> JSONResponse:
+        key = idempotency.require_key(key)
+        payload = body.model_dump(mode="json", by_alias=True)
+        with db.household_tx(p) as (cur, ctx):
+            status, content, _ = idempotency.run(
+                cur, ctx.household_id, f"commitments.same-as:{commitment_id}", key, payload,
+                lambda: (200, agenda.same_as(cur, ctx.household_id, commitment_id, body.other_id)
+                         .model_dump(mode="json", by_alias=True)))
+        return _json(content, status)
+
+    @app.post("/v1/commitments/{commitment_id}/distinct", response_model=AgendaItem, tags=["agenda"],
+              responses=ERRORS)
+    def distinct(p: Auth, commitment_id: UUID, body: DistinctRequest) -> JSONResponse:
+        with db.household_tx(p) as (cur, ctx):
+            return _json(agenda.distinct(cur, ctx.household_id, commitment_id, body.other_id))
+
+    @app.get("/v1/conflicts", response_model=list[ConflictView], tags=["agenda"], responses=ERRORS)
+    def list_conflicts(p: Auth) -> JSONResponse:
+        with db.household_tx(p) as (cur, _):
+            return _json([c.model_dump(mode="json", by_alias=True) for c in agenda.list_conflicts(cur)])
+
+    @app.get("/v1/conflicts/{conflict_id}", response_model=ConflictView, tags=["agenda"], responses=ERRORS)
+    def get_conflict(p: Auth, conflict_id: UUID) -> JSONResponse:
+        with db.household_tx(p) as (cur, _):
+            return _json(agenda.get_conflict(cur, conflict_id))
+
+    @app.post("/v1/conflicts/{conflict_id}/resolve", response_model=ConflictView, tags=["agenda"], responses=ERRORS)
+    def resolve_conflict(p: Auth, conflict_id: UUID, body: ConflictResolve, key: IdemKey = None) -> JSONResponse:
+        key = idempotency.require_key(key)
+        payload = body.model_dump(mode="json", by_alias=True)
+        with db.household_tx(p) as (cur, ctx):
+            status, content, _ = idempotency.run(
+                cur, ctx.household_id, f"conflicts.resolve:{conflict_id}", key, payload,
+                lambda: (200, agenda.resolve(cur, ctx.household_id, conflict_id, body.choice)
+                         .model_dump(mode="json", by_alias=True)))
+        return _json(content, status)
 
     # --- prove ------------------------------------------------------------------
 

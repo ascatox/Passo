@@ -1,6 +1,9 @@
-export const PROFILES = [
-  { actor: "profilo-a", label: "Profilo A" },
-  { actor: "profilo-b", label: "Profilo B" },
+export type View = "import" | "agenda" | "profile";
+
+const VIEWS: { id: View; label: string }[] = [
+  { id: "import", label: "Importa" },
+  { id: "agenda", label: "Agenda" },
+  { id: "profile", label: "Profilo" },
 ];
 
 function Mark() {
@@ -14,10 +17,12 @@ function Mark() {
   );
 }
 
-export function Header({ actor, household, onActor }: {
-  actor: string;
-  household: string;
-  onActor: (actor: string) => void;
+export function Header({ household, alias, view, onView, onSignOut }: {
+  household?: string;
+  alias?: string;
+  view?: View;
+  onView?: (v: View) => void;
+  onSignOut?: () => void;
 }) {
   return (
     <header className="app-header">
@@ -28,15 +33,20 @@ export function Header({ actor, household, onActor }: {
       <p className="sim-banner" data-testid="sim-banner">
         <span aria-hidden="true">●</span> Ambiente di prova · Simulazione
       </p>
-      <label className="profile">
-        <span>Profilo</span>
-        <select value={actor} onChange={(e) => onActor(e.target.value)}>
-          {PROFILES.map((p) => (
-            <option key={p.actor} value={p.actor}>{p.label}</option>
+      {onView && (
+        <nav aria-label="Sezioni" className="tabs">
+          {VIEWS.map((v) => (
+            <button key={v.id} type="button" className="tab" aria-current={view === v.id ? "page" : undefined}
+              onClick={() => onView(v.id)}>{v.label}</button>
           ))}
-        </select>
-        {household && <span className="household">{household}</span>}
-      </label>
+        </nav>
+      )}
+      {onSignOut && (
+        <div className="profile">
+          <span data-testid="who">{alias}{household && <span className="household"> · {household}</span>}</span>
+          <button type="button" className="secondary" onClick={onSignOut}>Esci</button>
+        </div>
+      )}
     </header>
   );
 }

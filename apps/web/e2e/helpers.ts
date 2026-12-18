@@ -8,10 +8,14 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..", "..", "..");
 const SCENARIO = path.join(ROOT, "var", "fault", "replay-scenario.txt");
 
-/** Azzera prove, bozze, impegni e job della famiglia di prova (make reset-trials), lasciando il seed. */
-export function resetHousehold(slug = "fam-1"): void {
+/** Account di prova creati da make seed in Supabase Auth locale. */
+export const PASSWORD = process.env.PASSO_DEMO_PASSWORD ?? "passo-locale-2026";
+export const email = (actor = "profilo-a") => `${actor}@passo.test`;
+
+/** Azzera prove, bozze, agenda e job della famiglia di prova (make reset-trials), lasciando il seed. */
+export function resetHousehold(slug = "fam-1", profiles = false): void {
   const db = process.env.PASSO_E2E_DB_URL ?? "postgresql://postgres:postgres@localhost:54322/postgres";
-  execFileSync("uv", ["run", "--quiet", "python", "-m", "passo_db.reset", slug], {
+  execFileSync("uv", ["run", "--quiet", "python", "-m", "passo_db.reset", slug, ...(profiles ? ["--profili"] : [])], {
     cwd: ROOT,
     env: { ...process.env, PASSO_MIGRATION_DATABASE_URL: db },
     stdio: "pipe",
@@ -24,19 +28,28 @@ export function setFault(lines: string | null): void {
   else writeFileSync(SCENARIO, lines);
 }
 
-export async function fresh(page: Page): Promise<void> {
+/** Accesso dal modulo di login (Supabase Auth locale). */
+export async function login(page: Page, actor = "profilo-a"): Promise<void> {
+  await page.getByLabel("Email").fill(email(actor));
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Accedi" }).click();
+}
+
+/** Scheda pulita, accesso e vista Importa pronta. */
+export async function fresh(page: Page, actor = "profilo-a"): Promise<void> {
   await page.goto("/");
   await page.evaluate(() => {
     sessionStorage.clear();
     localStorage.clear();
   });
   await page.goto("/");
+  await login(page, actor);
   await page.getByRole("button", { name: "Apri esempio" }).waitFor();
 }
 
 export async function token(request: APIRequestContext, actor = "profilo-a"): Promise<Record<string, string>> {
-  const r = await request.post("/dev/login", { data: { actor } });
-  return { Authorization: `Bearer ${(await r.json()).token}` };
+  const r = await request.post("/auth/v1/token?grant_type=password", { data: { email: email(actor), password: PASSWORD } });
+  return { Authorization: `Bearer ${(await r.json()).access_token}` };
 }
 
 export const shotsDir = path.join(HERE, "..", "test-results", "screens");
