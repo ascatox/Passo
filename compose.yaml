@@ -1,4 +1,4 @@
-# Passo · stack locale (Sprint 1, Fase 2 e Fase 3). Nessuna risorsa cloud, nessuna chiamata AI a pagamento.
+# Passo · stack locale (Sprint 1, Fasi 2–4). Nessuna risorsa cloud, nessuna chiamata AI a pagamento.
 # Porte pubblicate: solo web (e core, auth e db su 127.0.0.1 per strumenti e test).
 # passo-ai e l'API interna del core (8001) non sono mai pubblicati verso l'host (S1-12).
 name: passo

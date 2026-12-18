@@ -1,0 +1,171 @@
+{
+  "version": "2026-12-18.1",
+  "reviewedBy": null,
+  "exercises": [
+    {
+      "id": "fis-newton-01",
+      "subject": "Fisica",
+      "topic": "Seconda legge della dinamica",
+      "title": "Forza e massa: trova l'accelerazione",
+      "statement": "Una forza risultante di 20 N agisce su un corpo di 5 kg. Quanto vale l'accelerazione del corpo?",
+      "answer": "4 m/s²",
+      "forbidden": ["4 m/s²", "4 m/s^2", "4 m/s2", "4 metri al secondo", "a = 4", "a=4", "4,0 m/s", "4.0 m/s"],
+      "steps": [
+        {
+          "id": "dati",
+          "title": "Trova i dati",
+          "prompt": "Scrivi la massa e la forza, ciascuna con la sua unità di misura.",
+          "helps": {
+            "REPHRASE": "Cerca nel testo i due numeri. Accanto a ciascuno c'è un'unità: N oppure kg. Scrivili così: m = … kg, F = … N.",
+            "HINT": "Quale grandezza si misura in newton?",
+            "FORMULA": "Unità utili: la forza si misura in newton (N), la massa in chilogrammi (kg).",
+            "EXAMPLE": "Esempio diverso: «Una forza risultante di 12 N agisce su un corpo di 4 kg». I dati sono F = 12 N e m = 4 kg."
+          }
+        },
+        {
+          "id": "formula",
+          "title": "Scegli la formula",
+          "prompt": "Quale legge collega forza, massa e accelerazione? Scrivila.",
+          "helps": {
+            "REPHRASE": "Ti serve una relazione con tre grandezze: forza, massa e accelerazione. Due le conosci, una la cerchi.",
+            "HINT": "È la seconda legge della dinamica, quella di Newton.",
+            "FORMULA": "F = m × a (forza = massa per accelerazione).",
+            "EXAMPLE": "Esempio diverso: se cerchi la forza su un corpo di cui conosci massa e accelerazione, usi la stessa legge F = m × a."
+          }
+        },
+        {
+          "id": "calcolo",
+          "title": "Ricava l'accelerazione e calcola",
+          "prompt": "Ricava a dalla formula, poi inserisci i numeri con le unità e fai il calcolo.",
+          "helps": {
+            "REPHRASE": "Devi lasciare da sola la a. Poi sostituisci forza e massa con i tuoi dati.",
+            "HINT": "Se F = m × a, per trovare a dividi entrambi i membri per la massa.",
+            "FORMULA": "a = F / m. Unità: N / kg = m/s².",
+            "EXAMPLE": "Esempio diverso: con F = 12 N e m = 4 kg si ottiene a = 12 N / 4 kg = 3 m/s²."
+          }
+        },
+        {
+          "id": "controllo",
+          "title": "Controlla il risultato",
+          "prompt": "Il risultato ha l'unità giusta? È ragionevole rispetto ai dati?",
+          "helps": {
+            "REPHRASE": "Guarda l'unità che hai scritto vicino al risultato e chiediti se è quella di un'accelerazione.",
+            "HINT": "L'accelerazione si misura in metri al secondo quadrato. Prova a rifare il calcolo al contrario: massa per accelerazione deve dare la forza di partenza.",
+            "FORMULA": "Verifica: m × a deve tornare uguale a F.",
+            "EXAMPLE": "Esempio diverso: 4 kg × 3 m/s² = 12 N, la forza di partenza. Il risultato torna."
+          }
+        }
+      ]
+    },
+    {
+      "id": "fis-newton-02",
+      "subject": "Fisica",
+      "topic": "Seconda legge della dinamica",
+      "title": "Massa e accelerazione: trova la forza",
+      "statement": "Un carrello di 2 kg accelera di 3 m/s². Quanto vale la forza risultante che agisce sul carrello?",
+      "answer": "6 N",
+      "forbidden": ["6 N", "6N", "6 newton", "F = 6", "F=6", "6,0 N", "6.0 N"],
+      "steps": [
+        {
+          "id": "dati",
+          "title": "Trova i dati",
+          "prompt": "Scrivi la massa e l'accelerazione, ciascuna con la sua unità di misura.",
+          "helps": {
+            "REPHRASE": "Nel testo ci sono due numeri con le loro unità: kg e m/s². Scrivili come m = … e a = ….",
+            "HINT": "Quale grandezza si misura in chilogrammi?",
+            "FORMULA": "Unità utili: la massa si misura in kg, l'accelerazione in m/s².",
+            "EXAMPLE": "Esempio diverso: «Un corpo di 5 kg accelera di 2 m/s²». I dati sono m = 5 kg e a = 2 m/s²."
+          }
+        },
+        {
+          "id": "formula",
+          "title": "Scegli la formula",
+          "prompt": "Quale legge collega forza, massa e accelerazione? Scrivila.",
+          "helps": {
+            "REPHRASE": "Conosci massa e accelerazione e cerchi la forza: serve la legge che le lega tutte e tre.",
+            "HINT": "È la seconda legge della dinamica, quella di Newton.",
+            "FORMULA": "F = m × a (forza = massa per accelerazione).",
+            "EXAMPLE": "Esempio diverso: per l'accelerazione di un corpo spinto da una forza nota si usa la stessa legge, ricavando a."
+          }
+        },
+        {
+          "id": "calcolo",
+          "title": "Calcola la forza",
+          "prompt": "Inserisci i numeri con le unità nella formula e fai il calcolo.",
+          "helps": {
+            "REPHRASE": "La forza è già da sola nella formula: ti basta moltiplicare i due dati.",
+            "HINT": "Moltiplica la massa per l'accelerazione e ricordati l'unità del risultato.",
+            "FORMULA": "F = m × a. Unità: kg × m/s² = N.",
+            "EXAMPLE": "Esempio diverso: con m = 5 kg e a = 2 m/s² si ottiene F = 10 N."
+          }
+        },
+        {
+          "id": "controllo",
+          "title": "Controlla il risultato",
+          "prompt": "Il risultato ha l'unità giusta? È ragionevole rispetto ai dati?",
+          "helps": {
+            "REPHRASE": "Guarda l'unità del risultato: è quella di una forza?",
+            "HINT": "La forza si misura in newton. Prova al contrario: forza diviso massa deve dare l'accelerazione di partenza.",
+            "FORMULA": "Verifica: F / m deve tornare uguale ad a.",
+            "EXAMPLE": "Esempio diverso: 10 N / 5 kg = 2 m/s², l'accelerazione di partenza."
+          }
+        }
+      ]
+    },
+    {
+      "id": "fis-newton-03",
+      "subject": "Fisica",
+      "topic": "Seconda legge della dinamica",
+      "title": "Forza e accelerazione: trova la massa",
+      "statement": "Una forza risultante di 30 N fa accelerare un corpo di 6 m/s². Quanto vale la massa del corpo?",
+      "answer": "5 kg",
+      "forbidden": ["5 kg", "5kg", "5 chilogrammi", "m = 5", "m=5", "5,0 kg", "5.0 kg"],
+      "steps": [
+        {
+          "id": "dati",
+          "title": "Trova i dati",
+          "prompt": "Scrivi la forza e l'accelerazione, ciascuna con la sua unità di misura.",
+          "helps": {
+            "REPHRASE": "Nel testo ci sono due numeri con le loro unità: N e m/s². Scrivili come F = … e a = ….",
+            "HINT": "Quale grandezza si misura in metri al secondo quadrato?",
+            "FORMULA": "Unità utili: la forza si misura in N, l'accelerazione in m/s².",
+            "EXAMPLE": "Esempio diverso: «Una forza di 12 N fa accelerare un corpo di 3 m/s²». I dati sono F = 12 N e a = 3 m/s²."
+          }
+        },
+        {
+          "id": "formula",
+          "title": "Scegli la formula",
+          "prompt": "Quale legge collega forza, massa e accelerazione? Scrivila.",
+          "helps": {
+            "REPHRASE": "Conosci forza e accelerazione e cerchi la massa: serve la legge che le lega tutte e tre.",
+            "HINT": "È la seconda legge della dinamica, quella di Newton.",
+            "FORMULA": "F = m × a (forza = massa per accelerazione).",
+            "EXAMPLE": "Esempio diverso: per trovare la forza conoscendo massa e accelerazione si usa la stessa legge."
+          }
+        },
+        {
+          "id": "calcolo",
+          "title": "Ricava la massa e calcola",
+          "prompt": "Ricava m dalla formula, poi inserisci i numeri con le unità e fai il calcolo.",
+          "helps": {
+            "REPHRASE": "Devi lasciare da sola la m. Poi sostituisci forza e accelerazione con i tuoi dati.",
+            "HINT": "Se F = m × a, per trovare m dividi entrambi i membri per l'accelerazione.",
+            "FORMULA": "m = F / a. Unità: N / (m/s²) = kg.",
+            "EXAMPLE": "Esempio diverso: con F = 12 N e a = 3 m/s² si ottiene m = 12 N / 3 m/s² = 4 kg."
+          }
+        },
+        {
+          "id": "controllo",
+          "title": "Controlla il risultato",
+          "prompt": "Il risultato ha l'unità giusta? È ragionevole rispetto ai dati?",
+          "helps": {
+            "REPHRASE": "Guarda l'unità del risultato: è quella di una massa?",
+            "HINT": "La massa si misura in chilogrammi. Prova al contrario: massa per accelerazione deve dare la forza di partenza.",
+            "FORMULA": "Verifica: m × a deve tornare uguale a F.",
+            "EXAMPLE": "Esempio diverso: 4 kg × 3 m/s² = 12 N, la forza di partenza."
+          }
+        }
+      ]
+    }
+  ]
+}

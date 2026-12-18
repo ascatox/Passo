@@ -304,3 +304,92 @@ export interface PlanDay {
   proposal: PlanView | null;
   candidates: PlanCandidate[];
 }
+
+// --- Studio (Fase 4: B13, B14, B17) ---
+
+export type HelpKind = "REPHRASE" | "HINT" | "FORMULA" | "EXAMPLE" | "HUMAN";
+export type SessionState = "ACTIVE" | "PAUSED" | "COMPLETED";
+export type SessionEventType =
+  | "PAUSE" | "RESUME" | "HEARTBEAT" | "STEP_DONE" | "HELP_OPENED" | "HELP_CLOSED" | "NOTE_SAVED" | "NOTE_DELETED"
+  | "FINISH";
+export type PauseReason = "USER" | "HIDDEN" | "RECOVERED";
+export type NoteKind = "PRIVATE" | "QUESTION";
+
+export interface StudyStep {
+  id: string;
+  title: string;
+  prompt: string;
+  helps: Partial<Record<HelpKind, string>>;
+}
+
+export interface ExerciseSummary { id: string; subject: string; topic: string; title: string; steps: number }
+
+export interface Exercise {
+  id: string;
+  subject: string;
+  topic: string;
+  title: string;
+  statement: string;
+  steps: StudyStep[];
+  contentVersion: string;
+  reviewed: boolean;
+}
+
+export interface OpenedHelp { stepId: string; kind: HelpKind }
+
+export interface SessionNote { id: string; kind: NoteKind; body: string; updatedAt: string }
+
+export interface SessionView {
+  id: string;
+  profileId: string;
+  exerciseId: string;
+  planId: string | null;
+  blockSeq: number | null;
+  blockLabel: string | null;
+  state: SessionState;
+  currentStepId: string | null;
+  stepsDone: string[];
+  openedHelps: OpenedHelp[];
+  visibleHelp: OpenedHelp | null;
+  notes: SessionNote[];
+  activeMinutes: number;
+  startedAt: string;
+  lastEventAt: string;
+  completedAt: string | null;
+  events: number;
+}
+
+export interface SessionEventIn {
+  eventId: string;
+  seq: number;
+  type: SessionEventType;
+  at: string;
+  stepId?: string;
+  kind?: HelpKind;
+  reason?: PauseReason;
+  noteId?: string;
+  noteKind?: NoteKind;
+  body?: string;
+}
+
+export interface SessionEventsResult { accepted: number; duplicates: number; ignored: number; session: SessionView }
+
+export type SummaryAudience = "FAMILY" | "TUTOR";
+export type SummaryItemKind = "DONE" | "REMAINING" | "HELPS" | "TIME" | "QUESTION" | "PRIVATE_NOTE";
+
+export interface SummaryItem {
+  id: string;
+  kind: SummaryItemKind;
+  label: string;
+  text: string;
+  defaultFor: SummaryAudience[];
+}
+
+export interface SummaryView {
+  id: string;
+  sessionId: string;
+  audience: SummaryAudience;
+  title: string;
+  items: SummaryItem[];
+  createdAt: string;
+}

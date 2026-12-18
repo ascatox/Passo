@@ -1,9 +1,10 @@
-export type View = "import" | "agenda" | "today" | "profile";
+export type View = "import" | "agenda" | "today" | "study" | "profile";
 
 const VIEWS: { id: View; label: string }[] = [
   { id: "import", label: "Importa" },
   { id: "agenda", label: "Agenda" },
   { id: "today", label: "Oggi" },
+  { id: "study", label: "Studio" },
   { id: "profile", label: "Profilo" },
 ];
 

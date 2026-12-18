@@ -2,8 +2,8 @@
 
 «Rossi» = Profilo A (Famiglia di prova 1), «Bianchi» = Profilo B (Famiglia di prova 2).
 TI07 (stessa connessione fisica) è in test_isolation.py, TI06 (revoca) in test_auth.py.
-Adattamenti: TI03 (riepiloghi) e TI04 (ricerca) riguardano percorsi che arrivano con B15 e B17;
-test_every_scoped_route_is_covered obbliga a includerli in CALLS appena esistono. TI05 (bucket) non ha ancora
+TI03 (riepiloghi) copre sessioni, note e riepiloghi della Fase 4. TI04 (ricerca) riguarda percorsi che arrivano
+con B15; test_every_scoped_route_is_covered obbliga a includerli in CALLS appena esistono. TI05 (bucket) non ha ancora
 un bucket: i file escono solo dal core dopo il controllo di appartenenza (/v1/sources/{id}/pages/{n}).
 """
 
@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import re
+import uuid
 
 from fastapi.routing import APIRoute
 
@@ -41,7 +42,15 @@ def build_household(stack: Stack, actor: str) -> dict[str, str]:
                   json={"slots": [{"weekday": 1, "start": "15:00", "end": "17:00", "kind": "AVAILABLE"}]})
     plan = stack.api.post(f"/v1/profiles/{pid}/plans/2026-12-14/proposals", headers={**h, "Idempotency-Key": new_key()},
                           json={"items": [{"commitmentId": first["commitment"]["id"], "minutes": 25}]}).json()
-    return {"plan_id": plan["id"], "seq": "1","source_id": exam["sourceId"], "import_id": view["id"], "draft_id": hw["id"],
+    session = stack.api.post("/v1/sessions", headers={**h, "Idempotency-Key": new_key()},
+                             json={"profileId": pid, "exerciseId": "fis-newton-01"}).json()
+    stack.api.post(f"/v1/sessions/{session['id']}/events", headers=h, json={"events": [
+        {"eventId": str(uuid.uuid4()), "seq": 0, "type": "NOTE_SAVED", "at": session["startedAt"],
+         "noteId": str(uuid.uuid4()), "noteKind": "PRIVATE", "body": f"nota {CANARY}"}]})
+    summary = stack.api.post(f"/v1/sessions/{session['id']}/summaries", headers={**h, "Idempotency-Key": new_key()},
+                             json={"audience": "FAMILY", "include": ["done"]}).json()
+    return {"session_id": session["id"], "summary_id": summary["id"],
+            "plan_id": plan["id"], "seq": "1", "source_id": exam["sourceId"], "import_id": view["id"], "draft_id": hw["id"],
             "commitment_id": first["commitment"]["id"], "other_id": second["commitment"]["id"],
             "conflict_id": conflict["id"], "trial_id": trial["id"], "profile_id": pid}
 
@@ -58,7 +67,10 @@ def snapshot(stack: Stack) -> list:
                   (SELECT json_agg(t ORDER BY t.commitment_id) FROM (SELECT commitment_id, deadline, version
                                                                      FROM app.work_item) t),
                   (SELECT json_agg(t ORDER BY t.id) FROM (SELECT id, status, version FROM app.plan) t),
-                  (SELECT json_agg(t ORDER BY t.plan_id, t.seq) FROM (SELECT plan_id, seq, state FROM app.plan_block) t)"""
+                  (SELECT json_agg(t ORDER BY t.plan_id, t.seq) FROM (SELECT plan_id, seq, state FROM app.plan_block) t),
+                  (SELECT json_agg(t ORDER BY t.id) FROM (SELECT id, state, event_count FROM app.study_session) t),
+                  (SELECT json_agg(t ORDER BY t.id) FROM (SELECT id, body FROM app.note) t),
+                  (SELECT count(*) FROM app.summary)"""
     return list(owner_query(stack.owner_dsn, q)[0])
 
 
@@ -93,8 +105,18 @@ CALLS: list[tuple[str, str, dict | None, dict[str, str]]] = [
     ("POST", "/v1/plans/{plan_id}/accept", None, {}),
     ("POST", "/v1/plans/{plan_id}/reject", None, {}),
     ("PATCH", "/v1/plans/{plan_id}/blocks/{seq}", {"state": "SKIPPED"}, {"If-Match": "1"}),
+    ("GET", "/v1/profiles/{profile_id}/sessions", None, {}),
+    ("GET", "/v1/sessions/{session_id}", None, {}),
+    ("POST", "/v1/sessions/{session_id}/events",
+     {"events": [{"eventId": "6f1c4b8e-0000-4000-8000-000000000001", "seq": 0, "type": "FINISH",
+                  "at": "2026-12-17T15:00:00+01:00"}]}, {}),
+    ("GET", "/v1/sessions/{session_id}/summary-items", None, {}),
+    ("POST", "/v1/sessions/{session_id}/summaries", {"audience": "FAMILY", "include": []}, {}),
+    ("GET", "/v1/summaries/{summary_id}", None, {}),
 ]
-NOT_HOUSEHOLD_SCOPED = {"/v1/catalog/{case_id}/image", "/v1/catalog/{case_id}/transcript"}  # catalogo sintetico
+# Catalogo sintetico e contenuti curati: uguali per tutte le famiglie.
+NOT_HOUSEHOLD_SCOPED = {"/v1/catalog/{case_id}/image", "/v1/catalog/{case_id}/transcript",
+                        "/v1/study/exercises/{exercise_id}"}
 
 
 def _fill(template: str, ids: dict[str, str]) -> str:
@@ -129,6 +151,10 @@ def test_ti01_ti02_ti05_cross_household_access_is_404_and_changes_nothing(stack:
     # Liste: la famiglia 2 non vede nulla della famiglia 1.
     for path in ("/v1/drafts", "/v1/commitments", "/v1/conflicts", "/v1/trials"):
         assert stack.api.get(path, headers=h_bianchi).json() == [], path
+    # TI03: una sessione non si avvia su un profilo di un'altra famiglia.
+    r = stack.api.post("/v1/sessions", headers={**h_bianchi, "Idempotency-Key": new_key()},
+                       json={"profileId": rossi["profile_id"], "exerciseId": "fis-newton-01"})
+    assert r.status_code == 404 and snapshot(stack) == before
     agenda = stack.api.get("/v1/agenda", headers=h_bianchi).json()
     assert agenda == {"items": [], "toClarify": [], "toConfirm": []}
     assert [p["id"] for p in stack.api.get("/v1/profiles", headers=h_bianchi).json()] != [PROFILE_A]

@@ -30,6 +30,8 @@ from passo_contracts.api import (
     DraftPatch,
     DraftView,
     EffectiveAvailability,
+    Exercise,
+    ExerciseSummary,
     ImportCreate,
     ImportView,
     Me,
@@ -41,8 +43,15 @@ from passo_contracts.api import (
     ReplanRequest,
     SameAsRequest,
     SameAsResult,
+    SessionEventsIn,
+    SessionEventsResult,
+    SessionStart,
+    SessionView,
     SourcePayload,
     StudentProfile,
+    SummaryItem,
+    SummaryRequest,
+    SummaryView,
     TrialClose,
     TrialCreate,
     TrialSwitch,
@@ -50,7 +59,7 @@ from passo_contracts.api import (
 )
 from passo_contracts.errors import ErrorCode, Problem
 
-from . import agenda, auth, catalog, drafts, idempotency, imports, internal, planning, profiles, trials
+from . import agenda, auth, catalog, content, drafts, idempotency, imports, internal, planning, profiles, study, trials
 from .db import Database, Principal
 from .errors import ApiError, install
 from .settings import Settings
@@ -100,8 +109,8 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
     settings.validate()
     owns = db is None
     db = db or Database(settings.database_url)
-    app = FastAPI(title="Passo core", version="0.3.0", lifespan=_lifespan(settings, db, owns),
-                  description="API pubblica di Passo (Fase 3). Errori application/problem+json con code stabile.")
+    app = FastAPI(title="Passo core", version="0.4.0", lifespan=_lifespan(settings, db, owns),
+                  description="API pubblica di Passo (Fase 4). Errori application/problem+json con code stabile.")
     app.state.settings = settings
     app.state.db = db
     install(app)
@@ -425,6 +434,74 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
         with db.household_tx(p) as (cur, _):
             v = planning.progress(cur, plan_id, seq, body, version)
         return _json(v, headers=_etag(v.version))
+
+    # --- studio (B13, B14, B17) -------------------------------------------------
+
+    @app.get("/v1/study/exercises", response_model=list[ExerciseSummary], tags=["studio"], responses=ERRORS)
+    def list_exercises(p: Auth) -> JSONResponse:
+        """Esercizi curati disponibili (contenuti «Scheda Passo»)."""
+        return _json([e.model_dump(mode="json", by_alias=True) for e in content.summaries()])
+
+    @app.get("/v1/study/exercises/{exercise_id}", response_model=Exercise, tags=["studio"], responses=ERRORS)
+    def get_exercise(p: Auth, exercise_id: str) -> JSONResponse:
+        """Consegna, passaggi e aiuti curati. Il client li conserva per lo studio offline. Mai il risultato."""
+        return _json(content.exercise(exercise_id))
+
+    @app.post("/v1/sessions", response_model=SessionView, status_code=201, tags=["studio"], responses=ERRORS)
+    def start_session(p: Auth, body: SessionStart, key: IdemKey = None) -> JSONResponse:
+        """Inizia (RF06, RF07). Dal piano accettato il blocco passa a «in corso». Una sola sessione aperta."""
+        key = idempotency.require_key(key)
+        payload = body.model_dump(mode="json", by_alias=True)
+        with db.household_tx(p) as (cur, ctx):
+            status, content_, _ = idempotency.run(
+                cur, ctx.household_id, "sessions.start", key, payload,
+                lambda: (201, study.start(cur, ctx.household_id, body).model_dump(mode="json", by_alias=True)))
+        return _json(content_, status)
+
+    @app.get("/v1/profiles/{profile_id}/sessions", response_model=list[SessionView], tags=["studio"],
+             responses=ERRORS)
+    def list_sessions(p: Auth, profile_id: UUID, open: bool = False) -> JSONResponse:  # noqa: A002
+        with db.household_tx(p) as (cur, _):
+            return _json([s.model_dump(mode="json", by_alias=True)
+                          for s in study.list_for_profile(cur, profile_id, open)])
+
+    @app.get("/v1/sessions/{session_id}", response_model=SessionView, tags=["studio"], responses=ERRORS)
+    def get_session(p: Auth, session_id: UUID) -> JSONResponse:
+        """Punto di ripresa: esercizio, passaggio e aiuti già aperti (RF07)."""
+        with db.household_tx(p) as (cur, _):
+            return _json(study.view(cur, session_id))
+
+    @app.post("/v1/sessions/{session_id}/events", response_model=SessionEventsResult, tags=["studio"],
+              responses=ERRORS)
+    def session_events(p: Auth, session_id: UUID, body: SessionEventsIn) -> JSONResponse:
+        """Lotto di eventi, anche dalla coda offline (B14). Idempotente per eventId: un duplicato non conta."""
+        with db.household_tx(p) as (cur, ctx):
+            return _json(study.add_events(cur, ctx.household_id, session_id, body.events))
+
+    @app.get("/v1/sessions/{session_id}/summary-items", response_model=list[SummaryItem], tags=["studio"],
+             responses=ERRORS)
+    def summary_items(p: Auth, session_id: UUID) -> JSONResponse:
+        """Voci del riepilogo con la selezione iniziale per famiglia e tutor (RF10)."""
+        with db.household_tx(p) as (cur, _):
+            return _json([i.model_dump(mode="json", by_alias=True) for i in study.summary_items(cur, session_id)])
+
+    @app.post("/v1/sessions/{session_id}/summaries", response_model=SummaryView, status_code=201, tags=["studio"],
+              responses=ERRORS)
+    def create_summary(p: Auth, session_id: UUID, body: SummaryRequest, key: IdemKey = None) -> JSONResponse:
+        """Anteprima con le sole voci scelte. Nessun invio automatico."""
+        key = idempotency.require_key(key)
+        payload = body.model_dump(mode="json", by_alias=True)
+        with db.household_tx(p) as (cur, ctx):
+            status, content_, _ = idempotency.run(
+                cur, ctx.household_id, f"summaries.create:{session_id}", key, payload,
+                lambda: (201, study.create_summary(cur, ctx.household_id, session_id, body)
+                         .model_dump(mode="json", by_alias=True)))
+        return _json(content_, status)
+
+    @app.get("/v1/summaries/{summary_id}", response_model=SummaryView, tags=["studio"], responses=ERRORS)
+    def get_summary(p: Auth, summary_id: UUID) -> JSONResponse:
+        with db.household_tx(p) as (cur, _):
+            return _json(study.get_summary(cur, summary_id))
 
     # --- prove ------------------------------------------------------------------
 

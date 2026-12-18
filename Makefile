@@ -1,4 +1,4 @@
-# Passo · comandi (Sprint 1, Fase 2 e Fase 3, solo locale).
+# Passo · comandi (Sprint 1, Fasi 2–4, solo locale).
 # Prerequisiti: Docker con Compose v2 e make. Per check/test/e2e anche uv e Node 22.
 SHELL := /bin/bash
 -include .env
@@ -12,7 +12,7 @@ CASE ?= *
 ATTEMPT ?= *
 
 .PHONY: help up down migrate seed check test test-unit e2e contracts reset-trials demo-fault demo-fault-clear \
-        logs ps ipad db-up clean c1
+        logs ps ipad ipad-offline db-up clean c1
 
 help: ## Elenca i comandi
 	@grep -hE '^[a-zA-Z0-9_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
@@ -34,7 +34,7 @@ migrate: ## Applica le migrazioni Alembic
 seed: ## Famiglie, profili, catalogo e account di prova in Supabase Auth locale (ripetibile)
 	$(COMPOSE) run --rm migrate python -m passo_db.seed
 
-reset-trials: ## Azzera prove, bozze e impegni di una famiglia: make reset-trials HOUSEHOLD=fam-1
+reset-trials: ## Azzera prove, bozze, impegni, piani e sessioni di una famiglia: make reset-trials HOUSEHOLD=fam-1
 	$(COMPOSE) run --rm migrate python -m passo_db.reset $(HOUSEHOLD)
 
 demo-fault: ## Guasto simulato nel replay: make demo-fault FAULT=TIMEOUT CASE=case_7f3a ATTEMPT=1
@@ -68,6 +68,9 @@ contracts: ## Rigenera gli snapshot dei contratti e dell'OpenAPI dopo una modifi
 
 ipad: ## Interfaccia su HTTPS in rete locale per Safari su iPad (contesto sicuro, S1-12)
 	cd apps/web && PASSO_HTTPS=1 npx vite --host 0.0.0.0 --port 5443
+
+ipad-offline: ## Build con service worker su HTTPS in rete locale: riapertura di Studio senza rete su iPad (B14)
+	cd apps/web && npx vite build && PASSO_HTTPS=1 npx vite preview --host 0.0.0.0 --port 5444
 
 c1: ## Misura C1 da zero: down -v, up, migrate, seed due volte
 	./scripts/c1.sh

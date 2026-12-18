@@ -4,13 +4,14 @@ Assistente allo studio per ragazzi di 11–19 anni. Questo repository contiene l
 (importazione e conferma delle consegne su campioni sintetici) e la **Fase 2** (login con Supabase Auth
 locale e isolamento tra famiglie, profilo e disponibilità, agenda con conflitti tra fonti, ritagli di
 evidenza) e la **Fase 3** (planner deterministico del giorno, vista Oggi con piano accettato esplicitamente,
-riordino, rifiuto e ripianificazione dopo un ritardo). Tutto solo in locale, con estrazione in **replay**: nessuna chiamata a servizi AI a pagamento,
+riordino, rifiuto e ripianificazione dopo un ritardo) e la **Fase 4** (studio guidato a passaggi con aiuti curati,
+pausa e ripresa anche senza rete, riepilogo selettivo). Tutto solo in locale, con estrazione in **replay**: nessuna chiamata a servizi AI a pagamento,
 nessuna risorsa cloud.
 
 Documenti di progetto in [`docs/`](docs/) (architettura, sprint, contratti, demo, roadmap, revisione)
 e in [`design/Guida.md`](design/Guida.md). Rapporti di consegna:
 [`docs/Rapporto_Sprint_1.md`](docs/Rapporto_Sprint_1.md), [`docs/Rapporto_Fase_2.md`](docs/Rapporto_Fase_2.md) e
-[`docs/Rapporto_Fase_3.md`](docs/Rapporto_Fase_3.md).
+[`docs/Rapporto_Fase_3.md`](docs/Rapporto_Fase_3.md) e [`docs/Rapporto_Fase_4.md`](docs/Rapporto_Fase_4.md).
 
 ## Avvio rapido
 
@@ -45,21 +46,24 @@ elabora job finché lo schema non esiste.
 | `make demo-fault-clear` | Rimuove i guasti simulati |
 | `make reset-trials HOUSEHOLD=fam-1` | Azzera prove, bozze, agenda, conflitti e job di una famiglia, lasciando il seed |
 | `make ipad` | Interfaccia su HTTPS in rete locale per Safari su iPad (contesto sicuro) |
+| `make ipad-offline` | Build con service worker su HTTPS in rete locale, per provare la riapertura senza rete su iPad |
 | `make c1` | Misura C1 da zero (distrugge il volume locale del database) |
 
 ## Struttura
 
 ```
-apps/web            React + Vite: accesso, viste Importa (manuale e assistita, ritagli), Agenda, Oggi e Profilo
+apps/web            React + Vite: accesso, viste Importa (manuale e assistita, ritagli), Agenda, Oggi, Studio e Profilo
+                    Service worker (solo nella build) e IndexedDB per lo studio senza rete (Fase 4)
 services/core       FastAPI: API pubblica /v1 (porta 8000) e API interna per il worker (porta 8001, mai pubblicata)
                     Identità da token Supabase, profilo e disponibilità, agenda e conflitti (Fase 2), piani (Fase 3)
-                    Planner puro e deterministico in passo_core.domain.planner (nessuna AI)
+                    Sessioni di studio, eventi idempotenti, riepiloghi (Fase 4); contenuti curati in passo_core/content
+                    Planner e sessione di studio puri e deterministici in passo_core.domain (nessuna AI)
 services/ai         FastAPI privato: estrazione in replay, scenari di guasto da configurazione
 services/worker     Consegna dei job da pgmq, tentativi, retry; nessun accesso alle tabelle di famiglia
 packages/contracts  Modelli Pydantic, enum ErrorCode, snapshot degli schemi
 db                  Migrazioni Alembic (unica autorità), seed e reset
 synthetic           Catalogo chiuso: PNG, trascrizioni, replay con riquadri misurati, valori attesi per lo scorer
-tests/integration   Test di integrazione (TI01–TI08, permessi, import, guasti, cadute, conferme, prove, agenda, profilo, piani)
+tests/integration   Test di integrazione (TI01–TI08, permessi, import, guasti, cadute, conferme, prove, agenda, profilo, piani, studio)
 ```
 
 ## Profili e dati

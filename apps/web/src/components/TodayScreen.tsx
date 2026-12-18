@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../api/client";
-import type { PlanBlock, PlanCandidate, PlanDay, PlanItemInput, PlanView } from "../api/types";
+import type { PlanBlock, PlanCandidate, PlanDay, PlanItemInput, PlanView, SessionView } from "../api/types";
 import { newKey } from "../lib/ids";
 import { dueSentence, KIND_LABEL, longDate } from "../lib/italian";
 import {
@@ -8,6 +8,7 @@ import {
   STATE_LABEL, todayIso,
 } from "../lib/plan";
 import { Announcer } from "./Announcer";
+import type { StartContext } from "./StudyScreen";
 
 const DAY_KEY = "passo.today.day";
 
@@ -79,7 +80,7 @@ function Residual({ plan }: { plan: PlanView }) {
 }
 
 /** Oggi (B12, RF04–RF06): proposta, riordino, conferma esplicita, «Ho finito» e ripianificazione. */
-export function TodayScreen({ profileId }: { profileId: string }) {
+export function TodayScreen({ profileId, onStudy }: { profileId: string; onStudy: (ctx: StartContext | null) => void }) {
   const [day, setDay] = useState(() => sessionStorage.getItem(DAY_KEY) ?? todayIso());
   const [data, setData] = useState<PlanDay | null>(null);
   const [choices, setChoices] = useState<Record<string, Choice>>({});
@@ -91,12 +92,15 @@ export function TodayScreen({ profileId }: { profileId: string }) {
   const [doneSeq, setDoneSeq] = useState<number | null>(null);
   const [doneAt, setDoneAt] = useState("");
   const [replanAt, setReplanAt] = useState(() => nowHHMM());
+  const [openSession, setOpenSession] = useState<SessionView | null>(null);
   const focusNext = useRef<string | null>(null);
 
   const load = useCallback(async () => {
     try {
       const d = await api<PlanDay>(`/v1/profiles/${profileId}/plans/${day}`);
       setData(d);
+      const open = await api<SessionView[]>(`/v1/profiles/${profileId}/sessions?open=true`).catch(() => []);
+      setOpenSession(open[0] ?? null);
       const known = new Map<string, PlanItemInput>(
         [...(d.active?.items ?? []), ...(d.proposal?.items ?? [])].map((i) => [i.commitmentId, i]));
       setChoices((prev) => Object.fromEntries(d.candidates.map((c) => [c.commitmentId, prev[c.commitmentId] ?? {
@@ -214,6 +218,10 @@ export function TodayScreen({ profileId }: { profileId: string }) {
 
   const active = data?.active ?? null;
   const proposal = data?.proposal ?? null;
+  // Una sola azione primaria (RF06): Riprendi la sessione aperta del piano, altrimenti Inizia il primo blocco da fare.
+  const resumeHere = !!openSession && !!active && openSession.planId === active.id;
+  const studySeq = !active || (openSession && !resumeHere) ? null : resumeHere ? openSession!.blockSeq
+    : active.blocks.find((b) => b.type === "WORK" && (b.state === "PENDING" || b.state === "IN_PROGRESS"))?.seq ?? null;
   const showForm = !!data && !proposal && (!active || editing);
   const orderIds = proposal && proposal.kind === "DAY"
     ? itemOrder(proposal.blocks, proposal.items.map((i) => i.commitmentId)) : [];
@@ -292,7 +300,16 @@ export function TodayScreen({ profileId }: { profileId: string }) {
         <section aria-labelledby="active-title" data-testid="active">
           <h2 id="active-title" tabIndex={-1}>Piano di oggi</h2>
           <BlockList plan={active} testId="active-blocks">
-            {(b) => b.type === "WORK" && b.state === "PENDING" && !proposal ? (
+            {(b) => b.type === "WORK" && (b.state === "PENDING" || b.state === "IN_PROGRESS") && !proposal ? (
+              <>
+              {b.seq === studySeq && (
+                <button type="button" className="primary small" disabled={busy} onClick={() => onStudy(
+                  resumeHere ? null : { planId: active.id, blockSeq: b.seq, label: b.label ?? "Attività",
+                    localTime: nowHHMM() })}>
+                  {resumeHere ? "Riprendi" : "Inizia"}<span className="sr-only"> {b.label}</span>
+                </button>
+              )}
+              {
               doneSeq === b.seq ? (
                 <div className="field inline">
                   <label htmlFor={`done-at-${b.seq}`}>Finito alle</label>
@@ -308,7 +325,8 @@ export function TodayScreen({ profileId }: { profileId: string }) {
                   setDoneAt(hhmm(b.end));
                   focusNext.current = `done-at-${b.seq}`;
                 }}>Ho finito<span className="sr-only"> {b.label}</span></button>
-              )
+              )}
+              </>
             ) : null}
           </BlockList>
           <Residual plan={active} />

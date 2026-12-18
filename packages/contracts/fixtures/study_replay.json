@@ -1,0 +1,98 @@
+{
+  "_doc": "Casi condivisi dalla macchina a stati della sessione di studio: Python (passo_core.domain.study) e TypeScript (apps/web/src/lib/study.ts) devono dare lo stesso stato. activeSeconds è verificato solo lato server. gapS sostituisce la soglia reale (90 s) per tenere brevi i casi.",
+  "gapS": 600,
+  "steps": ["dati", "formula", "calcolo", "controllo"],
+  "startedAt": "2026-12-17T15:00:00+01:00",
+  "cases": [
+    {
+      "name": "T04: indizio alla fase 2, pausa, chiusura e ripresa sullo stesso aiuto",
+      "events": [
+        {"type": "STEP_DONE", "at": "15:04:00", "stepId": "dati"},
+        {"type": "HELP_OPENED", "at": "15:05:00", "stepId": "formula", "kind": "HINT"},
+        {"type": "PAUSE", "at": "15:06:00", "reason": "USER"}
+      ],
+      "expect": {"state": "PAUSED", "currentStepId": "formula", "stepsDone": ["dati"],
+                 "openedHelps": [["formula", "HINT"]], "visibleHelp": ["formula", "HINT"], "activeSeconds": 360}
+    },
+    {
+      "name": "Riprendi dopo la pausa: stesso passaggio, stesso aiuto, il tempo in pausa non conta",
+      "events": [
+        {"type": "STEP_DONE", "at": "15:04:00", "stepId": "dati"},
+        {"type": "HELP_OPENED", "at": "15:05:00", "stepId": "formula", "kind": "HINT"},
+        {"type": "PAUSE", "at": "15:06:00", "reason": "USER"},
+        {"type": "RESUME", "at": "18:00:00"},
+        {"type": "HEARTBEAT", "at": "18:00:30"}
+      ],
+      "expect": {"state": "ACTIVE", "currentStepId": "formula", "stepsDone": ["dati"],
+                 "openedHelps": [["formula", "HINT"]], "visibleHelp": ["formula", "HINT"], "activeSeconds": 390}
+    },
+    {
+      "name": "Aiuti in qualsiasi ordine, aiuto umano sempre disponibile, chiusura dell'aiuto",
+      "events": [
+        {"type": "HELP_OPENED", "at": "15:01:00", "stepId": "dati", "kind": "EXAMPLE"},
+        {"type": "HELP_OPENED", "at": "15:01:30", "stepId": "dati", "kind": "HUMAN"},
+        {"type": "HELP_OPENED", "at": "15:02:00", "stepId": "dati", "kind": "EXAMPLE"},
+        {"type": "HELP_CLOSED", "at": "15:02:30", "stepId": "dati", "kind": "EXAMPLE"}
+      ],
+      "expect": {"state": "ACTIVE", "currentStepId": "dati", "stepsDone": [],
+                 "openedHelps": [["dati", "EXAMPLE"], ["dati", "HUMAN"]], "visibleHelp": null, "activeSeconds": 150}
+    },
+    {
+      "name": "Schermo chiuso senza pausa (app uccisa): vale l'ultimo segnale ricevuto",
+      "events": [
+        {"type": "HEARTBEAT", "at": "15:00:30"},
+        {"type": "HEARTBEAT", "at": "15:01:00"},
+        {"type": "PAUSE", "at": "17:30:00", "reason": "RECOVERED"},
+        {"type": "RESUME", "at": "17:30:05"}
+      ],
+      "expect": {"state": "ACTIVE", "currentStepId": "dati", "stepsDone": [], "openedHelps": [],
+                 "visibleHelp": null, "activeSeconds": 60}
+    },
+    {
+      "name": "Buco senza segnali oltre la soglia: il tempo non si conta anche senza pausa",
+      "events": [
+        {"type": "HEARTBEAT", "at": "15:01:00"},
+        {"type": "STEP_DONE", "at": "16:00:00", "stepId": "dati"},
+        {"type": "HEARTBEAT", "at": "16:00:30"}
+      ],
+      "expect": {"state": "ACTIVE", "currentStepId": "formula", "stepsDone": ["dati"], "openedHelps": [],
+                 "visibleHelp": null, "activeSeconds": 90}
+    },
+    {
+      "name": "Passaggi fatti in pausa o fuori ordine non hanno effetto",
+      "events": [
+        {"type": "STEP_DONE", "at": "15:01:00", "stepId": "formula"},
+        {"type": "PAUSE", "at": "15:02:00", "reason": "HIDDEN"},
+        {"type": "STEP_DONE", "at": "15:03:00", "stepId": "dati"},
+        {"type": "HELP_OPENED", "at": "15:03:10", "stepId": "dati", "kind": "HINT"}
+      ],
+      "expect": {"state": "PAUSED", "currentStepId": "dati", "stepsDone": [], "openedHelps": [],
+                 "visibleHelp": null, "activeSeconds": 120}
+    },
+    {
+      "name": "Ultimo passaggio: sessione conclusa, il tempo si ferma",
+      "events": [
+        {"type": "STEP_DONE", "at": "15:02:00", "stepId": "dati"},
+        {"type": "STEP_DONE", "at": "15:04:00", "stepId": "formula"},
+        {"type": "HELP_OPENED", "at": "15:05:00", "stepId": "calcolo", "kind": "FORMULA"},
+        {"type": "STEP_DONE", "at": "15:08:00", "stepId": "calcolo"},
+        {"type": "STEP_DONE", "at": "15:10:00", "stepId": "controllo"},
+        {"type": "HEARTBEAT", "at": "15:10:30"},
+        {"type": "RESUME", "at": "15:11:00"}
+      ],
+      "expect": {"state": "COMPLETED", "currentStepId": null,
+                 "stepsDone": ["dati", "formula", "calcolo", "controllo"],
+                 "openedHelps": [["calcolo", "FORMULA"]], "visibleHelp": null, "activeSeconds": 600}
+    },
+    {
+      "name": "Ho finito anche senza tutti i passaggi (completamento autodichiarato)",
+      "events": [
+        {"type": "STEP_DONE", "at": "15:02:00", "stepId": "dati"},
+        {"type": "PAUSE", "at": "15:03:00", "reason": "USER"},
+        {"type": "FINISH", "at": "15:20:00"}
+      ],
+      "expect": {"state": "COMPLETED", "currentStepId": null, "stepsDone": ["dati"], "openedHelps": [],
+                 "visibleHelp": null, "activeSeconds": 180}
+    }
+  ]
+}

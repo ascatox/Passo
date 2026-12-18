@@ -541,6 +541,179 @@ class PlanDay(ApiModel):
     candidates: list[PlanCandidate]
 
 
+# --- Studio (Fase 4: B13, B14, B17) ------------------------------------------
+
+
+class HelpKind(StrEnum):
+    """Aiuti senza sequenza obbligata (RF08). HUMAN è sempre disponibile, anche offline."""
+
+    REPHRASE = "REPHRASE"
+    HINT = "HINT"
+    FORMULA = "FORMULA"
+    EXAMPLE = "EXAMPLE"
+    HUMAN = "HUMAN"
+
+
+class StudyStep(ApiModel):
+    id: str
+    title: str
+    prompt: str
+    helps: dict[HelpKind, str] = Field(description="Aiuti curati del passaggio («Scheda Passo»)")
+
+
+class ExerciseSummary(ApiModel):
+    id: str
+    subject: str
+    topic: str
+    title: str
+    steps: int
+
+
+class Exercise(ApiModel):
+    """Esercizio curato. Il risultato e le stringhe vietate restano nel core: il client non li riceve mai."""
+
+    id: str
+    subject: str
+    topic: str
+    title: str
+    statement: str = Field(description="Consegna originale, sempre consultabile")
+    steps: list[StudyStep]
+    content_version: str
+    reviewed: bool = Field(description="Rivisto da un tutor. Falso finché la revisione non c'è")
+
+
+class SessionState(StrEnum):
+    ACTIVE = "ACTIVE"
+    PAUSED = "PAUSED"
+    COMPLETED = "COMPLETED"
+
+
+class SessionEventType(StrEnum):
+    PAUSE = "PAUSE"
+    RESUME = "RESUME"
+    HEARTBEAT = "HEARTBEAT"
+    STEP_DONE = "STEP_DONE"
+    HELP_OPENED = "HELP_OPENED"
+    HELP_CLOSED = "HELP_CLOSED"
+    NOTE_SAVED = "NOTE_SAVED"
+    NOTE_DELETED = "NOTE_DELETED"
+    FINISH = "FINISH"
+
+
+class PauseReason(StrEnum):
+    USER = "USER"  # Pausa
+    HIDDEN = "HIDDEN"  # schermo chiuso o app in secondo piano (visibilitychange)
+    RECOVERED = "RECOVERED"  # riapertura dopo una chiusura senza pausa: vale l'ultimo segnale ricevuto
+
+
+class NoteKind(StrEnum):
+    PRIVATE = "PRIVATE"
+    QUESTION = "QUESTION"
+
+
+class SessionEventIn(ApiModel):
+    event_id: UUID = Field(description="Generato dal client: il server deduplica per questo id")
+    seq: int = Field(ge=0, description="Contatore del client nella sessione, per ordinare eventi con la stessa ora")
+    type: SessionEventType
+    at: datetime = Field(description="Quando è successo sul dispositivo (con fuso)")
+    step_id: Annotated[str, Field(max_length=40)] | None = None
+    kind: HelpKind | None = None
+    reason: PauseReason | None = None
+    note_id: UUID | None = None
+    note_kind: NoteKind | None = None
+    body: Annotated[str, Field(max_length=1000)] | None = None
+
+
+class SessionEventsIn(ApiModel):
+    events: list[SessionEventIn] = Field(min_length=1, max_length=500)
+
+
+class SessionStart(ApiModel):
+    profile_id: UUID
+    exercise_id: Annotated[str, Field(max_length=40)]
+    plan_id: UUID | None = Field(default=None, description="Piano attivo da cui parte la sessione (Inizia in Oggi)")
+    block_seq: int | None = None
+    local_time: time | None = Field(default=None, description="Ora locale di inizio, per il blocco del piano")
+
+
+class OpenedHelp(ApiModel):
+    step_id: str
+    kind: HelpKind
+
+
+class SessionNote(ApiModel):
+    id: UUID
+    kind: NoteKind
+    body: str
+    updated_at: datetime
+
+
+class SessionView(ApiModel):
+    id: UUID
+    profile_id: UUID
+    exercise_id: str
+    plan_id: UUID | None
+    block_seq: int | None
+    block_label: str | None
+    state: SessionState
+    current_step_id: str | None = Field(description="Passaggio su cui riprendere; nullo a sessione conclusa")
+    steps_done: list[str]
+    opened_helps: list[OpenedHelp] = Field(description="Aiuti già aperti, in ordine")
+    visible_help: OpenedHelp | None = Field(description="Aiuto aperto al momento della pausa: si riapre con Riprendi")
+    notes: list[SessionNote]
+    active_minutes: int = Field(description="Tempo attivo, senza il tempo a schermo chiuso (RN02). Non mostrato "
+                                            "durante lo studio")
+    started_at: datetime
+    last_event_at: datetime
+    completed_at: datetime | None
+    events: int
+
+
+class SessionEventsResult(ApiModel):
+    accepted: int
+    duplicates: int
+    ignored: int = Field(description="Eventi registrati ma senza effetto (es. passaggio già fatto)")
+    session: SessionView
+
+
+class SummaryAudience(StrEnum):
+    FAMILY = "FAMILY"
+    TUTOR = "TUTOR"
+
+
+class SummaryItemKind(StrEnum):
+    DONE = "DONE"
+    REMAINING = "REMAINING"
+    HELPS = "HELPS"
+    TIME = "TIME"
+    QUESTION = "QUESTION"
+    PRIVATE_NOTE = "PRIVATE_NOTE"
+
+
+class SummaryItem(ApiModel):
+    id: str = Field(description="done, remaining, helps, time oppure note:<id>")
+    kind: SummaryItemKind
+    label: str
+    text: str
+    default_for: list[SummaryAudience] = Field(description="Selezionato all'inizio per questi destinatari")
+
+
+class SummaryRequest(ApiModel):
+    audience: SummaryAudience
+    include: list[Annotated[str, Field(max_length=60)]] = Field(max_length=50)
+
+
+class SummaryView(ApiModel):
+    """Anteprima da mostrare sul dispositivo. Nessun invio automatico (RF10)."""
+
+    id: UUID
+    session_id: UUID
+    audience: SummaryAudience
+    title: str
+    items: list[SummaryItem]
+    created_at: datetime
+
+
 # --- API interna core <-> worker (S1-01) --------------------------------------
 
 
