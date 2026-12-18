@@ -7,6 +7,9 @@ node_modules/
 apps/web/dist/
 apps/web/test-results/
 apps/web/playwright-report/
-var/
+var/*
+!var/fault/
+var/fault/*
 .env
 *.pem
+!var/fault/.keep

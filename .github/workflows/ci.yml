@@ -1,0 +1,88 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: Python · lint, contratti, test di integrazione
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: supabase/postgres:15.8.1.085
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["54322:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -h localhost"
+          --health-interval 2s --health-timeout 3s --health-retries 60
+    env:
+      PASSO_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:54322/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.11.32"
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run python -m passo_contracts.snapshot
+      - run: uv run pytest -ra
+
+  web:
+    name: Web · tipi, unit test, build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npx vite build
+
+  stack:
+    name: Stack · C1 con compose ed e2e
+    runs-on: ubuntu-latest
+    needs: [python, web]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.11.32"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: uv sync --frozen
+      - name: C1 · make up, migrate, seed due volte (tempi nel log)
+        run: ./scripts/c1.sh
+      - name: Playwright (Chromium e WebKit)
+        working-directory: apps/web
+        env:
+          PASSO_E2E_WEBKIT: "1"
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium webkit
+          npx playwright test
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: evidenze-sprint-1
+          path: |
+            var/c1-*.log
+            apps/web/test-results/
+            apps/web/playwright-report/
+      - if: failure()
+        run: docker compose logs --tail=200 core ai worker

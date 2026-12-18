@@ -1,0 +1,114 @@
+/* Passo · colori della Guida: fondo avorio, testo blu notte, azioni indaco, conferme verde menta.
+   #BCEDDA si usa solo come fondo con testo #192442 (11,85:1), mai come testo (S1-13). */
+:root {
+  --ivory: #F9F8F3;
+  --ink: #192442;
+  --action: #424BC0;
+  --confirm: #BCEDDA;
+  --muted: #4A5370;
+  --line: #C9CCD6;
+  --error: #A3262A;
+  --focus: #424BC0;
+  color-scheme: light;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  font-size: 100%;
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--ivory);
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+h1 { font-size: 1.6rem; margin: 0.5rem 0 0.25rem; }
+h2, h3 { margin: 0; }
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+.skip { position: absolute; left: -999px; }
+.skip:focus { left: 1rem; top: 1rem; background: #fff; padding: 0.5rem; z-index: 10; }
+
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+button, select, input { font: inherit; color: inherit; }
+button {
+  touch-action: manipulation; /* niente zoom da doppio tocco su Safari iOS */
+  min-height: 44px; padding: 0.5rem 1.1rem; border-radius: 10px; cursor: pointer;
+}
+button:disabled { opacity: 0.6; cursor: progress; }
+button.primary { background: var(--action); color: #fff; border: 2px solid var(--action); font-weight: 600; }
+button.secondary { background: #fff; color: var(--action); border: 2px solid var(--action); }
+.link-button { background: none; border: none; color: var(--action); text-decoration: underline; padding: 0.25rem 0; min-height: 44px; }
+
+.app-header {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.5rem;
+  padding: 0.75rem 1.25rem; border-bottom: 1px solid var(--line); background: var(--ivory);
+}
+.brand { display: flex; align-items: center; gap: 0.5rem; font-weight: 700; font-size: 1.25rem; }
+.mark { width: 32px; height: 32px; }
+.sim-banner {
+  margin: 0; padding: 0.25rem 0.75rem; border-radius: 999px; border: 2px solid var(--ink);
+  background: #fff; font-weight: 600;
+}
+.profile { margin-left: auto; display: flex; align-items: center; gap: 0.5rem; }
+.profile select { min-height: 44px; border-radius: 8px; border: 1px solid var(--line); background: #fff; padding: 0 0.5rem; }
+.household { color: var(--muted); }
+
+main.import { padding: 1rem 1.25rem 3rem; max-width: 1280px; margin: 0 auto; }
+.status-line { font-size: 1.15rem; margin: 0.25rem 0 1rem; }
+.notice { background: #fff; border-left: 4px solid var(--action); padding: 0.5rem 0.75rem; margin: 0.5rem 0; }
+.error { color: var(--error); margin: 0.25rem 0 0; font-weight: 600; }
+.issue { margin: 0.5rem 0; padding: 0.4rem 0.6rem; border: 1px dashed var(--ink); border-radius: 8px; background: #fff; }
+
+.start { display: flex; flex-wrap: wrap; gap: 1rem 2rem; align-items: flex-end; }
+fieldset { border: none; padding: 0; margin: 0; min-width: 0; }
+legend { font-weight: 600; padding: 0; margin-bottom: 0.25rem; }
+.radio { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 44px; margin-right: 1rem; }
+.radio input { width: 1.25rem; height: 1.25rem; }
+.field { display: flex; flex-direction: column; gap: 0.2rem; margin-bottom: 0.9rem; }
+.field label, .field .label { font-weight: 600; }
+.field input, .field select {
+  max-width: 100%; min-width: 0;
+  min-height: 44px; border: 1px solid var(--line); border-radius: 8px; padding: 0.35rem 0.6rem; background: #fff;
+}
+.field input[aria-invalid="true"], .field select[aria-invalid="true"] { border-color: var(--error); border-width: 2px; }
+.field.inline { flex-direction: row; align-items: center; gap: 0.5rem; margin: 0.25rem 0 0.25rem; }
+.inline-pair { display: flex; align-items: center; gap: 0.5rem; }
+.inline-pair input { width: 6rem; }
+.hint { margin: 0; color: var(--muted); font-size: 0.92rem; }
+
+.workspace.wide {
+  display: grid; gap: 1.5rem; align-items: start;
+  /* Due colonne a 960 px; con testo ingrandito (rem più grandi) si passa da sola a una colonna. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+}
+.workspace.narrow { display: flex; flex-direction: column; gap: 1rem; }
+.pane-title { font-size: 1.1rem; margin-bottom: 0.5rem; }
+.doc-pane { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 0.75rem; }
+.workspace.wide .doc-pane { position: sticky; top: 0.5rem; }
+.doc-pane.narrow summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; cursor: pointer; }
+.doc-image { width: 100%; height: auto; display: block; border-radius: 6px; }
+.transcript { white-space: pre-wrap; background: var(--ivory); padding: 0.75rem; border-radius: 8px; font-size: 0.95rem; }
+
+.draft-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.75rem; }
+.draft { background: #fff; border: 1px solid var(--line); border-radius: 12px; }
+.draft.expanded { padding: 0.9rem; border-width: 2px; border-color: var(--ink); }
+.draft-toggle {
+  width: 100%; text-align: left; background: none; border: none; display: flex; flex-wrap: wrap;
+  gap: 0.25rem 0.75rem; align-items: center; padding: 0.75rem 0.9rem;
+}
+.draft-index { font-weight: 700; }
+.draft-summary { flex: 1 1 auto; }
+.draft-head { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; }
+.draft-heading { font-size: 1.1rem; }
+.status-word { padding: 0.15rem 0.6rem; border-radius: 999px; border: 1px solid var(--line); font-weight: 600; }
+.status-word.confirmed { background: var(--confirm); color: var(--ink); border: 2px solid var(--ink); }
+.status-confirmed.expanded { border-color: var(--ink); }
+.actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 0.75rem; }
+.actions.end { justify-content: flex-end; margin-top: 1rem; }
+
+@media (max-width: 959px) {
+  .profile { margin-left: 0; }
+}
+/* L06: con testo molto ingrandito l'intestazione non resta fissa e non ruba spazio verticale. */

@@ -1,0 +1,109 @@
+# Passo · stack locale dello Sprint 1. Nessuna risorsa cloud, nessuna chiamata AI a pagamento.
+# Porte pubblicate: solo web (e core e db su 127.0.0.1 per strumenti e test).
+# passo-ai e l'API interna del core (8001) non sono mai pubblicati verso l'host (S1-12).
+name: passo
+
+x-secrets: &secrets
+  PASSO_ENV: local
+  PASSO_SERVICE_TOKEN: ${PASSO_SERVICE_TOKEN:-dev-only-service-token-0123456789}
+
+services:
+  db:
+    # Stessa immagine Postgres usata dalla Supabase CLI: include pgmq e i ruoli anon/authenticated (L07).
+    image: supabase/postgres:15.8.1.085
+    environment:
+      POSTGRES_PASSWORD: ${PASSO_DB_PASSWORD:-postgres}
+    ports:
+      - "127.0.0.1:${PASSO_DB_PORT:-54322}:5432"
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-h", "localhost"]
+      interval: 2s
+      timeout: 3s
+      retries: 60
+
+  migrate:
+    profiles: ["tools"]
+    build:
+      context: .
+      dockerfile: docker/python.Dockerfile
+      args: { PACKAGE: passo-db }
+    image: passo/migrate:local
+    environment:
+      PASSO_MIGRATION_DATABASE_URL: postgresql://postgres:${PASSO_DB_PASSWORD:-postgres}@db:5432/postgres
+      PASSO_CORE_DB_PASSWORD: ${PASSO_CORE_DB_PASSWORD:-passo_core_local_only}
+      PASSO_WORKER_DB_PASSWORD: ${PASSO_WORKER_DB_PASSWORD:-passo_worker_local_only}
+    command: ["alembic", "-c", "db/alembic.ini", "upgrade", "head"]
+    depends_on:
+      db: { condition: service_healthy }
+
+  core:
+    build:
+      context: .
+      dockerfile: docker/python.Dockerfile
+      args: { PACKAGE: passo-core }
+    image: passo/core:local
+    command: ["python", "-m", "passo_core"]
+    environment:
+      <<: *secrets
+      PASSO_CORE_DATABASE_URL: postgresql://passo_core:${PASSO_CORE_DB_PASSWORD:-passo_core_local_only}@db:5432/postgres
+      PASSO_DEV_JWT_SECRET: ${PASSO_DEV_JWT_SECRET:-dev-only-jwt-secret-change-me-0123456789}
+      PASSO_CORE_HOST: 0.0.0.0
+      PASSO_JOB_DEADLINE_S: ${PASSO_JOB_DEADLINE_S:-80}
+    ports:
+      - "127.0.0.1:8000:8000"   # API pubblica, solo per strumenti locali; il web la raggiunge in rete interna
+    expose: ["8001"]            # API interna: solo rete compose
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/healthz')"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+    depends_on:
+      db: { condition: service_healthy }
+
+  ai:
+    build:
+      context: .
+      dockerfile: docker/python.Dockerfile
+      args: { PACKAGE: passo-ai }
+    image: passo/ai:local
+    command: ["python", "-m", "passo_ai"]
+    environment:
+      <<: *secrets
+      PASSO_AI_MODE: REPLAY
+      PASSO_AI_HOST: 0.0.0.0
+      PASSO_REPLAY_SCENARIO: /var/passo/replay-scenario.txt
+    volumes:
+      - ./var/fault:/var/passo:ro   # scenario di guasto: make demo-fault
+    expose: ["8100"]                 # mai pubblicata verso l'host
+
+  worker:
+    build:
+      context: .
+      dockerfile: docker/python.Dockerfile
+      args: { PACKAGE: passo-worker }
+    image: passo/worker:local
+    command: ["python", "-m", "passo_worker"]
+    environment:
+      <<: *secrets
+      PASSO_WORKER_DATABASE_URL: postgresql://passo_worker:${PASSO_WORKER_DB_PASSWORD:-passo_worker_local_only}@db:5432/postgres
+      PASSO_CORE_INTERNAL_URL: http://core:8001
+      PASSO_AI_URL: http://ai:8100
+      PASSO_QUEUE_VT_S: ${PASSO_QUEUE_VT_S:-30}
+    depends_on:
+      db: { condition: service_healthy }
+      core: { condition: service_started }
+      ai: { condition: service_started }
+
+  web:
+    build:
+      context: apps/web
+    image: passo/web:local
+    ports:
+      - "${PASSO_WEB_BIND:-127.0.0.1}:${PASSO_WEB_PORT:-5173}:8080"
+    depends_on:
+      core: { condition: service_started }
+
+volumes:
+  dbdata:
