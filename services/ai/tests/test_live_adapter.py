@@ -236,3 +236,16 @@ def test_unknown_mode_fails(monkeypatch):
 def test_estimate_is_conservative():
     assert estimate_input_tokens(images=1) >= 1600
     assert estimate_input_tokens(pdf_pages=2) >= 6000
+
+
+def test_fallbacks_only_for_models_that_accept_them():
+    # Haiku 5.5 non ha la riserva lato server: con --model il parametro si toglie, con Sonnet resta.
+    assert all(op.fallbacks is None for op in ModelConfig.load(override_model="claude-haiku-5-5").operations.values())
+    assert all(op.fallbacks == "default" for op in ModelConfig.load().operations.values())
+
+
+def test_live_adapter_refuses_unwritable_ledger(tmp_path):
+    blocker = tmp_path / "file"  # la "cartella" del registro è un file: non si può scrivere (vale anche da root)
+    blocker.write_text("x")
+    with pytest.raises(RuntimeError, match="non scrivibile"):
+        live_adapter({**BASE, "PASSO_AI_SPEND_LEDGER": str(blocker / "spend.json")})

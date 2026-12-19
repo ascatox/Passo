@@ -86,7 +86,7 @@ from . import (
     study,
     trials,
 )
-from .blobs import LocalBlobStore
+from .blobs import blob_store
 from .db import Database, Principal
 from .errors import ApiError, install
 from .settings import Settings
@@ -138,7 +138,7 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
     settings.validate()
     owns = db is None
     db = db or Database(settings.database_url)
-    blobs = LocalBlobStore(settings.blob_dir)
+    blobs = blob_store(settings)
     ai = ai or httpx.Client(base_url=settings.ai_url)
     hint_hooks = hint_hooks or hints.HintHooks()
     app = FastAPI(title="Passo core", version="0.5.0", lifespan=_lifespan(settings, db, owns),
@@ -725,6 +725,6 @@ def create_internal_app(settings: Settings | None = None, db: Database | None = 
     @app.post("/internal/v1/sweep", dependencies=[Service])
     def sweep() -> JSONResponse:
         """Sweeper (§3.5), chiamato dal worker: prenotazioni scadute, oggetti rimasti, job su fonti eliminate."""
-        return JSONResponse(sources.sweep(db, settings, LocalBlobStore(settings.blob_dir)))
+        return JSONResponse(sources.sweep(db, settings, blob_store(settings)))
 
     return app

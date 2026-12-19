@@ -5,6 +5,10 @@ locale di Supabase Auth, mai una chiave di un progetto ospitato. Ripetibile: un 
 con lo stesso id viene lasciato com'è (la password viene riallineata se diversa).
 
 Variabili: PASSO_AUTH_URL (es. http://localhost:9999), PASSO_AUTH_JWT_SECRET, PASSO_DEMO_PASSWORD.
+
+Staging (B22): con PASSO_AUTH_SERVICE_KEY (chiave segreta del progetto Supabase, `sb_secret_…`) e
+PASSO_AUTH_URL=https://<progetto>.supabase.co/auth/v1 gli stessi account sintetici si creano nell'Auth ospitata.
+La chiave si passa solo al comando di seed, mai ai servizi che non ne hanno bisogno.
 """
 
 from __future__ import annotations
@@ -41,10 +45,23 @@ def service_token(secret: str, ttl_s: int = 300) -> str:
     return f"{header}.{payload}.{_b64(sig)}"
 
 
+def _headers(token: str) -> dict[str, str]:
+    """Locale: JWT service_role in Authorization. Staging: la chiave segreta va in apikey; una chiave legacy
+    (JWT) anche in Authorization, una nuova `sb_secret_…` mai."""
+    headers = {"Content-Type": "application/json"}
+    hosted = os.environ.get("PASSO_AUTH_SERVICE_KEY")
+    if hosted:
+        headers["apikey"] = hosted
+        if hosted.startswith("eyJ"):
+            headers["Authorization"] = f"Bearer {hosted}"
+    else:
+        headers["Authorization"] = f"Bearer {token}"
+    return headers
+
+
 def _call(url: str, token: str, method: str = "GET", body: dict | None = None) -> tuple[int, dict]:
-    req = urllib.request.Request(  # noqa: S310 (URL locale da configurazione)
-        url, method=method, data=None if body is None else json.dumps(body).encode(),
-        headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"})
+    req = urllib.request.Request(  # noqa: S310 (URL da configurazione)
+        url, method=method, data=None if body is None else json.dumps(body).encode(), headers=_headers(token))
     try:
         with urllib.request.urlopen(req, timeout=10) as res:  # noqa: S310
             return res.status, json.loads(res.read() or b"{}")
@@ -56,7 +73,9 @@ def wait_ready(base: str, timeout_s: float = 60) -> None:
     deadline = time.monotonic() + timeout_s
     while True:
         try:
-            with urllib.request.urlopen(f"{base}/health", timeout=3):  # noqa: S310
+            probe = urllib.request.Request(f"{base}/health", headers={  # noqa: S310
+                k: v for k, v in _headers("").items() if k != "Authorization"})
+            with urllib.request.urlopen(probe, timeout=3):  # noqa: S310
                 return
         except OSError:
             if time.monotonic() > deadline:
@@ -67,10 +86,12 @@ def wait_ready(base: str, timeout_s: float = 60) -> None:
 def seed_users(actors: list[tuple[str, str, str, str]], base: str | None = None, secret: str | None = None,
                password: str | None = None) -> dict[str, dict[str, int]]:
     base = (base or os.environ["PASSO_AUTH_URL"]).rstrip("/")
-    secret = secret or os.environ["PASSO_AUTH_JWT_SECRET"]
+    secret = secret or os.environ.get("PASSO_AUTH_JWT_SECRET", "")
+    if not secret and not os.environ.get("PASSO_AUTH_SERVICE_KEY"):
+        raise SystemExit("servono PASSO_AUTH_JWT_SECRET (locale) o PASSO_AUTH_SERVICE_KEY (Supabase ospitato)")
     password = password or os.environ.get("PASSO_DEMO_PASSWORD", DEFAULT_PASSWORD)
     wait_ready(base)
-    token = service_token(secret)
+    token = service_token(secret) if secret else ""
     stats = {"inserted": 0, "updated": 0, "unchanged": 0}
     for actor_id, handle, _label, _fam in actors:
         status, _ = _call(f"{base}/admin/users/{actor_id}", token)
@@ -96,7 +117,7 @@ def _password_ok(base: str, email: str, password: str) -> bool:
     req = urllib.request.Request(  # noqa: S310
         f"{base}/token?grant_type=password", method="POST",
         data=json.dumps({"email": email, "password": password}).encode(),
-        headers={"Content-Type": "application/json"})
+        headers={k: v for k, v in _headers("").items() if k != "Authorization"})
     try:
         with urllib.request.urlopen(req, timeout=10) as res:  # noqa: S310
             return res.status == 200

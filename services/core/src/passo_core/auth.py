@@ -9,6 +9,10 @@ Il browser non sceglie mai la famiglia.
 from __future__ import annotations
 
 import hmac
+import json
+import threading
+import time
+import urllib.request
 from uuid import UUID
 
 import jwt
@@ -21,16 +25,83 @@ from .errors import ApiError
 from .settings import Settings
 
 ALGORITHMS = ["HS256"]
+# Auth ospitata (B22): chiavi asimmetriche pubblicate su /auth/v1/.well-known/jwks.json. Mai HS256 con JWKS:
+# un token firmato col segreto condiviso (anon, service_role legacy) non è accettato.
+JWKS_ALGORITHMS = ["ES256", "RS256"]
+
+
+class JwksCache:
+    """Chiavi pubbliche di Supabase Auth, ricaricate ogni `ttl_s` o subito se arriva un `kid` sconosciuto
+    (rotazione), al massimo una volta ogni `min_refetch_s` per non farsi usare come amplificatore."""
+
+    def __init__(self, url: str, *, ttl_s: float = 600, min_refetch_s: float = 30, fetch=None, clock=time.monotonic):
+        self.url = url
+        self.ttl_s = ttl_s
+        self.min_refetch_s = min_refetch_s
+        self._fetch = fetch or self._http_get
+        self._clock = clock
+        self._keys: dict[str, jwt.PyJWK] = {}
+        self._loaded_at: float | None = None
+        self._lock = threading.Lock()
+
+    def _http_get(self) -> dict:
+        with urllib.request.urlopen(self.url, timeout=5) as res:  # noqa: S310 (URL da configurazione, https)
+            return json.loads(res.read())
+
+    def _refresh(self) -> None:
+        data = self._fetch()
+        keys = {}
+        for jwk in data.get("keys", []):
+            if jwk.get("kid") and jwk.get("alg") in JWKS_ALGORITHMS:
+                keys[jwk["kid"]] = jwt.PyJWK(jwk)
+        self._keys = keys
+        self._loaded_at = self._clock()
+
+    def key(self, kid: str | None) -> jwt.PyJWK:
+        with self._lock:
+            now = self._clock()
+            stale = self._loaded_at is None or now - self._loaded_at > self.ttl_s
+            unknown = kid not in self._keys and (self._loaded_at is None or now - self._loaded_at > self.min_refetch_s)
+            if stale or unknown:
+                try:
+                    self._refresh()
+                except (OSError, ValueError) as exc:
+                    if not self._keys:
+                        raise ApiError(503, ErrorCode.UNAUTHENTICATED) from exc  # Auth irraggiungibile
+            found = self._keys.get(kid or "")
+        if found is None:
+            raise ApiError(401, ErrorCode.UNAUTHENTICATED)
+        return found
+
+
+_jwks: dict[str, JwksCache] = {}
+
+
+def jwks_for(url: str) -> JwksCache:
+    if url not in _jwks:
+        _jwks[url] = JwksCache(url)
+    return _jwks[url]
+
+
+def _decode(settings: Settings, token: str) -> dict:
+    common = {"audience": settings.auth_audience, "issuer": settings.auth_issuer,
+              "options": {"require": ["sub", "exp", "iss", "aud"]}, "leeway": 5}
+    if settings.auth_jwks_url:
+        try:
+            kid = jwt.get_unverified_header(token).get("kid")
+        except jwt.PyJWTError as exc:
+            raise ApiError(401, ErrorCode.UNAUTHENTICATED) from exc
+        key = jwks_for(settings.auth_jwks_url).key(kid)
+        return jwt.decode(token, key.key, algorithms=[key.algorithm_name], **common)
+    return jwt.decode(token, settings.auth_jwt_secret, algorithms=ALGORITHMS, **common)
 
 
 def verify_token(settings: Settings, token: str) -> Principal:
     try:
-        claims = jwt.decode(token, settings.auth_jwt_secret, algorithms=ALGORITHMS,
-                            audience=settings.auth_audience, issuer=settings.auth_issuer,
-                            options={"require": ["sub", "exp", "iss", "aud"]}, leeway=5)
+        claims = _decode(settings, token)
     except jwt.PyJWTError as exc:
         raise ApiError(401, ErrorCode.UNAUTHENTICATED) from exc
-    # anon e service_role sono firmati con lo stesso segreto: non sono identità di utenti.
+    # anon e service_role non sono identità di utenti (in locale sono firmati con lo stesso segreto).
     if claims.get("role") != "authenticated":
         raise ApiError(401, ErrorCode.UNAUTHENTICATED)
     try:
