@@ -1,6 +1,7 @@
 """passo-ai: servizio privato di estrazione e indizi. Nessuna credenziale DB o Storage.
 
-REPLAY (predefinito): risposte registrate, nessuna spesa. LIVE: AnthropicAdapter, solo con tetto di spesa (D2)."""
+REPLAY (predefinito): risposte registrate, nessuna spesa. LIVE: AnthropicAdapter, o OpenRouterAdapter con
+PASSO_AI_PROVIDER=openrouter, solo con tetto di spesa (D2)."""
 
 from __future__ import annotations
 
@@ -12,6 +13,7 @@ from pathlib import Path
 from typing import Annotated
 
 import anthropic
+import httpx
 from fastapi import Depends, FastAPI, Header, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -22,6 +24,8 @@ from passo_contracts.hint import HintEnvelope, HintRequest
 
 from .anthropic_adapter import AnthropicAdapter, ModelConfig
 from .budget import SpendCap
+from .openrouter_adapter import OpenRouterAdapter
+from .openrouter_adapter import load_config as openrouter_config
 from .replay import AdapterError, ReplayAdapter, Scenario
 
 log = logging.getLogger("passo.ai")
@@ -53,6 +57,9 @@ def catalog_sha256(synthetic_dir: Path) -> set[str]:
     return out
 
 
+PROVIDERS = {"anthropic": "ANTHROPIC_API_KEY", "openrouter": "OPENROUTER_API_KEY"}
+
+
 def _check_writable(ledger: Path) -> None:
     """Il registro deve essere scrivibile prima della prima chiamata: altrimenti il tetto non si può garantire
     (su Render, un disco montato senza permessi per l'utente del container)."""
@@ -70,8 +77,12 @@ def live_adapter(env: dict[str, str] | None = None) -> AnthropicAdapter:
     """PASSO_AI_MODE=LIVE (decisione D2): servono chiave, tetto di spesa e registro della spesa.
     Senza uno di questi il servizio non parte, invece di chiamare il fornitore senza limiti."""
     env = dict(os.environ if env is None else env)
-    if not env.get("ANTHROPIC_API_KEY"):
-        raise RuntimeError("PASSO_AI_MODE=LIVE richiede ANTHROPIC_API_KEY")
+    provider = env.get("PASSO_AI_PROVIDER", "anthropic")
+    if provider not in PROVIDERS:
+        raise RuntimeError("PASSO_AI_PROVIDER ammessi: anthropic (predefinito), openrouter")
+    key_name = PROVIDERS[provider]
+    if not env.get(key_name):
+        raise RuntimeError(f"PASSO_AI_MODE=LIVE con {provider} richiede {key_name}")
     try:
         limit = float(env.get("PASSO_AI_BUDGET_EUR", ""))
     except ValueError:
@@ -83,9 +94,16 @@ def live_adapter(env: dict[str, str] | None = None) -> AnthropicAdapter:
         raise RuntimeError("PASSO_AI_MODE=LIVE richiede PASSO_AI_SPEND_LEDGER (registro della spesa)")
     _check_writable(Path(ledger))
     synthetic = Path(env.get("PASSO_SYNTHETIC_DIR", str(_default_synthetic())))
-    config = ModelConfig.load(override_model=env.get("PASSO_AI_MODEL") or None)
-    client = anthropic.AsyncAnthropic(api_key=env["ANTHROPIC_API_KEY"])
-    return AnthropicAdapter(client, config, SpendCap(limit, Path(ledger)), catalog_sha256(synthetic))
+    model = env.get("PASSO_AI_MODEL") or None
+    cap = SpendCap(limit, Path(ledger))
+    if provider == "openrouter":
+        headers = {"Authorization": f"Bearer {env[key_name]}", "X-Title": "Passo"}
+        with httpx.Client(timeout=15, headers=headers) as http:
+            config = openrouter_config(http, override_model=model)
+        return OpenRouterAdapter(httpx.AsyncClient(headers=headers), config, cap, catalog_sha256(synthetic))
+    config = ModelConfig.load(override_model=model)
+    client = anthropic.AsyncAnthropic(api_key=env[key_name])
+    return AnthropicAdapter(client, config, cap, catalog_sha256(synthetic))
 
 
 def create_app(adapter: ReplayAdapter | AnthropicAdapter | None = None, service_token: str | None = None) -> FastAPI:

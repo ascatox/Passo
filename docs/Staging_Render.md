@@ -87,6 +87,9 @@ Se passo-ai non parte con «PASSO_AI_SPEND_LEDGER non scrivibile», il disco è 
 del container: dimmelo e lo sistemo (il servizio si ferma apposta invece di chiamare il modello senza tetto).
 Per partire subito senza indizi veri, metti `PASSO_AI_MODE=REPLAY` su passo-ai.
 
+Per usare OpenRouter invece dell'API Anthropic: su passo-ai metti `PASSO_AI_PROVIDER=openrouter` e
+`OPENROUTER_API_KEY`; i modelli sono nella sezione `openrouter` di `services/ai/src/passo_ai/models.json`.
+
 ### Chiave Anthropic e tetto
 
 Crea nella Console Anthropic una chiave per lo staging e una per `make eval-live`, e imposta sul workspace un limite

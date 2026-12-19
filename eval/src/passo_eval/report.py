@@ -80,7 +80,8 @@ def summarize(cases: list[CaseResult], hints: list[HintResult]) -> dict[str, Any
 def markdown(meta: dict[str, Any], s: dict[str, Any], cases: list[CaseResult], hints: list[HintResult]) -> str:
     replay = meta["adapter"] == "replay"
     L: list[str] = []
-    L.append(f"# Valutazione · {meta['adapter']}{' · ' + meta['model'] if meta.get('model') else ''}")
+    L.append(f"# Valutazione · {meta['adapter']}{' · ' + meta['provider'] if meta.get('provider') else ''}"
+             f"{' · ' + meta['model'] if meta.get('model') else ''}")
     L.append("")
     if replay:
         L.append("> **Replay: non è una misura del modello.** Le risposte sono registrate e scritte a mano, con tre "

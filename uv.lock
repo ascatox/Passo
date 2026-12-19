@@ -845,6 +845,7 @@ source = { editable = "services/ai" }
 dependencies = [
     { name = "anthropic" },
     { name = "fastapi" },
+    { name = "httpx" },
     { name = "passo-contracts" },
     { name = "uvicorn", extra = ["standard"] },
 ]
@@ -853,6 +854,7 @@ dependencies = [
 requires-dist = [
     { name = "anthropic", specifier = ">=2.23.0" },
     { name = "fastapi", specifier = ">=0.115" },
+    { name = "httpx", specifier = ">=0.27" },
     { name = "passo-contracts", editable = "packages/contracts" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.32" },
 ]
