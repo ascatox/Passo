@@ -56,6 +56,7 @@ async function open(page: Page): Promise<void> {
 }
 
 async function attach(page: Page, files: { name: string; mimeType: string; buffer: Buffer }[]): Promise<void> {
+  await expect(panel(page).getByRole("button", { name: "Allega foto o PDF" })).toBeVisible();
   await panel(page).getByTestId("capture-file-input").setInputFiles(files);
 }
 
@@ -135,6 +136,8 @@ test("IMP14 con allegati: il fornitore non risponde, gli allegati restano e «Ri
 
 test("Incollare un'immagine dagli appunti la aggiunge agli allegati", async ({ page }) => {
   await open(page);
+  // Il pannello accetta allegati solo quando sa che il fornitore è attivo: si aspetta il pulsante.
+  await expect(panel(page).getByRole("button", { name: "Allega foto o PDF" })).toBeVisible();
   const field = panel(page).getByLabel("Cosa devi fare per scuola?");
   await field.focus();
   await page.evaluate(async (b64) => {
