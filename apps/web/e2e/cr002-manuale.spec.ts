@@ -188,6 +188,8 @@ test("Fornitore reale: il pannello dice che il testo va a un servizio esterno; �
 });
 
 test("I3.5: la stessa attività inserita due volte chiede prima di raddoppiare", async ({ page }) => {
+  // Il focus va subito su «Aggiungi comunque»: senza transizioni axe non misura un colore a metà (WebKit).
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await start(page);
   await openManual(page);
   await fill(page, "Matematica", "Compito", "Esercizi 31 e 32", "Domani");

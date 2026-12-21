@@ -190,13 +190,28 @@ export function StudyScreen({ userId, profileId, hasPin = false, start, onStartU
     };
   }, [active, act]);
 
+  // Focus dopo un'azione. Se subito dopo l'elemento viene sostituito (per esempio una risposta del server che arriva
+  // mentre si preme Riprendi), il focus finirebbe sul body: per un attimo lo si rimette sullo stesso elemento
+  // (B13 «Scegli la formula», intermittente in CI).
+  const focusHold = useRef<{ id: string; until: number } | null>(null);
   useEffect(() => {
-    if (!focusNext.current) return;
-    const el = document.getElementById(focusNext.current);
-    if (el) {
-      focusNext.current = null;
-      el.focus();
+    if (focusNext.current) {
+      const el = document.getElementById(focusNext.current);
+      if (el) {
+        focusHold.current = { id: focusNext.current, until: Date.now() + 1500 };
+        focusNext.current = null;
+        el.focus();
+      }
+      return;
     }
+    const hold = focusHold.current;
+    if (!hold) return;
+    if (Date.now() > hold.until) {
+      focusHold.current = null;
+      return;
+    }
+    const lost = !document.activeElement || document.activeElement === document.body;
+    if (lost) document.getElementById(hold.id)?.focus();
   });
 
   // Materiali della famiglia pronti, per sceglierli nella sessione (RF14). Mai in cache sul dispositivo.
