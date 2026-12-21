@@ -40,24 +40,30 @@ async function startWithScheda(page: Page): Promise<void> {
   await expect(box).toBeChecked();
 }
 
-test("B25 · servizio che si risveglia: messaggio chiaro, poi l'app si apre da sola", async ({ page }) => {
-  // Il core «dorme» (502 da nginx) finché /readyz non ha risposto 200 almeno una volta.
-  let awake = false;
-  let probes = 0;
-  await page.route("**/v1/me", (route) => (awake ? route.fallback() : route.fulfill({ status: 502, body: "" })));
-  await page.route("**/readyz", (route) => {
-    if (probes++ < 1) return route.fulfill({ status: 503, body: "{}" });
-    awake = true;
-    return route.fallback();
+test.describe("B25", () => {
+  // Il service worker dello studio offline (B14) può fare lui le richieste: in WebKit quelle non passano da
+  // page.route e il finto «servizio addormentato» non si vedrebbe. Qui serve solo la rete simulata.
+  test.use({ serviceWorkers: "block" });
+
+  test("B25 · servizio che si risveglia: messaggio chiaro, poi l'app si apre da sola", async ({ page }) => {
+    // Il core «dorme» (502 da nginx) finché /readyz non ha risposto 200 almeno una volta.
+    let awake = false;
+    let probes = 0;
+    await page.route("**/v1/me", (route) => (awake ? route.fallback() : route.fulfill({ status: 502, body: "" })));
+    await page.route("**/readyz", (route) => {
+      if (probes++ < 1) return route.fulfill({ status: 503, body: "{}" });
+      awake = true;
+      return route.fallback();
+    });
+    await page.goto("/");
+    await page.evaluate(() => sessionStorage.clear());
+    await page.goto("/");
+    await login(page);
+    await expect(page.getByRole("heading", { level: 1, name: "Passo si sta svegliando" })).toBeVisible();
+    expect(await axe(page)).toEqual([]);
+    // Sveglio: si apre la prima vista, Oggi.
+    await expect(page.getByRole("heading", { level: 1, name: "Oggi" })).toBeVisible({ timeout: 20_000 });
   });
-  await page.goto("/");
-  await page.evaluate(() => sessionStorage.clear());
-  await page.goto("/");
-  await login(page);
-  await expect(page.getByRole("heading", { level: 1, name: "Passo si sta svegliando" })).toBeVisible();
-  expect(await axe(page)).toEqual([]);
-  // Sveglio: si apre la prima vista, Oggi.
-  await expect(page.getByRole("heading", { level: 1, name: "Oggi" })).toBeVisible({ timeout: 20_000 });
 });
 
 test("PIN · note private chiuse dopo il ricaricamento, PIN sbagliato, giusto, poi dimenticato", async ({ page }) => {
