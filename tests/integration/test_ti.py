@@ -54,8 +54,12 @@ def build_household(stack: Stack, actor: str) -> dict[str, str]:
     stack.api.put(f"/v1/sessions/{session['id']}/sources", headers=h, json={"sourceIds": [upload["id"]]})
     help_ = stack.hint(h, session["id"]).json()
     assert help_["ai"]["status"] == "OK", help_
+    # Fase 7a: formulario in bozza (B20).
+    formula = stack.api.post(f"/v1/sessions/{session['id']}/formulary", headers=h,
+                             json={"requestId": str(uuid.uuid4())}).json()
+    assert formula["entries"], formula
     return {"session_id": session["id"], "summary_id": summary["id"], "upload_id": upload["id"],
-            "request_id": help_["requestId"],
+            "request_id": help_["requestId"], "entry_id": formula["entries"][0]["id"],
             "plan_id": plan["id"], "seq": "1", "source_id": exam["sourceId"], "import_id": view["id"], "draft_id": hw["id"],
             "commitment_id": first["commitment"]["id"], "other_id": second["commitment"]["id"],
             "conflict_id": conflict["id"], "trial_id": trial["id"], "profile_id": pid}
@@ -80,7 +84,10 @@ def snapshot(stack: Stack) -> list:
                   (SELECT json_agg(t ORDER BY t.id) FROM (SELECT id, status, blob_state FROM ingest.source) t),
                   (SELECT count(*) FROM ingest.source_page), (SELECT count(*) FROM search.chunk),
                   (SELECT count(*) FROM app.session_source), (SELECT count(*) FROM app.help_event),
-                  (SELECT count(*) FROM lab.ai_usage)"""
+                  (SELECT count(*) FROM lab.ai_usage),
+                  (SELECT json_agg(t ORDER BY t.id) FROM (SELECT id, pin_hash, pin_failures FROM app.student_profile) t),
+                  (SELECT json_agg(t ORDER BY t.id) FROM (SELECT id, status, version FROM app.formulary_entry) t),
+                  (SELECT count(*) FROM app.formulary)"""
     return list(owner_query(stack.owner_dsn, q)[0])
 
 
@@ -131,6 +138,13 @@ CALLS: list[tuple[str, str, dict | None, dict[str, str]]] = [
     ("GET", "/v1/sessions/{session_id}/search", None, {}),
     ("POST", "/v1/sessions/{session_id}/help", {"requestId": "{request_id}", "stepId": "dati"}, {}),
     ("GET", "/v1/sessions/{session_id}/help/{request_id}", None, {}),
+    # Fase 7a: PIN (le note restano della famiglia 1) e formulario in bozza.
+    ("PUT", "/v1/profiles/{profile_id}/pin", {"pin": "2468"}, {}),
+    ("POST", "/v1/profiles/{profile_id}/pin/unlock", {"pin": "2468"}, {}),
+    ("POST", "/v1/profiles/{profile_id}/pin/reset", {"deletePrivateNotes": True}, {}),
+    ("POST", "/v1/sessions/{session_id}/formulary", {"requestId": "{request_id}"}, {}),
+    ("GET", "/v1/sessions/{session_id}/formulary", None, {}),
+    ("PATCH", "/v1/formulary/entries/{entry_id}", {"status": "APPROVED"}, {"If-Match": "1"}),
 ]
 # Percorsi con un token firmato dal core al posto della sessione (TI05): provati in test_sources.py.
 TOKEN_SCOPED = {"/v1/files/{token}", "/v1/uploads/{token}"}

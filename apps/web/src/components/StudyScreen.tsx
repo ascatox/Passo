@@ -8,7 +8,10 @@ import { newKey } from "../lib/ids";
 import { offlineStore } from "../lib/offline";
 import { HELP_LABEL, HELP_ORDER, fold, type LocalSession } from "../lib/study";
 import { flush, newer, record, sessionKey } from "../lib/studySync";
+import { usePinOpen } from "../lib/pinLock";
 import { Announcer } from "./Announcer";
+import { FormularyPanel } from "./FormularyPanel";
+import { PinGate } from "./PinGate";
 import { pagesLabel, PageViewer } from "./SourcesScreen";
 
 const HEARTBEAT_MS = 30_000;
@@ -48,9 +51,10 @@ export interface AiState {
 }
 
 /** Studio (B13, B14, RF07, RF08): un passaggio alla volta, aiuti senza sequenza, pausa e ripresa anche offline. */
-export function StudyScreen({ userId, profileId, start, onStartUsed, onToday, onSources }: {
+export function StudyScreen({ userId, profileId, hasPin = false, start, onStartUsed, onToday, onSources }: {
   userId: string;
   profileId: string;
+  hasPin?: boolean;
   start: StartContext | null;
   onStartUsed: () => void;
   onToday: () => void;
@@ -323,7 +327,8 @@ export function StudyScreen({ userId, profileId, start, onStartUsed, onToday, on
           )}
 
           {local.state === "ACTIVE" && (
-            <ActiveStep exercise={exercise} local={local} chooser={chooser} setChooser={setChooser} act={act} ai={ai} />
+            <ActiveStep exercise={exercise} local={local} chooser={chooser} setChooser={setChooser} act={act} ai={ai}
+              pin={{ profileId, hasPin }} />
           )}
 
           {local.state === "PAUSED" && (
@@ -348,11 +353,21 @@ export function StudyScreen({ userId, profileId, start, onStartUsed, onToday, on
             </section>
           )}
 
-          {local.state !== "COMPLETED" && <Notes local={local} act={act} />}
+          {local.state !== "COMPLETED" && (
+            <FormularyPanel sessionId={session.id} hasSources={session.sourceIds.length > 0} offline={offline}
+              missingText={missingText} onSources={onSources} />
+          )}
+
+          {local.state !== "COMPLETED" && (
+            <PinGate profileId={profileId} hasPin={hasPin} what="Note private e domande">
+              <Notes local={local} act={act} />
+            </PinGate>
+          )}
 
           {local.state === "COMPLETED" && (
             <Summary session={session} pendingCount={pendingCount} offline={offline} local={local} exercise={exercise}
-              onAnother={() => void another()} onToday={session.planId ? onToday : undefined} act={act} />
+              onAnother={() => void another()} onToday={session.planId ? onToday : undefined} act={act}
+              pin={{ profileId, hasPin }} />
           )}
         </>
       )}
@@ -394,7 +409,8 @@ function SessionSources({ session, ready, offline, onChoose, onSources }: {
   );
 }
 
-function ActiveStep({ exercise, local, chooser, setChooser, act, ai }: {
+function ActiveStep({ exercise, local, chooser, setChooser, act, ai, pin }: {
+  pin: { profileId: string; hasPin: boolean };
   exercise: Exercise;
   local: LocalSession;
   chooser: boolean;
@@ -467,14 +483,16 @@ function ActiveStep({ exercise, local, chooser, setChooser, act, ai }: {
             <>
               <p>Chiedi a un adulto di casa o al tutor: è sempre possibile, anche senza rete. Se vuoi, scrivi qui la
                 domanda. Resta nelle tue note e decidi tu a chi mostrarla nel riepilogo.</p>
-              <div className="field">
-                <label htmlFor="question">La tua domanda</label>
-                <textarea id="question" rows={3} maxLength={1000} value={question}
-                  onChange={(e) => setQuestion(e.target.value)} />
-              </div>
-              <button type="button" className="secondary small" onClick={() => void act({
-                type: "NOTE_SAVED", noteId: noteId(local, "QUESTION"), noteKind: "QUESTION", body: question,
-              }, question.trim() ? "Domanda salvata." : "Domanda tolta.")}>Salva la domanda</button>
+              <PinGate profileId={pin.profileId} hasPin={pin.hasPin} what="Le tue domande">
+                <div className="field">
+                  <label htmlFor="question">La tua domanda</label>
+                  <textarea id="question" rows={3} maxLength={1000} value={question}
+                    onChange={(e) => setQuestion(e.target.value)} />
+                </div>
+                <button type="button" className="secondary small" onClick={() => void act({
+                  type: "NOTE_SAVED", noteId: noteId(local, "QUESTION"), noteKind: "QUESTION", body: question,
+                }, question.trim() ? "Domanda salvata." : "Domanda tolta.")}>Salva la domanda</button>
+              </PinGate>
             </>
           ) : (
             <p data-testid="help-text">{step.helps[visible.kind]}</p>
@@ -499,6 +517,8 @@ function ActiveStep({ exercise, local, chooser, setChooser, act, ai }: {
 function Notes({ local, act }: { local: LocalSession; act: Act }) {
   const saved = local.notes.find((n) => n.kind === "PRIVATE" && own(n))?.body ?? "";
   const [text, setText] = useState(saved);
+  // La copia sul server può cambiare (nota cancellata con il PIN dimenticato, Fase 7a): si riallinea il campo.
+  useEffect(() => setText(saved), [saved]);
   const derived = local.notes.filter((n) => !own(n));
   return (
     <>
@@ -639,7 +659,10 @@ function AiHelpPanel({ stepId, ai, act, local, onCurated, onHuman }: {
 const AUDIENCE: Record<SummaryAudience, string> = { FAMILY: "Famiglia", TUTOR: "Tutor" };
 
 /** Riepilogo selettivo (B17, RF10): lo studente sceglie le voci; anteprima sul dispositivo, nessun invio. */
-function Summary({ session, local, exercise, pendingCount, offline, onAnother, onToday, act }: {
+const PRIVATE_KINDS = new Set(["PRIVATE_NOTE", "QUESTION"]);
+
+function Summary({ session, local, exercise, pendingCount, offline, onAnother, onToday, act, pin }: {
+  pin: { profileId: string; hasPin: boolean };
   session: SessionView;
   local: LocalSession;
   exercise: Exercise;
@@ -650,7 +673,11 @@ function Summary({ session, local, exercise, pendingCount, offline, onAnother, o
   act: Act;
 }) {
   const [audience, setAudience] = useState<SummaryAudience>("FAMILY");
-  const [items, setItems] = useState<SummaryItem[] | null>(null);
+  const [allItems, setItems] = useState<SummaryItem[] | null>(null);
+  // Fase 7a: con il PIN chiuso note private e domande non compaiono e non si possono scegliere.
+  const notesOpen = usePinOpen(pin.profileId, pin.hasPin);
+  const items = allItems && (notesOpen ? allItems : allItems.filter((i) => !PRIVATE_KINDS.has(i.kind)));
+  const hiddenCount = (allItems?.length ?? 0) - (items?.length ?? 0);
   const [chosen, setChosen] = useState<Set<string>>(new Set());
   const [preview, setPreview] = useState<SummaryView | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -671,8 +698,8 @@ function Summary({ session, local, exercise, pendingCount, offline, onAnother, o
 
   useEffect(() => {
     if (!ready) return;
-    void loadItems().then((its) => its && setChosen(new Set(its.filter((i) => i.defaultFor.includes(audience))
-      .map((i) => i.id))));
+    void loadItems().then((its) => its && setChosen(new Set(its.filter((i) => i.defaultFor.includes(audience)
+      && (notesOpen || !PRIVATE_KINDS.has(i.kind))).map((i) => i.id))));
     // La selezione iniziale cambia solo con il destinatario.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, session.lastEventAt, loadItems]);
@@ -749,6 +776,9 @@ function Summary({ session, local, exercise, pendingCount, offline, onAnother, o
               ))}
             </ul>
           </fieldset>
+          {hiddenCount > 0 && (
+            <PinGate profileId={pin.profileId} hasPin={pin.hasPin} what="Note private e domande">{null}</PinGate>
+          )}
           <button type="button" className="primary" onClick={() => void show()}>Mostra l'anteprima</button>
         </>
       )}

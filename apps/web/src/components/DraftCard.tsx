@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError } from "../api/client";
 import type { ConfirmResult, DraftKind, DraftView, Due, FieldName, FieldSource } from "../api/types";
 import { DraftSaver, type Patch } from "../lib/autosave";
+import { clearDraft, stashDraft, stashedDraft } from "../lib/draftStash";
 import { newKey } from "../lib/ids";
 import { formatDate, KIND_LABEL } from "../lib/italian";
 import { EvidenceCrop } from "./EvidenceCrop";
@@ -104,7 +105,10 @@ export function DraftCard({ draft, index, expanded, onExpand, onUpdate, focusTok
       new DraftSaver<DraftView>(draft.version, {
         send: (patch: Patch, version: number) =>
           api<DraftView>(`/v1/drafts/${draft.id}`, { method: "PATCH", body: patch, ifMatch: version, keepalive: true }),
-        onSaved: (d) => onUpdate(d),
+        onSaved: (d) => {
+          if (!saver.hasPending()) clearDraft(draft.id);
+          onUpdate(d);
+        },
         onConflict: async () => {
           // 412 solo per modifiche esterne (un'altra scheda): ricarica e avvisa.
           const fresh = await api<DraftView>(`/v1/drafts/${draft.id}`);
@@ -124,10 +128,34 @@ export function DraftCard({ draft, index, expanded, onExpand, onUpdate, focusTok
   }, [expanded, focusToken]);
 
   useEffect(() => {
-    // Chiusura o ricaricamento della pagina: invia subito quanto in coda (richiesta keepalive).
-    const onHide = () => void saver.flush();
+    // Chiusura o ricaricamento della pagina: invia subito quanto in coda (richiesta keepalive) e tiene nella
+    // memoria della scheda ciò che il server non ha ancora confermato, compresa la modifica dietro un
+    // salvataggio in volo (Fase 7a). Su iPad la chiusura dell'app spesso dà solo visibilitychange.
+    const onHide = () => {
+      if (document.visibilityState === "visible" && !saver.hasPending()) return;
+      stashDraft(draft.id, saver.unsaved());
+      void saver.flush();
+    };
     window.addEventListener("pagehide", onHide);
-    return () => window.removeEventListener("pagehide", onHide);
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      window.removeEventListener("pagehide", onHide);
+      document.removeEventListener("visibilitychange", onHide);
+    };
+  }, [saver, draft.id]);
+
+  useEffect(() => {
+    // Riapertura dopo una chiusura con modifiche non confermate: si mostrano e si reinviano.
+    const stashed = stashedDraft(draft.id);
+    if (!stashed) return;
+    if (latest.current.status !== "TO_CONFIRM") {
+      clearDraft(draft.id);
+      return;
+    }
+    setForm(toForm({ ...latest.current, fields: { ...latest.current.fields, ...stashed } as DraftView["fields"] }));
+    saver.schedule(stashed);
+    // Solo alla prima apertura della bozza.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [saver]);
 
   useEffect(() => {

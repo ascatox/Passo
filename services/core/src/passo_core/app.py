@@ -34,6 +34,10 @@ from passo_contracts.api import (
     EffectiveAvailability,
     Exercise,
     ExerciseSummary,
+    FormularyAsk,
+    FormularyEntry,
+    FormularyEntryPatch,
+    FormularyView,
     HelpRequest,
     HelpResponse,
     ImportCreate,
@@ -41,6 +45,11 @@ from passo_contracts.api import (
     MaterialItem,
     Me,
     PageLink,
+    PinChange,
+    PinReset,
+    PinResetResult,
+    PinUnlock,
+    PinUnlocked,
     PlanDay,
     PlanRequest,
     PlanView,
@@ -76,10 +85,12 @@ from . import (
     catalog,
     content,
     drafts,
+    formulary,
     hints,
     idempotency,
     imports,
     internal,
+    pins,
     planning,
     profiles,
     sources,
@@ -96,6 +107,7 @@ log = logging.getLogger("passo.core")
 ERRORS = {code: {"model": Problem, "content": {"application/problem+json": {}}} for code in (401, 403, 404, 409, 410,
                                                                                              412, 413, 415, 422,
                                                                                              428, 503)}
+PIN_ERRORS = {**ERRORS, 429: ERRORS[403]}
 
 
 def _json(model, status: int = 200, headers: dict | None = None) -> JSONResponse:
@@ -195,6 +207,31 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
         with db.household_tx(p) as (cur, _):
             v = profiles.patch(cur, profile_id, body, version)
         return _json(v, headers=_etag(v.version))
+
+    # --- PIN del dispositivo condiviso (Fase 7a) ---------------------------------------
+
+    @app.put("/v1/profiles/{profile_id}/pin", status_code=204, tags=["profilo"], responses=PIN_ERRORS)
+    def change_pin(p: Auth, profile_id: UUID, body: PinChange) -> Response:
+        with db.household_tx(p) as (cur, _):
+            outcome = pins.change(cur, profile_id, body)
+        if outcome.error:  # dopo il commit: il tentativo fallito resta contato
+            raise outcome.error
+        return Response(status_code=204)
+
+    @app.post("/v1/profiles/{profile_id}/pin/unlock", response_model=PinUnlocked, tags=["profilo"],
+              responses=PIN_ERRORS)
+    def unlock_pin(p: Auth, profile_id: UUID, body: PinUnlock) -> JSONResponse:
+        with db.household_tx(p) as (cur, _):
+            outcome = pins.unlock(cur, profile_id, body.pin)
+        if outcome.error:
+            raise outcome.error
+        return _json(pins.unlocked(outcome))
+
+    @app.post("/v1/profiles/{profile_id}/pin/reset", response_model=PinResetResult, tags=["profilo"],
+              responses=ERRORS)
+    def reset_pin(p: Auth, profile_id: UUID, body: PinReset) -> JSONResponse:
+        with db.household_tx(p) as (cur, ctx):
+            return _json(pins.reset(cur, ctx.household_id, profile_id))
 
     @app.get("/v1/profiles/{profile_id}/availability", response_model=AvailabilityView, tags=["profilo"],
              responses=ERRORS)
@@ -633,6 +670,30 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
         """Rilegge un indizio già chiesto. Dopo l'eliminazione della fonte citata: 404."""
         with db.household_tx(p) as (cur, _):
             return _json(hints.get(cur, session_id, request_id))
+
+    # --- formulario generato in bozza (B20) ---------------------------------------------
+
+    @app.post("/v1/sessions/{session_id}/formulary", response_model=FormularyView, tags=["studio"],
+              responses=ERRORS)
+    def ask_formulary(p: Auth, session_id: UUID, body: FormularyAsk) -> JSONResponse:
+        """Formulario in bozza dai soli materiali scelti per la sessione (RF14). Stesso requestId, stessa risposta."""
+        return _json(formulary.request(db, settings, ai, p, session_id, body))
+
+    @app.get("/v1/sessions/{session_id}/formulary", response_model=FormularyView, tags=["studio"],
+             responses=ERRORS)
+    def get_formulary(p: Auth, session_id: UUID) -> JSONResponse:
+        with db.household_tx(p) as (cur, _):
+            return _json(formulary.latest(cur, session_id))
+
+    @app.patch("/v1/formulary/entries/{entry_id}", response_model=FormularyEntry, tags=["studio"],
+               responses=ERRORS)
+    def patch_formulary_entry(p: Auth, entry_id: UUID, body: FormularyEntryPatch,
+                              if_match: IfMatch = None) -> JSONResponse:
+        """Rettifica e approvazione di una voce (RF14). Una voce corretta dopo l'approvazione torna «proposta»."""
+        version = drafts.parse_if_match(if_match, required=True)
+        with db.household_tx(p) as (cur, _):
+            v = formulary.patch(cur, entry_id, body, version)
+        return _json(v, headers=_etag(v.version))
 
     @app.get("/v1/sessions/{session_id}/summary-items", response_model=list[SummaryItem], tags=["studio"],
              responses=ERRORS)

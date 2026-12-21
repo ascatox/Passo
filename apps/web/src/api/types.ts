@@ -112,6 +112,8 @@ export interface Problem {
   fields?: string[];
   currentVersion?: number;
   commitmentId?: string;
+  attemptsLeft?: number; // PIN_WRONG (Fase 7a)
+  retryAfterMinutes?: number; // PIN_LOCKED
 }
 
 // --- Fase 2: identità, profilo, agenda ---------------------------------------------
@@ -127,6 +129,15 @@ export interface StudentProfile {
   showTimer: boolean;
   showProgress: boolean;
   version: number;
+  hasPin?: boolean; // Fase 7a
+}
+
+export interface PinUnlocked {
+  unlockedUntil: string;
+}
+
+export interface PinResetResult {
+  deletedNotes: number;
 }
 
 export interface Me {
@@ -486,5 +497,38 @@ export interface HelpResponse {
   curated: { kind: HelpKind; text: string; provenance: "PASSO_CURATED"; label: string };
   ai: { status: AiHelpStatus; text: string | null; citations: Citation[]; missing: MissingItem[] };
   actions: ("UPLOAD_PAGE" | "SHOW_CURATED" | "ASK_TUTOR" | "RETRY")[];
+  createdAt: string;
+}
+
+// --- Fase 7a · formulario generato in bozza (B20, RF14, T06) ----------------------
+
+export type FormularyStatus = "READY" | "NO_SOURCE" | "UNAVAILABLE" | "INVALID" | "SOURCE_DELETED";
+export type FormularyEntryStatus = "PROPOSED" | "APPROVED" | "REJECTED";
+
+export interface FormularySymbol {
+  symbol: string;
+  meaning: string;
+  unit: string;
+}
+
+export interface FormularyEntry {
+  id: string;
+  name: string;
+  formula: string;
+  symbols: FormularySymbol[];
+  citation: Citation;
+  status: FormularyEntryStatus;
+  edited: boolean;
+  version: number;
+}
+
+export interface FormularyView {
+  id: string;
+  sessionId: string;
+  requestId: string;
+  status: FormularyStatus;
+  entries: FormularyEntry[];
+  missing: MissingItem[];
+  dropped: number;
   createdAt: string;
 }

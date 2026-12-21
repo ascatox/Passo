@@ -1,0 +1,94 @@
+name: Staging
+
+# B25 (Fase 7a). Tiene utilizzabile lo staging gratuito senza costi: il repository è pubblico, quindi i minuti
+# di Actions non si pagano.
+# - Sveglia: nei pomeriggi dei giorni di scuola chiama /readyz ogni 10 minuti, così Render non addormenta il
+#   servizio (si addormenta dopo 15 minuti senza visite) e lo studente non aspetta il risveglio.
+# - Controllo giornaliero: /readyz tocca anche il database, quindi Supabase Free non va in pausa (dopo 7 giorni
+#   senza attività); se è impostato il segreto PASSO_DEMO_PASSWORD esegue anche la prova di fumo senza modello.
+#   Se qualcosa fallisce apre (o aggiorna) una issue con l'etichetta «staging» (S3, avvisi).
+# Variabile del repository PASSO_STAGING_URL per cambiare indirizzo. GitHub sospende i workflow pianificati
+# dopo 60 giorni senza attività nel repository: in quel caso si riattivano dalla scheda Actions.
+
+on:
+  schedule:
+    # Ore UTC. 12–19 UTC = 13–20 in inverno, 14–21 in estate, da lunedì a sabato.
+    - cron: "*/10 12-19 * * 1-6"
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+    inputs:
+      smoke:
+        description: "Esegui anche la prova di fumo"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: staging-${{ github.event.schedule || 'manuale' }}
+  cancel-in-progress: false
+
+env:
+  STAGING_URL: ${{ vars.PASSO_STAGING_URL || 'https://passo-50ab.onrender.com' }}
+
+jobs:
+  wake:
+    if: github.event.schedule == '*/10 12-19 * * 1-6'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Sveglia (fino a 3 minuti se il servizio dormiva)
+        run: |
+          for i in $(seq 1 18); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 "$STAGING_URL/readyz" || true)
+            echo "tentativo $i: HTTP $code"
+            [ "$code" = "200" ] && exit 0
+            sleep 10
+          done
+          exit 1
+
+  daily:
+    if: github.event.schedule != '*/10 12-19 * * 1-6'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      HAS_PASSWORD: ${{ secrets.PASSO_DEMO_PASSWORD != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prontezza (database e coda)
+        run: |
+          for i in $(seq 1 18); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 "$STAGING_URL/readyz" || true)
+            echo "tentativo $i: HTTP $code"
+            [ "$code" = "200" ] && exit 0
+            sleep 10
+          done
+          exit 1
+      - uses: astral-sh/setup-uv@v6
+        if: env.HAS_PASSWORD == 'true' && (github.event_name == 'schedule' || inputs.smoke)
+        with:
+          version: "0.11.32"
+      - name: Prova di fumo (senza chiamate al modello)
+        if: env.HAS_PASSWORD == 'true' && (github.event_name == 'schedule' || inputs.smoke)
+        env:
+          PASSO_STAGING_URL: ${{ env.STAGING_URL }}
+          PASSO_DEMO_PASSWORD: ${{ secrets.PASSO_DEMO_PASSWORD }}
+        run: uv run --no-project --with httpx python scripts/staging_smoke.py --owner profilo-b --load 5
+      - name: Avviso con una issue
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh api -X POST "repos/$GITHUB_REPOSITORY/labels" -f name=staging -f color=d93f0b \
+            -f description="Avvisi automatici dello staging" >/dev/null 2>&1 || true
+          open=$(gh api "repos/$GITHUB_REPOSITORY/issues?labels=staging&state=open&per_page=1" --jq '.[0].number // empty')
+          body="Il controllo giornaliero dello staging non è passato: $RUN_URL"
+          if [ -n "$open" ]; then
+            gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$open/comments" -f body="$body" >/dev/null
+          else
+            gh api -X POST "repos/$GITHUB_REPOSITORY/issues" -f title="Staging: controllo giornaliero fallito" \
+              -f body="$body" -f 'labels[]=staging' >/dev/null
+          fi

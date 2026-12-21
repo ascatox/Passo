@@ -15,6 +15,7 @@ export interface SaverDeps<T extends { version: number }> {
 
 export class DraftSaver<T extends { version: number }> {
   private pending: Patch = {};
+  private sending: Patch = {};
   private inFlight: Promise<void> | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private waiters: (() => void)[] = [];
@@ -32,6 +33,11 @@ export class DraftSaver<T extends { version: number }> {
   /** Allinea la versione dopo un'operazione esterna al salvataggio (conferma, rinvio). */
   setVersion(v: number): void {
     this.version = v;
+  }
+
+  /** Modifiche non ancora confermate dal server: quella in volo più quelle in coda (Fase 7a). */
+  unsaved(): Patch {
+    return { ...this.sending, ...this.pending };
   }
 
   hasPending(): boolean {
@@ -65,6 +71,7 @@ export class DraftSaver<T extends { version: number }> {
     }
     const patch = this.pending;
     this.pending = {};
+    this.sending = patch;
     let failed = false;
     this.inFlight = (async () => {
       try {
@@ -85,6 +92,7 @@ export class DraftSaver<T extends { version: number }> {
     })();
     await this.inFlight;
     this.inFlight = null;
+    this.sending = {};
     if (failed) {
       // Nuovo tentativo più tardi; chi attende flush() viene liberato per non bloccare l'interfaccia.
       if (!this.timer) {
