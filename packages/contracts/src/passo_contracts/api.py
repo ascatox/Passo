@@ -863,6 +863,7 @@ class DeletionImpact(ApiModel):
     notes_removed: int = Field(description="Note salvate da un indizio di questa fonte")
     summaries_removed: int
     sessions_unlinked: int
+    formulary_entries_removed: int = 0
 
 
 class SessionSourcesPut(ApiModel):
@@ -941,6 +942,64 @@ class HelpResponse(ApiModel):
     ai: AiHelp
     actions: list[HelpAction]
     created_at: datetime
+
+
+# --- Formulario generato in bozza (B20, RF14, T06) ------------------------------
+
+
+class FormularyStatus(StrEnum):
+    READY = "READY"  # voci proposte, ciascuna con citazione verificata (anche zero se nessuna reggeva)
+    NO_SOURCE = "NO_SOURCE"  # nessun estratto pertinente tra i materiali scelti: nessuna chiamata al modello
+    UNAVAILABLE = "UNAVAILABLE"  # modello in timeout, non raggiungibile o tetto di spesa raggiunto
+    INVALID = "INVALID"  # risposta inutilizzabile
+    SOURCE_DELETED = "SOURCE_DELETED"  # le fonti citate sono state eliminate durante la richiesta
+
+
+class FormularyEntryStatus(StrEnum):
+    PROPOSED = "PROPOSED"
+    APPROVED = "APPROVED"
+    REJECTED = "REJECTED"
+
+
+class FormularySymbolView(ApiModel):
+    symbol: Annotated[str, Field(min_length=1, max_length=12)]
+    meaning: Annotated[str, Field(min_length=1, max_length=80)]
+    unit: Annotated[str, Field(max_length=20)] = ""
+
+
+class FormularyEntry(ApiModel):
+    id: UUID
+    name: str
+    formula: str
+    symbols: list[FormularySymbolView]
+    citation: Citation = Field(description="Pagina apribile da cui viene la formula")
+    status: FormularyEntryStatus
+    edited: bool = Field(description="Corretta dallo studente: il testo non è più quello del modello")
+    version: int
+
+
+class FormularyView(ApiModel):
+    id: UUID
+    session_id: UUID
+    request_id: UUID
+    status: FormularyStatus
+    entries: list[FormularyEntry]
+    missing: list[MissingItem] = Field(default_factory=list)
+    dropped: int = Field(description="Voci proposte dal modello e scartate dai controlli")
+    created_at: datetime
+
+
+class FormularyAsk(ApiModel):
+    request_id: UUID = Field(description="Generato dal client: ripetere la richiesta non chiama di nuovo il modello")
+
+
+class FormularyEntryPatch(ApiModel):
+    """Rettifica e approvazione di una voce. Name, formula e simboli modificati segnano la voce come corretta."""
+
+    name: Annotated[str, Field(min_length=1, max_length=80)] | None = None
+    formula: Annotated[str, Field(min_length=1, max_length=120)] | None = None
+    symbols: list[FormularySymbolView] | None = Field(default=None, max_length=8)
+    status: FormularyEntryStatus | None = None
 
 
 # --- API interna core <-> worker (S1-01) --------------------------------------

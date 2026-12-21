@@ -27,6 +27,14 @@ from passo_contracts.extraction import (
     Usage,
     validate_extraction,
 )
+from passo_contracts.formulary import (
+    FORMULARY_SCHEMA_VERSION,
+    FormularyEnvelope,
+    FormularyItem,
+    FormularyMeta,
+    FormularyOutput,
+    FormularyRequest,
+)
 from passo_contracts.hint import (
     HINT_SCHEMA_VERSION,
     HintCitation,
@@ -92,11 +100,15 @@ class ReplayAdapter:
         hints_file = synthetic_dir / "hints.replay.json"
         self.hints: dict[str, dict] = (json.loads(hints_file.read_text(encoding="utf-8"))["hints"]
                                        if hints_file.exists() else {})
+        formulary_file = synthetic_dir / "formulary.replay.json"
+        self.formulary_items: list[dict] = (json.loads(formulary_file.read_text(encoding="utf-8"))["items"]
+                                            if formulary_file.exists() else [])
         self.scenario = scenario
         self.timeout_delay_ms = timeout_delay_ms
         self._lock = threading.Lock()
         self.calls = 0
         self.hint_calls = 0
+        self.formulary_calls = 0
 
     async def extract(self, req: ExtractRequest) -> ExtractResponse:
         with self._lock:
@@ -152,6 +164,28 @@ class ReplayAdapter:
         meta = HintMeta(schema_version=HINT_SCHEMA_VERSION, mode=self.mode, latency_ms=None,
                         usage=Usage(cost_known=True, cost_eur=0.0))
         return HintEnvelope(output=output, meta=meta)
+
+    async def formulary(self, req: FormularyRequest) -> FormularyEnvelope:
+        """Formulario registrato (B20): le voci la cui frase sta in un estratto ricevuto, con quell'estratto.
+        Scenario di guasto con caseId «formulary»."""
+        with self._lock:
+            self.formulary_calls += 1
+        outcome = self.scenario.outcome("formulary", 1)
+        if outcome == "TIMEOUT":
+            await asyncio.sleep(min(self.timeout_delay_ms, 5000) / 1000)
+            raise AdapterError(ErrorCode.TIMEOUT)
+        if outcome == "BUDGET_EXCEEDED":
+            raise AdapterError(ErrorCode.BUDGET_EXCEEDED)
+        items: list[FormularyItem] = []
+        for fixture in self.formulary_items:
+            excerpt = next((e for e in req.excerpts if squash(fixture["quote"]) in squash(e.text)), None)
+            if excerpt is not None:
+                items.append(FormularyItem.model_validate({**fixture, "excerpt_id": excerpt.excerpt_id}))
+        if outcome == "INVALID_RESPONSE" and items:  # una formula inventata: il core la scarta
+            items.append(items[0].model_copy(update={"formula": "F = m × v", "name": "Inventata"}))
+        meta = FormularyMeta(schema_version=FORMULARY_SCHEMA_VERSION, mode=self.mode, latency_ms=None,
+                             usage=Usage(cost_known=True, cost_eur=0.0))
+        return FormularyEnvelope(output=FormularyOutput(items=items[:12]), meta=meta)
 
     @staticmethod
     def _corrupt(payload: dict) -> dict:

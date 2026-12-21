@@ -401,10 +401,12 @@ def delete(cur: psycopg.Cursor, household_id: UUID, source_id: UUID, *, dry_run:
     note_items = [f"note:{n}" for _, n in notes]
     summaries = _ids(cur, "SELECT id FROM app.summary WHERE selected_ids && %s::text[]", (note_items,))
     sessions = _ids(cur, "SELECT session_id FROM app.session_source WHERE source_id = %s", (source_id,))
+    formulas = _ids(cur, "SELECT id FROM app.formulary_entry WHERE source_id = %s", (source_id,))
     impact = DeletionImpact(source_id=source_id, label=label, pages=len(pages), excerpts=len(excerpts),
                             drafts_removed=len(drafts), commitments_kept=len(commitments),
                             imports_cancelled=len(active_jobs), hints_removed=len(hints), notes_removed=len(notes),
-                            summaries_removed=len(summaries), sessions_unlinked=len(sessions))
+                            summaries_removed=len(summaries), sessions_unlinked=len(sessions),
+                            formulary_entries_removed=len(formulas))
     if dry_run:
         return impact
 
@@ -425,6 +427,8 @@ def delete(cur: psycopg.Cursor, household_id: UUID, source_id: UUID, *, dry_run:
     cur.execute("UPDATE app.commitment SET source_id = NULL, source_deleted_at = now(), updated_at = now() "
                 "WHERE id = ANY(%s)", (commitments,))
     cur.execute("DELETE FROM app.help_event WHERE request_id = ANY(%s)", (hints,))
+    # B20: le voci del formulario citano la fonte (formula, frase, pagina): spariscono con lei.
+    cur.execute("DELETE FROM app.formulary_entry WHERE id = ANY(%s)", (formulas,))
     touched = sorted({s for s, _ in notes})
     for session_id in touched:
         ids = [str(n) for s, n in notes if s == session_id]

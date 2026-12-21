@@ -63,6 +63,8 @@ class Settings:
     # Indizio con fonte (B16): chiamata sincrona a passo-ai, mai senza estratti.
     ai_url: str = field(default_factory=lambda: os.environ.get("PASSO_AI_URL", "http://127.0.0.1:8100"))
     hint_timeout_s: float = field(default_factory=lambda: float(os.environ.get("PASSO_HINT_TIMEOUT_S", "8")))
+    formulary_timeout_s: float = field(default_factory=lambda: float(os.environ.get("PASSO_FORMULARY_TIMEOUT_S",
+                                                                                     "30")))
 
     @property
     def is_local(self) -> bool:

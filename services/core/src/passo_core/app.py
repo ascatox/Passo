@@ -34,6 +34,10 @@ from passo_contracts.api import (
     EffectiveAvailability,
     Exercise,
     ExerciseSummary,
+    FormularyAsk,
+    FormularyEntry,
+    FormularyEntryPatch,
+    FormularyView,
     HelpRequest,
     HelpResponse,
     ImportCreate,
@@ -81,6 +85,7 @@ from . import (
     catalog,
     content,
     drafts,
+    formulary,
     hints,
     idempotency,
     imports,
@@ -665,6 +670,30 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
         """Rilegge un indizio già chiesto. Dopo l'eliminazione della fonte citata: 404."""
         with db.household_tx(p) as (cur, _):
             return _json(hints.get(cur, session_id, request_id))
+
+    # --- formulario generato in bozza (B20) ---------------------------------------------
+
+    @app.post("/v1/sessions/{session_id}/formulary", response_model=FormularyView, tags=["studio"],
+              responses=ERRORS)
+    def ask_formulary(p: Auth, session_id: UUID, body: FormularyAsk) -> JSONResponse:
+        """Formulario in bozza dai soli materiali scelti per la sessione (RF14). Stesso requestId, stessa risposta."""
+        return _json(formulary.request(db, settings, ai, p, session_id, body))
+
+    @app.get("/v1/sessions/{session_id}/formulary", response_model=FormularyView, tags=["studio"],
+             responses=ERRORS)
+    def get_formulary(p: Auth, session_id: UUID) -> JSONResponse:
+        with db.household_tx(p) as (cur, _):
+            return _json(formulary.latest(cur, session_id))
+
+    @app.patch("/v1/formulary/entries/{entry_id}", response_model=FormularyEntry, tags=["studio"],
+               responses=ERRORS)
+    def patch_formulary_entry(p: Auth, entry_id: UUID, body: FormularyEntryPatch,
+                              if_match: IfMatch = None) -> JSONResponse:
+        """Rettifica e approvazione di una voce (RF14). Una voce corretta dopo l'approvazione torna «proposta»."""
+        version = drafts.parse_if_match(if_match, required=True)
+        with db.household_tx(p) as (cur, _):
+            v = formulary.patch(cur, entry_id, body, version)
+        return _json(v, headers=_etag(v.version))
 
     @app.get("/v1/sessions/{session_id}/summary-items", response_model=list[SummaryItem], tags=["studio"],
              responses=ERRORS)

@@ -18,6 +18,8 @@ import psycopg
 from .config import owner_dsn
 
 TABLES = [
+    "app.formulary_entry",
+    "app.formulary",
     "app.help_event",
     "app.session_source",
     "lab.ai_usage",
