@@ -53,7 +53,7 @@ test("UX04 · primo accesso: Oggi senza compiti, un tocco e il campo è pronto",
   await expect(page.getByTestId("start-add")).toBeFocused(); // il focus torna da dove si era partiti
 });
 
-test("I2 · solo bozze: Controlla le bozze con il numero; poi compiti confermati: Vai al piano", async ({ page, request }) => {
+test("I2 · solo bozze: Controlla le bozze con il numero; poi compiti confermati: il piano", async ({ page, request }) => {
   const a = await draft(request, "Fisica");
   await draft(request, "Storia");
   await firstOpen(page);
@@ -69,10 +69,9 @@ test("I2 · solo bozze: Controlla le bozze con il numero; poi compiti confermati
   });
   expect(r.status()).toBe(200);
   await page.getByRole("button", { name: "Oggi", exact: true }).click();
-  await expect(state(page)).toHaveAttribute("data-state", "tasks");
-  await expect(state(page)).toContainText("Hai 1 compito da organizzare.");
-  await page.getByRole("button", { name: "Vai al piano" }).click();
-  await expect(page.getByRole("heading", { name: "Prepara il piano" })).toBeFocused();
+  // Compiti confermati: si va al piano (I3). Oggi non c'è tempo disponibile, quindi lo si imposta da qui.
+  await expect(state(page)).toHaveAttribute("data-state", "no-time");
+  await expect(page.getByRole("button", { name: "Imposta il tempo di oggi" })).toBeVisible();
   expect(await axe(page)).toEqual([]);
   await page.screenshot({ path: `${shotsDir}/ux-i2-compiti.png`, fullPage: true });
 });

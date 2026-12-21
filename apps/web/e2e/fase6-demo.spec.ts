@@ -103,6 +103,7 @@ test("B24 · dimostrazione completa dell'MVP (§7.3), solo da tastiera", async (
   // 2 · Piano proposto e accettato esplicitamente.
   await tab(page, "Oggi");
   await page.getByLabel("Giorno").fill(DAY);
+  await page.getByRole("button", { name: "Modifica", exact: true }).press("Enter"); // Piano UX I3
   await expect(page.getByTestId("candidate")).toHaveCount(1);
   await page.getByLabel("Minuti per Fisica").fill("30");
   await page.getByRole("button", { name: "Proponi il piano" }).press("Enter");

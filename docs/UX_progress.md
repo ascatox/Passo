@@ -8,8 +8,8 @@ iterazione aggiunge qui prove, limiti e la prossima.
 | CR-001, prima consegna (parte di I2, anticipata su richiesta del 21/12) | consegnata | [Rapporto_CR-001.md](Rapporto_CR-001.md) |
 | I1 · Posso interrompermi senza perdere le scelte | consegnata (21/12) | sezione I1 qui sotto |
 | I2 · Dalla prima apertura ai primi compiti | consegnata (21/12) | sezione I2 qui sotto e CR-001 |
-| I3 · Accetto un piano senza compilare un modulo | prossima | — |
-| I4 · Inizia apre il lavoro giusto | da fare | — |
+| I3 · Accetto un piano senza compilare un modulo | consegnata (21/12) | sezione I3 qui sotto |
+| I4 · Inizia apre il lavoro giusto | prossima | — |
 | I5 · Se salto un compito so come recuperarlo | da fare | — |
 | I6 · Acquisizione da fonti diverse (CR-001, seconda consegna) | da fare: allegati, dettatura, AT04 con screenshot, AT06, AT07, AT14 | — |
 
@@ -73,7 +73,7 @@ stessa cosa senza dire quante; durante il caricamento o dopo un errore la pagina
 |---|---|---|
 | Nessun compito e nessuna bozza | «Ancora nessun compito.» | «Aggiungi i compiti» apre il pannello con il campo a fuoco |
 | Solo bozze | «2 bozze aspettano che le controlli.» | «Controlla le bozze (2)» apre Agenda |
-| Compiti confermati | «Hai 3 compiti da organizzare.» | «Vai al piano» porta al modulo (I3 lo sostituirà con un piano pronto) |
+| Compiti confermati | il piano pronto di I3 | «Accetta il piano» (in I2 era «Vai al piano» verso il modulo) |
 | Sessione aperta senza piano attivo | «Stavi facendo …» | «Riprendi» |
 
 Le bozze si contano da `GET /v1/agenda` (da chiarire + da confermare), nessuna API nuova. Il modulo del piano non
@@ -92,4 +92,40 @@ scheda «Ancora nessun compito». Nessun comando per funzioni future.
 **Limiti.** Lo stato «sessione aperta» si vede solo senza piano attivo (con un piano attivo resta la scheda «Ora tocca
 a»). Il conteggio delle bozze è della famiglia, non del solo profilo, come in Agenda.
 
-Prossima iterazione: **I3** (accettare un piano senza compilare un modulo).
+Prossima iterazione: I3 (fatta, sotto).
+
+## I3 · Posso accettare un piano senza compilare un modulo (21/12/2026)
+
+**Problema riprodotto.** Con cinque compiti Oggi apriva un modulo con 15 controlli già valorizzati; «Proponi il piano»
+stava in fondo, fuori dallo schermo su tablet e telefono, e per accettare servivano due passaggi.
+
+**Cosa cambia.**
+- API: `POST /v1/profiles/{id}/plans/{day}/preview` (contratto `PlanPreview`) esegue il planner deterministico
+  esistente senza scrivere nulla. `planning.propose` e l'anteprima condividono lo stesso calcolo (`_compute`), quindi
+  l'impronta (`inputsHash`) dell'anteprima coincide con quella della proposta creata con gli stessi dati.
+- Oggi, con compiti confermati e nessun piano: scheda «Il tuo piano per oggi» con il primo compito, quanti compiti,
+  la durata con le pause, l'ora di fine, «Accetta il piano» e «Modifica». «Modifica» apre le scelte di I1 e «Torna al
+  piano pronto» ricalcola l'anteprima con le scelte nuove.
+- «Accetta il piano» crea la proposta e la accetta solo se la sua impronta è uguale all'anteprima vista; se nel
+  frattempo qualcosa è cambiato mostra la proposta da controllare. Chiavi di idempotenza stabili per la stessa
+  anteprima: doppio clic o nuovo tentativo non duplicano. Nessuna accettazione implicita; dopo, «Inizia».
+- Senza tempo per il giorno: «Imposta il tempo di oggi» apre dalle/alle sul posto e salva un'eccezione solo per quella
+  data, poi torna al piano. Con tempo insufficiente «Resta fuori oggi: …» compare prima della conferma.
+- Un piano attivo non viene mai sostituito da un compito nuovo: la scheda compare solo senza piano attivo né proposta.
+- Narrow: a 390 px la scheda va a capo e nasconde l'iniziale della materia.
+
+**Prove.**
+
+| Prova | Esito | Evidenza |
+|---|---|---|
+| UX05: cinque compiti a 810×1080, 1080×810, 390×844; rettangolo di «Accetta il piano» intero, senza scorrere, nessun elemento sopra, nessuno scorrimento orizzontale né testo tagliato; riepilogo uguale ai blocchi restituiti; axe; nessun piano salvato | ✓ | `e2e/ux-i3-piano.spec.ts`, `ux05-*.png` |
+| UX06: tempo assente → impostato da Oggi; insufficiente → «Resta fuori»; Modifica e ritorno; riapertura senza proposte nuove; rifiuto; doppio clic → un solo piano attivo; compito nuovo non tocca il piano attivo | ✓ | stesso file, `ux06-*.png` |
+| Anteprima senza scritture, ripetibile, uguale alla proposta, 404 per un'altra famiglia, `NO_AVAILABILITY` | ✓ | `test_ux_i3_preview…` in `tests/integration/test_planning.py`; rotta in `test_ti.py` |
+| Riepilogo e durate | ✓ | `src/lib/plan.test.ts` |
+| Regressione: pytest completo, vitest 49, Playwright Chromium 44 + 1 saltato | ✓ | locale |
+
+**Limiti.** Le prove su schermi diversi sono emulazioni Chromium a carattere normale; a 390 px la barra laterale resta
+a sinistra (non c'è una barra in basso). Le priorità si cambiano dal modulo di I1 (inclusione e minuti), non
+trascinando i compiti nella scheda.
+
+Prossima iterazione: **I4** (Inizia apre il lavoro giusto).

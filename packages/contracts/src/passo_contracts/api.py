@@ -550,6 +550,21 @@ class PlanView(ApiModel):
     decided_at: datetime | None
 
 
+class PlanPreview(ApiModel):
+    """Piano UX I3: il piano che il planner proporrebbe, calcolato senza salvare nulla."""
+
+    profile_id: UUID
+    day: date
+    items: list[PlanItemInput]
+    pinned: list[PinnedInput]
+    order: PlanOrder
+    blocks: list[PlanBlock]
+    issues: list[PlanIssue]
+    carry: list[PlanCarry]
+    margin_minutes: int
+    inputs_hash: str = Field(description="Uguale a quello della proposta creata con gli stessi dati")
+
+
 class PlanCandidate(ApiModel):
     commitment_id: UUID
     kind: DraftKind

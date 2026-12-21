@@ -127,6 +127,8 @@ CALLS: list[tuple[str, str, dict | None, dict[str, str]]] = [
     ("GET", "/v1/profiles/{profile_id}/plans/{day}", None, {}),
     ("POST", "/v1/profiles/{profile_id}/plans/{day}/proposals",
      {"items": [{"commitmentId": "{commitment_id}", "minutes": 20}]}, {}),
+    ("POST", "/v1/profiles/{profile_id}/plans/{day}/preview",
+     {"items": [{"commitmentId": "{commitment_id}", "minutes": 20}]}, {}),
     ("POST", "/v1/profiles/{profile_id}/plans/{day}/replan", {"now": "16:00"}, {}),
     ("GET", "/v1/plans/{plan_id}", None, {}),
     ("POST", "/v1/plans/{plan_id}/accept", None, {}),

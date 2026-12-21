@@ -237,3 +237,28 @@ def test_other_household_cannot_see_or_touch_plans(stack: Stack) -> None:
     r = post(stack, b, url, {"items": [{"commitmentId": ids["Storia"], "minutes": 20}]})
     assert r.status_code == 404 and r.json()["code"] == "NOT_FOUND"
     assert stack.api.get(f"/v1/profiles/{PROFILE_B}/plans/{DAY}", headers=b).json()["candidates"] == []
+
+
+def test_ux_i3_preview_writes_nothing_and_matches_the_proposal(stack: Stack) -> None:
+    """Piano UX I3: l'anteprima non salva nulla, si ripete identica e coincide con la proposta poi creata."""
+    h = stack.login()
+    ids = {s: commitment(stack, h, "STUDY", s) for s in ("Matematica", "Fisica", "Storia")}
+    body = {"items": [{"commitmentId": ids[s], "minutes": 25, "splittable": True} for s in ids], "pinned": []}
+    r = stack.api.post(f"{BASE}/preview", json=body, headers=h)
+    assert r.status_code == 422 and r.json()["code"] == "NO_AVAILABILITY"  # «Imposta il tempo di oggi»
+
+    availability(stack, h, [{"weekday": 4, "start": "15:00", "end": "16:00", "kind": "AVAILABLE"}])
+    plans = owner_query(stack.owner_dsn, "SELECT count(*) FROM app.plan")[0][0]
+    first = stack.api.post(f"{BASE}/preview", json=body, headers=h).json()
+    again = stack.api.post(f"{BASE}/preview", json=body, headers=h).json()
+    assert first == again
+    assert owner_query(stack.owner_dsn, "SELECT count(*) FROM app.plan")[0][0] == plans  # nessuna scrittura
+    assert [b["label"] for b in first["blocks"] if b["type"] == "WORK"][0] == "Matematica"
+    assert "Storia" in [c["label"] for c in first["carry"]]  # tempo insufficiente: si vede prima della conferma
+
+    proposal = post(stack, h, f"{BASE}/proposals", body).json()
+    assert proposal["inputsHash"] == first["inputsHash"]
+    assert rows(proposal) == rows(first) and proposal["carry"] == first["carry"]
+
+    b = stack.login("profilo-b")
+    assert stack.api.post(f"{BASE}/preview", json=body, headers=b).status_code == 404  # altra famiglia
