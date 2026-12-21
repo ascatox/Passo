@@ -417,6 +417,57 @@ html[data-text-size="XLARGE"] { font-size: 125%; }
   .profile { margin-left: 0; }
 }
 
+
+/* --- Telefono (fino a 640 px): barra in basso al posto di quella laterale, intestazione compatta ---------
+   Stessi pulsanti e nomi (Oggi, Studio, Aggiungi, Agenda, Materiali, Profilo): cambia solo la disposizione. */
+@media (max-width: 640px) {
+  .shell { flex-direction: column; }
+  .shell-main { padding-bottom: calc(4.75rem + env(safe-area-inset-bottom)); }
+  .sidebar {
+    position: fixed; top: auto; bottom: 0; left: 0; right: 0; z-index: 20; width: auto; height: auto;
+    flex-direction: row; align-items: stretch; gap: 0; overflow: visible;
+    padding: 0.35rem 0.25rem calc(0.35rem + env(safe-area-inset-bottom));
+    box-shadow: 0 -1px 0 var(--line-soft), 0 -6px 18px rgba(25, 36, 66, 0.06);
+  }
+  .sidebar .brand { display: none; }
+  .nav-main { display: contents; }
+  .nav-item { flex: 1 1 0; min-width: 0; padding: 0.3rem 0.1rem; border-radius: 12px; font-size: 0.68rem; gap: 0.1rem; }
+  .nav-icon { width: 24px; height: 24px; }
+  /* Ordine nella barra: Oggi, Studio, Aggiungi al centro, Agenda, Materiali, Profilo. */
+  .nav-main > .nav-item:nth-child(1) { order: 0; }
+  .nav-main > .nav-item:nth-child(2) { order: 1; }
+  .nav-main > .nav-item.add { order: 2; margin-top: 0; }
+  .nav-main > .nav-item:nth-child(3) { order: 3; }
+  .nav-main > .nav-item:nth-child(4) { order: 4; }
+  .sidebar > .nav-item.profile-item { order: 5; margin-top: 0; }
+  .nav-add { width: 44px; height: 32px; border-radius: 12px; }
+  .nav-add svg { width: 22px; height: 22px; }
+  .avatar { width: 28px; height: 28px; font-size: 0.85rem; }
+
+  .app-header { padding: 0.6rem 1rem 0; gap: 0.4rem 0.75rem; }
+  .sim-banner { font-size: 0.72rem; padding: 0.1rem 0.55rem; }
+  .profile { margin-left: auto; font-size: 0.8rem; gap: 0.5rem; }
+  .household { display: none; }
+
+  main.import, main.today, main.study, main.sources, main.profile-screen, main.agenda {
+    padding: 0.5rem 1rem 2rem;
+  }
+  h1 { font-size: 1.6rem; }
+  .card { padding: 1rem 1.1rem; border-radius: 16px; }
+  .page-head { margin-bottom: 0.75rem; }
+  .now-card { padding: 1.1rem 1.2rem; border-radius: 20px; }
+  main.today .now-subject { font-size: 1.5rem; }
+  button.now-start { align-self: stretch; }
+  .stepper { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .stepper { margin-bottom: 0.6rem; }
+  .stepper li { font-size: 0; gap: 0; } /* solo le barre: «Passaggio 1 di 4» e il titolo dicono dove sei */
+  .card.step { padding: 1.1rem 1.2rem; }
+  .step h3 { font-size: 1.35rem; }
+  .step .actions button { flex: 1 1 100%; }
+  .plan-time { min-width: 0; }
+  .draft.expanded { padding: 0.9rem 1rem; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   button { transition: none; }
   button:active:not(:disabled) { transform: none; }
