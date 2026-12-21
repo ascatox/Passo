@@ -161,7 +161,7 @@ test("UX06 · tempo assente e insufficiente, modifica, rifiuto, riapertura, dopp
   // Doppio clic su «Accetta il piano»: un solo piano attivo, nessuna proposta in sospeso.
   await expect(accept(page)).toBeEnabled();
   await accept(page).dblclick();
-  await expect(page.getByRole("heading", { name: "Piano di oggi" })).toBeFocused();
+  await expect(page.getByRole("heading", { name: /^Piano di / })).toBeFocused();
   await expect(page.getByRole("button", { name: /^Inizia/ })).toBeVisible(); // dopo l'accettazione: Inizia
   expect(plans()).toEqual({ ACTIVE: 1, REJECTED: 1 });
   expect(await axe(page)).toEqual([]);

@@ -11,8 +11,8 @@ iterazione aggiunge qui prove, limiti e la prossima.
 | I3 · Accetto un piano senza compilare un modulo | consegnata (21/12) | sezione I3 qui sotto |
 | CR-002 I3.2–I3.5 · Acquisizione reale (P0, anticipata il 21/12) | consegnata (21/12, PR 23) | sezioni CR-002 qui sotto |
 | I4 · Inizia apre il lavoro giusto | consegnata (21/12) | sezione I4 qui sotto |
-| I5 · Se salto un compito so come recuperarlo | prossima | — |
-| I6 · Acquisizione da fonti diverse (CR-001, seconda consegna) | da fare: allegati, dettatura, AT04 con screenshot, AT06, AT07, AT14 | — |
+| I5 · Se salto un compito so come recuperarlo | consegnata (21/12) | sezione I5 qui sotto |
+| I6 · Acquisizione da fonti diverse (CR-001, seconda consegna) | prossima: allegati, dettatura, AT04 con screenshot, AT06, AT07, AT14 | — |
 
 ## CR-001 · prima consegna (21/12/2026)
 
@@ -315,4 +315,42 @@ estende quindi con una modalità esplicita, il **percorso sul libro**.
 ancora: quando ci sarà, avrà la precedenza sul libro. Completare il libro non segna «fatto» il blocco del piano: resta
 «Ho finito» in Oggi (I5 ne tratta il recupero).
 
-Prossima iterazione: **I5** (se salto un compito so come recuperarlo).
+Prossima iterazione: I5 (fatta, sotto).
+
+## I5 · Se salto un compito so come recuperarlo (21/12/2026)
+
+**Problema riprodotto.** Con un unico blocco saltato Oggi diceva «Niente da iniziare adesso» mentre l'attività era
+ancora da fare; il conteggio «attività fatte» contava blocchi (un compito diviso contava due volte); nell'interfaccia
+non c'era un modo per saltare un blocco; un piano di un'altra data si chiamava comunque «Piano di oggi».
+
+**Cosa cambia.**
+- Oggi: «Salta» accanto a «Ho finito» per i blocchi da fare (API esistente, stato `SKIPPED`).
+- Stati per compito (`taskStatus` in `lib/plan.ts`): fatti (tutti i blocchi fatti), da fare, saltati, rinviati (lavoro
+  residuo verso un altro giorno). «Come va» conta i compiti, non i blocchi.
+- Con un compito saltato e nulla da iniziare: «Ti resta Matematica» con «Ripianifica dalle 15:15» e «Decido più
+  tardi». «Decido più tardi» lascia il compito in sospeso («In sospeso: Matematica», Ripianifica sempre a portata).
+  «Hai finito tutto» solo se ogni blocco di lavoro è fatto.
+- «Ripianifica» chiede `POST …/replan` con il nuovo `recoverSkipped: true` (contratto `ReplanRequest`, compatibile):
+  il planner ricolloca anche il lavoro saltato dopo l'ora scelta, mantiene i fissati e mostra «cosa cambia»
+  («Matematica: aggiunta 16:00–16:25») e il lavoro che non ci sta più, con la scadenza. Niente cambia finché non si
+  accetta; senza il flag il comportamento resta quello di prima.
+- Sessione aperta su un altro piano: «Hai un'attività aperta · Matematica» con «Riprendi».
+- Per una data diversa da oggi i titoli usano la data: «Piano di giovedì 17 dicembre 2026», «Per giovedì …».
+
+**Prove.**
+
+| Prova | Esito | Evidenza |
+|---|---|---|
+| UX09 unico blocco saltato: Ti resta, axe, Decido più tardi (piano invariato), Ripianifica con cosa cambia, Rifiuta (piano invariato), poi Accetta e «Inizia Matematica» | ✓ | `e2e/ux-i5-recupero.spec.ts`, `ux09-ti-resta.png`, `ux09-cosa-cambia.png` |
+| UX09 piano misto e compito diviso (metà Fisica non è un compito fatto), tutto completato solo alla fine | ✓ | stesso file |
+| UX09 sessione su altro piano: Riprendi porta allo stesso lavoro | ✓ | stesso file |
+| UX10 40 minuti di ritardo con Dentista fisso: confronto, piano invariato prima della conferma, Rifiuta, poi Accetta; Dentista sempre 16:30–17:00 | ✓ | stesso file, `ux10-ritardo.png` |
+| API: saltato resta saltato; recupero solo su richiesta, come proposta | ✓ | `test_ux_i5…` in `tests/integration/test_planning.py` |
+| Stati per compito | ✓ | `src/lib/plan.test.ts` |
+| Regressione: pytest completo, vitest 51, Playwright Chromium completo | ✓ | locale |
+
+**Limiti.** «Decido più tardi» vale per la scheda del browser (memoria di sessione), non tra dispositivi. «Ripianifica»
+usa l'ora del campo «Ripianifica dalle» (all'apertura l'ora attuale arrotondata a 5 minuti). Un blocco saltato non
+torna mai da solo nel piano di un altro giorno: lo propone il lavoro residuo, come prima.
+
+Prossima iterazione: **I6** (CR-001 seconda consegna).

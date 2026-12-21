@@ -99,7 +99,7 @@ test("B12 · T03 da tastiera: proponi, riordina, rifiuta, accetta, Ho finito, co
   await fillCandidates(page);
   await page.getByRole("button", { name: "Proponi il piano" }).press("Enter");
   await page.getByRole("button", { name: "Accetta il piano" }).press("Enter");
-  await expect(page.getByRole("heading", { name: "Piano di oggi" })).toBeFocused();
+  await expect(page.getByRole("heading", { name: /^Piano di / })).toBeFocused();
   await expect(rows(page, "active-blocks")).toHaveCount(6);
 
   // Matematica finita alle 15:25, Fisica alle 16:15 (20 minuti in più).
@@ -127,7 +127,7 @@ test("B12 · T03 da tastiera: proponi, riordina, rifiuta, accetta, Ho finito, co
   await page.screenshot({ path: `${shotsDir}/b12-cosa-cambia.png`, fullPage: true });
 
   await page.getByRole("button", { name: "Accetta le modifiche" }).press("Enter");
-  await expect(page.getByRole("heading", { name: "Piano di oggi" })).toBeFocused();
+  await expect(page.getByRole("heading", { name: /^Piano di / })).toBeFocused();
   await expect(rows(page, "active-blocks")).toHaveText([
     /15:00–15:25Matematica.*fatto/, /15:25–15:30Pausa.*fatto/, /15:30–16:15Fisica.*fatto/, /16:15–16:20Pausa/,
     /16:20–16:30Storia · 10 minuti/]);

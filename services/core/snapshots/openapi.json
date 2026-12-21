@@ -4769,6 +4769,12 @@
             "format": "time",
             "title": "Now",
             "type": "string"
+          },
+          "recoverSkipped": {
+            "default": false,
+            "description": "Piano UX I5: ricolloca anche i blocchi saltati",
+            "title": "Recoverskipped",
+            "type": "boolean"
           }
         },
         "required": [

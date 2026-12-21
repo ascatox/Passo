@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { PlanBlock } from "../api/types";
-import { carryText, durationLabel, summary, changeText, issueText, itemOrder, move, nowHHMM, reasonText, todayIso } from "./plan";
+import type { PlanBlock, PlanView } from "../api/types";
+import { carryText, durationLabel, summary, taskStatus, changeText, issueText, itemOrder, move, nowHHMM, reasonText, todayIso } from "./plan";
 
 const work = (id: string, extra: Partial<PlanBlock> = {}): PlanBlock => ({
   seq: 1, start: "15:00:00", end: "15:25:00", minutes: 25, type: "WORK", commitmentId: id, label: id, reason: null,
@@ -61,5 +61,24 @@ describe("riepilogo del piano (Piano UX I3)", () => {
     expect(durationLabel(55)).toBe("55 minuti");
     expect(durationLabel(60)).toBe("1 ora");
     expect(durationLabel(125)).toBe("2 ore e 5 minuti");
+  });
+});
+
+describe("stato dei compiti (Piano UX I5)", () => {
+  const b = (seq: number, id: string, state: PlanBlock["state"]): PlanBlock => ({
+    seq, type: "WORK", start: "15:00:00", end: "15:25:00", minutes: 25, commitmentId: id, label: id, reason: null,
+    deadline: null, state, actualStart: null, actualEnd: null,
+  });
+  const plan = (blocks: PlanBlock[], carry: PlanView["carry"] = []) => ({ blocks, carry }) as unknown as PlanView;
+
+  it("un compito diviso in blocchi conta una volta", () => {
+    const t = taskStatus(plan([b(1, "Fisica", "DONE"), b(2, "Fisica", "PENDING"), b(3, "Storia", "DONE")]));
+    expect(t).toMatchObject({ total: 2, done: ["Storia"], open: ["Fisica"], skipped: [] });
+  });
+
+  it("distingue saltati e rinviati; «fatto» solo se tutti i blocchi lo sono", () => {
+    const t = taskStatus(plan([b(1, "Matematica", "SKIPPED"), b(2, "Fisica", "DONE"), b(3, "Fisica", "SKIPPED")],
+      [{ commitmentId: "x", label: "Inglese", minutes: 25, deadline: null, suggestedDay: null }]));
+    expect(t).toMatchObject({ total: 2, done: [], skipped: ["Matematica", "Fisica"], postponed: ["Inglese"] });
   });
 });
