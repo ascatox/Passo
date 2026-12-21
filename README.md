@@ -1,88 +1,143 @@
-# Passo
+<p align="center">
+  <img src="apps/web/public/passo.svg" width="80" height="80" alt="">
+</p>
 
-Assistente allo studio per ragazzi di 11–19 anni. Questo repository contiene lo **Sprint 1**
-(importazione e conferma delle consegne su campioni sintetici) e la **Fase 2** (login con Supabase Auth
-locale e isolamento tra famiglie, profilo e disponibilità, agenda con conflitti tra fonti, ritagli di
-evidenza) e la **Fase 3** (planner deterministico del giorno, vista Oggi con piano accettato esplicitamente,
-riordino, rifiuto e ripianificazione dopo un ritardo) e la **Fase 4** (studio guidato a passaggi con aiuti curati,
-pausa e ripresa anche senza rete, riepilogo selettivo) e la **Fase 5** (materiali sintetici caricati e verificati,
-indizio con fonte citata o rifiuto senza evidenza, eliminazione completa) e la **Fase 6a** (verifiche di accessibilità su
-tutte le schermate, 20 casi di valutazione con `make eval`, adattatore Anthropic spento finché non c'è un tetto di spesa,
-prova generale della demo). In locale tutto gira con estrazione in **replay**: nessuna chiamata a servizi AI a pagamento,
-nessuna risorsa cloud. La **Fase 6b** aggiunge lo staging su Render e Supabase ([`render.yaml`](render.yaml),
-[`docs/Staging_Render.md`](docs/Staging_Render.md)) e la misura su un modello vero con tetto di spesa
-([`docs/Valutazione_modello.md`](docs/Valutazione_modello.md)): entrambi si attivano solo con chiavi e account che
-non sono nel repository.
+<h1 align="center">Passo</h1>
 
-Documenti di progetto in [`docs/`](docs/) (architettura, sprint, contratti, demo, roadmap, revisione)
-e in [`design/Guida.md`](design/Guida.md). Rapporti di consegna:
-[`docs/Rapporto_Sprint_1.md`](docs/Rapporto_Sprint_1.md), [`docs/Rapporto_Fase_2.md`](docs/Rapporto_Fase_2.md) e
-[`docs/Rapporto_Fase_3.md`](docs/Rapporto_Fase_3.md), [`docs/Rapporto_Fase_4.md`](docs/Rapporto_Fase_4.md) e
-[`docs/Rapporto_Fase_5.md`](docs/Rapporto_Fase_5.md), [`docs/Rapporto_Fase_6a.md`](docs/Rapporto_Fase_6a.md).
+<p align="center">
+  <strong>Da dove comincio? E se mi fermo, da dove riparto?</strong><br>
+  Un assistente per organizzare i compiti e studiare un passo alla volta, dagli 11 ai 19 anni.
+</p>
 
-## Avvio rapido
+<p align="center">
+  <a href="#prova-passo-in-locale">Avvio rapido</a> ·
+  <a href="#la-prima-prova">Demo guidata</a> ·
+  <a href="#architettura">Architettura</a> ·
+  <a href="#documentazione">Documentazione</a>
+</p>
 
-Prerequisiti: Docker con Compose v2 e `make`. Per test e controlli anche [uv](https://docs.astral.sh/uv/) e Node 22.
+## Un pomeriggio con Passo
+
+Sul registro c’è una verifica di fisica per il 15 dicembre. Nella stessa comunicazione ci sono anche gli esercizi 31 e 32. Per quando? Il docente deve ancora dirlo.
+
+Passo separa le due consegne e mostra allo studente cosa può già confermare.
+
+| Materia | Attività | Scadenza | Cosa fare |
+| --- | --- | --- | --- |
+| Fisica | Verifica sulla dinamica · pp. 125–148 | 15 dicembre | Conferma in agenda |
+| Fisica | Esercizi 31 e 32 | Da comunicare | Lascia in bozza |
+
+La data della verifica resta associata solo alla verifica. Lo studente può confrontare le bozze con l’originale, correggerle e decidere cosa entra in agenda.
+
+**E quando cambia il programma?** Se l’allenamento finisce tardi, lo studente può vedere come cambierebbe il piano prima di accettarlo. Se interrompe un esercizio guidato, può riprenderlo dal passaggio raggiunto.
+
+> **Stato del progetto** · Prototipo in sviluppo. La demo locale usa solo dati sintetici e risposte AI preregistrate (*replay*). Si può provare senza chiavi API, servizi cloud o chiamate a pagamento. Usa esclusivamente i materiali di prova.
+
+## Come funziona
+
+| Vista | Domanda dello studente | Cosa offre Passo |
+| --- | --- | --- |
+| **Agenda** | «Quale data è giusta?» | Confronto tra fonti, segnalazione dei conflitti e conferma delle attività. |
+| **Oggi** | «Cosa riesco a fare prima di uscire?» | Un piano modificabile con blocchi di lavoro, pause e impegni fissi. |
+| **Studio** | «Mi sono bloccato. Come vado avanti?» | Esercizi a passaggi, indizi, formulario e ripresa della sessione anche senza rete per i contenuti già disponibili. |
+| **Materiali** | «Dove lo trovo negli appunti?» | Indizi con riferimento alla fonte. Se manca un riscontro, Passo lo segnala. |
+
+## Prova Passo in locale
+
+Servono Git, Docker con Compose v2 e Make. Dalla radice di un clone esistente puoi partire da `make up`.
 
 ```bash
-make up        # db (supabase/postgres con pgmq), auth (Supabase Auth), core, ai, worker, web
-make migrate   # Alembic
-make seed      # famiglie e profili di prova, catalogo sintetico, account in Supabase Auth (ripetibile)
-open http://localhost:5173
+git clone https://github.com/ascatox/Passo.git
+cd Passo
+make up
+make migrate
+make seed
 ```
 
-Accesso con gli account di prova creati da `make seed` (solo locale, dominio riservato `passo.test`):
+Apri [localhost:5173](http://localhost:5173) e accedi con **`profilo-a@passo.test`** e password **`passo-locale-2026`**.
 
-| Account | Password | Famiglia | Profilo studente |
-|---|---|---|---|
-| `profilo-a@passo.test` | `passo-locale-2026` | Famiglia di prova 1 | Profilo A |
-| `profilo-b@passo.test` | `passo-locale-2026` | Famiglia di prova 2 | Profilo B |
+### La prima prova
 
-La password si cambia con `PASSO_DEMO_PASSWORD` in `.env` (poi `make seed`). Le registrazioni sono disattivate.
+1. Apri **Aggiungi**, scegli **Assistita** e apri **Esempio A**.
+2. Confronta le due bozze con l’originale. Correggi il titolo della verifica in *Dinamica da ripassare*.
+3. Conferma solo la verifica e lascia gli esercizi da chiarire. Termina la prova e apri **Agenda**.
+4. Importa di nuovo lo stesso esempio. Controlla che il titolo corretto sia rimasto e che la verifica compaia una volta sola.
 
-I servizi partono anche prima della migrazione: `/readyz` del core risponde 503 e il worker non
-elabora job finché lo schema non esiste.
+Per provare un conflitto, apri **Esempio A bis**. La stessa verifica compare con una data diversa. Per fermare i servizi conservando i dati locali, esegui `make down`.
 
-| Comando | Cosa fa |
-|---|---|
-| `make test` | Test Python (unitari e di integrazione su un database effimero `passo_test`) e unit test web |
-| `make e2e` | Playwright sullo stack avviato |
-| `make check` | Ruff, snapshot dei contratti, tipi TypeScript |
-| `make eval` | Valutazione di estrazione e indizi su 20 casi sintetici con il replay (verifica l'harness, nessuna spesa). Report in `var/eval/` |
-| `make contracts` | Rigenera snapshot dei contratti, OpenAPI e codici d'errore del web dopo una modifica voluta |
-| `make demo-fault FAULT=TIMEOUT CASE=case_7f3a ATTEMPT=1` | Guasto simulato nel replay (solo `PASSO_ENV=local/test`) |
-| `make demo-fault-clear` | Rimuove i guasti simulati |
-| `make reset-trials HOUSEHOLD=fam-1` | Azzera prove, bozze, agenda, conflitti e job di una famiglia, lasciando il seed |
-| `make ipad` | Interfaccia su HTTPS in rete locale per Safari su iPad (contesto sicuro) |
-| `make ipad-offline` | Build con service worker su HTTPS in rete locale, per provare la riapertura senza rete su iPad |
-| `make c1` | Misura C1 da zero (distrugge il volume locale del database) |
+<details>
+<summary>Account di prova, catalogo e avvio dei servizi</summary>
 
-## Struttura
+`make seed` è ripetibile. Crea due famiglie separate su Supabase Auth locale. Gli account usano il dominio riservato `passo.test` e la stessa password di prova. Per cambiarla imposta `PASSO_DEMO_PASSWORD` in `.env` e ripeti `make seed`. Le registrazioni sono disattivate.
 
-```
-apps/web            React + Vite: accesso, viste Importa (manuale e assistita, ritagli), Agenda, Oggi, Studio, Materiali e Profilo
-                    Service worker (solo nella build) e IndexedDB per lo studio senza rete (Fase 4)
-services/core       FastAPI: API pubblica /v1 (porta 8000) e API interna per il worker (porta 8001, mai pubblicata)
-                    Identità da token Supabase, profilo e disponibilità, agenda e conflitti (Fase 2), piani (Fase 3)
-                    Sessioni di studio, eventi idempotenti, riepiloghi (Fase 4); contenuti curati in passo_core/content
-                    Fonti caricate e verificate, ricerca testuale Postgres, indizio con fonte, eliminazione (Fase 5)
-                    Planner e sessione di studio puri e deterministici in passo_core.domain (nessuna AI)
-services/ai         FastAPI privato: estrazione e indizi in replay, scenari di guasto da configurazione
-services/worker     Consegna dei job da pgmq, tentativi, retry; nessun accesso alle tabelle di famiglia
-packages/contracts  Modelli Pydantic, enum ErrorCode, snapshot degli schemi
-db                  Migrazioni Alembic (unica autorità), seed e reset
-synthetic           Catalogo chiuso: PNG, trascrizioni, replay con riquadri misurati, valori attesi per lo scorer
-tests/integration   Test di integrazione (TI01–TI08, permessi, import, guasti, cadute, conferme, prove, agenda, profilo, piani, studio)
-```
+| Account locale | Famiglia | Profilo |
+| --- | --- | --- |
+| `profilo-a@passo.test` | Famiglia di prova 1 · `fam-1` | Profilo A |
+| `profilo-b@passo.test` | Famiglia di prova 2 · `fam-2` | Profilo B |
 
-## Profili e dati
+Il catalogo contiene Esempio A (`case_7f3a`), A bis (`case_9d4e`, conflitto T09) e B (`case_c21b`, utile per la prova manuale).
 
-Solo dati sintetici. Famiglie `fam-1` e `fam-2` («Famiglia di prova 1/2»), profili «Profilo A» e
-«Profilo B», esempi con ID opachi `case_7f3a` («Esempio A»), `case_9d4e` («Esempio A bis»: la stessa
-verifica con un'altra data, per il conflitto T09) e `case_c21b` («Esempio B»).
+Prima di `make migrate` i servizi possono essere avviati, ma `/readyz` del core risponde 503 e il worker attende lo schema. Controlla lo stato con `make ps` e i log con `make logs`.
 
-L'identità è un access token di **Supabase Auth locale** (GoTrue, la stessa immagine della Supabase CLI, in
-compose sullo stesso Postgres). Il core verifica firma, `aud`, `iss`, `exp` e `role = authenticated`, poi legge
-la membership a ogni richiesta: la famiglia non viene mai dal client e una revoca vale alla richiesta
-successiva. `POST /dev/login` dello Sprint 1 non esiste più. `make test` esegue anche i test di login reale se
-Supabase Auth risponde su `127.0.0.1:9999` (con `make up`), altrimenti li salta e lo dice.
+</details>
+
+## Architettura
+
+**Il piano e la progressione dello studio seguono regole deterministiche.** L’AI interviene nell’estrazione delle consegne e nella produzione di indizi. Questo permette di verificare separatamente il comportamento del planner e la qualità delle risposte del modello.
+
+| Componente | Responsabilità |
+| --- | --- |
+| [Web](apps/web/) | React, TypeScript e Vite. IndexedDB e service worker nella build per la ripresa offline. |
+| [Core](services/core/) | FastAPI. Agenda, profili, planner, sessioni, eventi idempotenti e ricerca testuale PostgreSQL sulle fonti. API pubblica `/v1` sulla porta 8000 e API interna per il worker sulla 8001. |
+| [Worker](services/worker/) | Elabora i job dalla coda pgmq e gestisce i tentativi successivi senza accedere alle tabelle delle famiglie. |
+| [AI](services/ai/) | Servizio FastAPI privato per estrazione, indizi e simulazione dei guasti. |
+| [Contratti](packages/contracts/) | Modelli Pydantic, codici di errore e snapshot degli schemi. |
+| [Database](db/) | PostgreSQL, migrazioni Alembic, dati iniziali e reset. |
+| [Dati sintetici](synthetic/) | Documenti, trascrizioni, risposte registrate e risultati attesi per le valutazioni. |
+
+**Isolamento tra famiglie.** Il core verifica il token di Supabase Auth e controlla a ogni richiesta a quale famiglia appartiene l’utente. La famiglia viene ricavata sul server. Una revoca ha effetto dalla richiesta successiva.
+
+## Test e valutazione
+
+Per i controlli di sviluppo servono anche [uv](https://docs.astral.sh/uv/) e Node.js 22. Per le prove end-to-end avvia prima lo stack con migrazioni e dati di prova.
+
+| Comando | Verifica |
+| --- | --- |
+| `make check` | Ruff, snapshot dei contratti e tipi TypeScript |
+| `make test` | Test Python, [integrazione](tests/integration/) su database effimero `passo_test` e test unitari web |
+| `make e2e` | Percorsi utente con Playwright |
+| `make eval` | Estrazione e indizi su 20 casi sintetici in replay. Rapporti in `var/eval/` |
+
+Il replay rende ripetibili le prove. Per misurare l’accuratezza di un modello reale segui la [procedura di valutazione con limite di spesa](docs/Valutazione_modello.md). I test di login reale vengono saltati con avviso se Supabase Auth locale non risponde su `127.0.0.1:9999`.
+
+<details>
+<summary>Prove su iPad, simulazione dei guasti e manutenzione</summary>
+
+| Comando | Effetto |
+| --- | --- |
+| `make ipad` | Avvia l’interfaccia in HTTPS sulla rete locale per Safari su iPad. |
+| `make ipad-offline` | Prepara la build con service worker per provare la riapertura di Studio senza rete. |
+| `make demo-fault FAULT=TIMEOUT CASE=case_7f3a ATTEMPT=1` | Simula un timeout nel replay locale o di test. |
+| `make demo-fault-clear` | Rimuove i guasti simulati. |
+| `make contracts` | Rigenera gli snapshot, OpenAPI e i codici di errore dopo una modifica intenzionale. |
+| `make reset-trials HOUSEHOLD=fam-1` | **Cancella** prove, bozze, impegni, piani e sessioni della famiglia indicata, mantenendo i dati iniziali. |
+| `make c1` | **Elimina il volume locale del database** e misura l’avvio da zero. |
+
+</details>
+
+## Documentazione
+
+- [Protocollo della demo](docs/Demo.md) · [Guida all’interfaccia](design/Guida.md) · [Tutti i documenti di progetto](docs/)
+- [Staging su Render e Supabase](docs/Staging_Render.md) · [Configurazione Render](render.yaml) · [Valutazione del modello](docs/Valutazione_modello.md)
+
+<details>
+<summary>Rapporti di sviluppo per fase</summary>
+
+1. [Importazione e conferma delle consegne](docs/Rapporto_Sprint_1.md)
+2. [Identità, profili e agenda](docs/Rapporto_Fase_2.md)
+3. [Pianificazione della giornata](docs/Rapporto_Fase_3.md)
+4. [Studio guidato e ripresa offline](docs/Rapporto_Fase_4.md)
+5. [Materiali e indizi con fonti](docs/Rapporto_Fase_5.md)
+6. [Accessibilità, valutazione e prova generale della demo](docs/Rapporto_Fase_6a.md)
+
+</details>
