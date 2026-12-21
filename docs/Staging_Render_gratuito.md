@@ -23,8 +23,24 @@ un servizio sempre acceso. Supabase Free va in pausa dopo una settimana senza at
 
 ## 1. Supabase e database
 
-Come nei passi 1 e 2 di `docs/Staging_Render.md`, con in più `PASSO_AI_DB_PASSWORD` nel `.env.staging`
-(`openssl rand -hex 24`). Poi dal Mac:
+Senza Mac (anche da iPad): il container prepara da solo il database al primo avvio se trova
+`PASSO_MIGRATION_DATABASE_URL`, la stringa dell'utente `postgres` di Supabase via Session pooler:
+
+```
+PASSO_MIGRATION_DATABASE_URL=postgresql://postgres.<ref>:<password del database>@<host-pooler>:5432/postgres
+PASSO_DEMO_PASSWORD=<password degli account sintetici>
+```
+
+All'avvio esegue, in modo ripetibile: migrazioni, creazione dei ruoli `passo_core`, `passo_worker`, `passo_ai` con
+le password prese dalle stringhe `PASSO_*_DATABASE_URL`, bucket privato `sources`, dati sintetici e account
+sintetici in Supabase Auth. Nel log di Render cerca `bootstrap staging: completato`. Poi **togli**
+`PASSO_MIGRATION_DATABASE_URL` da Render: la password dell'amministratore non deve restare nel servizio.
+Rimettila solo quando servono nuove migrazioni.
+
+Se i ruoli non esistono, ogni connessione dei servizi fallisce e dopo troppi tentativi il pooler di Supabase blocca
+per qualche minuto anche i login giusti (`ECIRCUITBREAKER`): sospendi il servizio, aspetta, poi riattivalo.
+
+In alternativa dal Mac, come nei passi 1 e 2 di `docs/Staging_Render.md` (con in più `PASSO_AI_DB_PASSWORD`):
 
 ```bash
 make staging-migrate
