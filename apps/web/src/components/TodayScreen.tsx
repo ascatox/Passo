@@ -7,12 +7,16 @@ import {
   blockTitle, carryText, changeText, hhmm, issueText, itemOrder, minutesLabel, move, nowHHMM, reasonText, span,
   STATE_LABEL, todayIso,
 } from "../lib/plan";
+import {
+  clearPlanDraft, defaultChoice, droppedText, loadPlanDraft, type PlanChoice, planDraftKey, restore, savePlanDraft,
+  toDraft,
+} from "../lib/planDraft";
 import { Announcer } from "./Announcer";
 import type { StartContext } from "./StudyScreen";
 
 const DAY_KEY = "passo.today.day";
 
-interface Choice { include: boolean; minutes: number; splittable: boolean }
+type Choice = PlanChoice;
 interface PinRow { key: number; label: string; start: string; end: string }
 
 let pinKey = 0;
@@ -140,7 +144,8 @@ function TodayOverview({ plan, studyBlock, resume, busy, onStart }: {
 }
 
 /** Oggi (B12, RF04–RF06): proposta, riordino, conferma esplicita, «Ho finito» e ripianificazione. */
-export function TodayScreen({ profileId, alias, onStudy, onAdd }: {
+export function TodayScreen({ userId, profileId, alias, onStudy, onAdd }: {
+  userId: string;
   profileId: string;
   alias?: string;
   onStudy: (ctx: StartContext | null) => void;
@@ -158,6 +163,11 @@ export function TodayScreen({ profileId, alias, onStudy, onAdd }: {
   const [doneAt, setDoneAt] = useState("");
   const [replanAt, setReplanAt] = useState(() => nowHHMM());
   const [openSession, setOpenSession] = useState<SessionView | null>(null);
+  // I1: scelte del piano in preparazione conservate per utente, profilo e giorno (lib/planDraft.ts).
+  const [dirty, setDirty] = useState(false);
+  const [restored, setRestored] = useState<string | null>(null);
+  const restoredFor = useRef<string | null>(null);
+  const draftKey = planDraftKey(userId, profileId, day);
   const focusNext = useRef<string | null>(null);
   const currentDay = useRef(day);
   currentDay.current = day;
@@ -174,23 +184,61 @@ export function TodayScreen({ profileId, alias, onStudy, onAdd }: {
       setOpenSession(open[0] ?? null);
       const known = new Map<string, PlanItemInput>(
         [...(d.active?.items ?? []), ...(d.proposal?.items ?? [])].map((i) => [i.commitmentId, i]));
-      setChoices((prev) => Object.fromEntries(d.candidates.map((c) => [c.commitmentId, prev[c.commitmentId] ?? {
-        include: true,
-        minutes: known.get(c.commitmentId)?.minutes ?? c.suggestedMinutes,
-        splittable: known.get(c.commitmentId)?.splittable ?? true,
-      }])));
+      const fallback = (c: PlanCandidate) => defaultChoice(c, known.get(c.commitmentId));
+      const key = planDraftKey(userId, profileId, d.day);
+      if (restoredFor.current !== key) {
+        // Prima lettura del giorno: si riprendono le scelte salvate ancora valide (stesso impegno, stessa versione).
+        restoredFor.current = key;
+        const r = restore(loadPlanDraft(key), d.candidates, fallback);
+        setChoices(r.choices);
+        if (r.found) {
+          setPinned(r.pinned.map((p) => ({ ...p, key: ++pinKey })));
+          setEditing(r.editing);
+          setDirty(true);
+          setRestored([d.candidates.length > 0 || r.pinned.length > 0 ? "Ho ripreso le scelte che stavi preparando." : "",
+            droppedText(r.dropped)].filter(Boolean).join(" ") || null);
+        }
+      } else {
+        setChoices((prev) => Object.fromEntries(d.candidates.map((c) => [c.commitmentId, prev[c.commitmentId] ?? fallback(c)])));
+      }
     } catch (err) {
       if (day === currentDay.current) setMessage(errorText(err));
     }
-  }, [profileId, day]);
+  }, [userId, profileId, day]);
 
   useEffect(() => {
     setData(null);
     setChoices({});
     setPinned([]);
     setEditing(false);
+    setDirty(false);
+    setRestored(null);
+    restoredFor.current = null;
     void load();
   }, [load]);
+
+  // Ogni scelta dello studente si salva subito: cambiare schermata non la perde.
+  useEffect(() => {
+    if (!dirty || !data || data.day !== day || restoredFor.current !== draftKey) return;
+    savePlanDraft(draftKey, toDraft(choices, data.candidates,
+      pinned.map(({ label, start, end }) => ({ label, start, end })), editing));
+  }, [dirty, data, day, draftKey, choices, pinned, editing]);
+
+  function forget() {
+    clearPlanDraft(draftKey);
+    setDirty(false);
+    setRestored(null);
+  }
+
+  function startOver() {
+    if (!data) return;
+    forget();
+    const known = new Map<string, PlanItemInput>((data.active?.items ?? []).map((i) => [i.commitmentId, i]));
+    setChoices(Object.fromEntries(data.candidates.map((c) => [c.commitmentId, defaultChoice(c, known.get(c.commitmentId))])));
+    setPinned([]);
+    setAnnounce("Scelte annullate: il piano riparte dai valori proposti.");
+    focusNext.current = "form-title";
+  }
 
   // Focus dopo un'azione: sull'elemento indicato appena esiste ed è attivo (dopo il ricaricamento).
   useEffect(() => {
@@ -217,6 +265,11 @@ export function TodayScreen({ profileId, alias, onStudy, onAdd }: {
     } finally {
       setBusy(false);
     }
+  }
+
+  function editPins(fn: (rs: PinRow[]) => PinRow[]) {
+    setDirty(true);
+    setPinned(fn);
   }
 
   function chooseDay(v: string) {
@@ -266,6 +319,7 @@ export function TodayScreen({ profileId, alias, onStudy, onAdd }: {
 
   const accept = (p: PlanView) => act(async () => {
     await api<PlanView>(`/v1/plans/${p.id}/accept`, { method: "POST", idempotencyKey: newKey() });
+    forget(); // piano accettato: la bozza ha fatto il suo lavoro
     return p.kind === "REPLAN" ? "Modifiche accettate. Il piano è aggiornato." : "Piano accettato.";
   }, "active-title");
 
@@ -420,7 +474,7 @@ export function TodayScreen({ profileId, alias, onStudy, onAdd }: {
                 </button>
               </div>
               {!editing && (
-                <button type="button" className="link-button" onClick={() => setEditing(true)}>
+                <button type="button" className="link-button" onClick={() => { setEditing(true); setDirty(true); }}>
                   Rifai il piano del giorno
                 </button>
               )}
@@ -431,7 +485,8 @@ export function TodayScreen({ profileId, alias, onStudy, onAdd }: {
 
       {showForm && data && (
         <form className="card" aria-labelledby="form-title" onSubmit={submitForm} data-testid="plan-form">
-          <h2 id="form-title">{active ? "Nuovo piano del giorno" : "Prepara il piano"}</h2>
+          <h2 id="form-title" tabIndex={-1}>{active ? "Nuovo piano del giorno" : "Prepara il piano"}</h2>
+          {restored && <p className="hint plan-restored" data-testid="plan-restored">{restored}</p>}
           {data.candidates.length === 0 ? (
             <p>Nessuna attività da pianificare. Conferma prima qualcosa in Agenda.</p>
           ) : (
@@ -442,7 +497,10 @@ export function TodayScreen({ profileId, alias, onStudy, onAdd }: {
                   const ch = choices[c.commitmentId];
                   if (!ch) return null;
                   const id = c.commitmentId;
-                  const set = (patch: Partial<Choice>) => setChoices((s) => ({ ...s, [id]: { ...s[id], ...patch } }));
+                  const set = (patch: Partial<Choice>) => {
+                    setDirty(true);
+                    setChoices((s) => ({ ...s, [id]: { ...s[id], ...patch } }));
+                  };
                   return (
                     <li key={id} className="plan-candidate" data-testid="candidate">
                       <label className="check">
@@ -477,20 +535,20 @@ export function TodayScreen({ profileId, alias, onStudy, onAdd }: {
                 <div className="field">
                   <label htmlFor={`pin-label-${p.key}`}>Che cosa<span className="sr-only"> (fissato {i + 1})</span></label>
                   <input id={`pin-label-${p.key}`} value={p.label} maxLength={40}
-                    onChange={(e) => setPinned((rs) => rs.map((r) => r.key === p.key ? { ...r, label: e.target.value } : r))} />
+                    onChange={(e) => editPins((rs) => rs.map((r) => r.key === p.key ? { ...r, label: e.target.value } : r))} />
                 </div>
                 <div className="field">
                   <label htmlFor={`pin-start-${p.key}`}>Dalle<span className="sr-only"> (fissato {i + 1})</span></label>
                   <input id={`pin-start-${p.key}`} type="time" step={300} value={p.start}
-                    onChange={(e) => setPinned((rs) => rs.map((r) => r.key === p.key ? { ...r, start: e.target.value } : r))} />
+                    onChange={(e) => editPins((rs) => rs.map((r) => r.key === p.key ? { ...r, start: e.target.value } : r))} />
                 </div>
                 <div className="field">
                   <label htmlFor={`pin-end-${p.key}`}>Alle<span className="sr-only"> (fissato {i + 1})</span></label>
                   <input id={`pin-end-${p.key}`} type="time" step={300} value={p.end}
-                    onChange={(e) => setPinned((rs) => rs.map((r) => r.key === p.key ? { ...r, end: e.target.value } : r))} />
+                    onChange={(e) => editPins((rs) => rs.map((r) => r.key === p.key ? { ...r, end: e.target.value } : r))} />
                 </div>
                 <button type="button" className="link-button"
-                  onClick={() => setPinned((rs) => rs.filter((r) => r.key !== p.key))}>
+                  onClick={() => editPins((rs) => rs.filter((r) => r.key !== p.key))}>
                   Rimuovi<span className="sr-only"> il fissato {i + 1}</span>
                 </button>
               </div>
@@ -498,7 +556,7 @@ export function TodayScreen({ profileId, alias, onStudy, onAdd }: {
             <button type="button" className="secondary small"
               onClick={() => {
                 const key = ++pinKey;
-                setPinned((rs) => [...rs, { key, label: "", start: "", end: "" }]);
+                editPins((rs) => [...rs, { key, label: "", start: "", end: "" }]);
                 focusNext.current = `pin-label-${key}`;
               }}>Aggiungi un blocco fissato</button>
           </fieldset>
@@ -506,7 +564,12 @@ export function TodayScreen({ profileId, alias, onStudy, onAdd }: {
             <button type="submit" className="primary" disabled={busy || data.availability.length === 0}>
               Proponi il piano
             </button>
-            {active && <button type="button" className="link-button" onClick={() => setEditing(false)}>Annulla</button>}
+            {dirty && (
+              <button type="button" className="link-button" data-testid="plan-start-over" onClick={startOver}>
+                Ricomincia
+              </button>
+            )}
+            {active && <button type="button" className="link-button" onClick={() => { setEditing(false); forget(); }}>Annulla</button>}
           </div>
         </form>
       )}

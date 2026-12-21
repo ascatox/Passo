@@ -558,6 +558,7 @@ class PlanCandidate(ApiModel):
     due: Due
     deadline: date | None = Field(description="Entro quando va fatto: preparazione o giorno prima della consegna")
     suggested_minutes: int
+    version: int = Field(1, description="Versione dell'impegno: una scelta salvata vale solo per questa")
 
 
 class PlanDay(ApiModel):

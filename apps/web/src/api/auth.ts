@@ -4,6 +4,7 @@
  * Il core riceve soltanto l'access token: la famiglia la decide il server dalla membership.
  */
 import { clearAllDrafts } from "../lib/draftStash";
+import { clearAllPlanDrafts } from "../lib/planDraft";
 import { lockAll } from "../lib/pinLock";
 
 export interface AuthSession {
@@ -111,6 +112,7 @@ export async function signOut(): Promise<void> {
   const s = currentSession();
   store(null);
   clearAllDrafts();
+  clearAllPlanDrafts();
   lockAll();
   if (!s) return;
   // Chiude la sessione anche sul server (revoca del refresh token). L'access token scade da solo.

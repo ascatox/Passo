@@ -3364,6 +3364,12 @@
           "title": {
             "title": "Title",
             "type": "string"
+          },
+          "version": {
+            "default": 1,
+            "description": "Versione dell'impegno: una scelta salvata vale solo per questa",
+            "title": "Version",
+            "type": "integer"
           }
         },
         "required": [

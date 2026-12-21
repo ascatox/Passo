@@ -187,6 +187,13 @@ def test_at05_move_one_and_two_candidates(stack: Stack) -> None:
     h = stack.login()
     confirm(stack, h, start(stack, h, "Martedì verifica di chimica sull'atomo"))
     c = agenda(stack, h)["items"][0]["commitment"]
+    pid = stack.api.get("/v1/me", headers=h).json()["profiles"][0]["id"]
+
+    def candidate_version() -> int:
+        day = stack.api.get(f"/v1/profiles/{pid}/plans/2026-12-14", headers=h).json()
+        return next(x["version"] for x in day["candidates"] if x["commitmentId"] == c["id"])
+
+    before = candidate_version()
     cap = start(stack, h, "La prof ha spostato la verifica di chimica a giovedì.")
     assert rows(cap) == [("MOVE", "READY", "Chimica", "Verifica sull'atomo", "2026-12-17")]
     move = cap["items"][0]
@@ -197,6 +204,8 @@ def test_at05_move_one_and_two_candidates(stack: Stack) -> None:
     moved = agenda(stack, h)["items"][0]
     assert moved["commitment"]["id"] == c["id"] and moved["commitment"]["due"]["date"] == "2026-12-17"
     assert moved["preparation"]["deadline"] == "2026-12-16"
+    # Piano UX I1: la versione del candidato cambia, una scelta di piano salvata prima non vale più.
+    assert candidate_version() > before
 
     confirm(stack, h, start(stack, h, "Venerdì verifica di chimica sui legami"))
     cap = start(stack, h, "La prof ha spostato la verifica di chimica a giovedì.")
