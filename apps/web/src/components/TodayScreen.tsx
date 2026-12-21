@@ -44,6 +44,7 @@ function BlockList({ plan, testId, children }: {
         return (
           <li key={b.seq} className={`plan-block ${b.type.toLowerCase()} ${b.state.toLowerCase()}`}
             data-testid="plan-block">
+            <span className="plan-dot" aria-hidden="true" />
             <span className="plan-time">{span(b)}</span>
             <span className="plan-what">
               <strong>{blockTitle(b)}</strong> · {minutesLabel(b.minutes)}
@@ -79,8 +80,71 @@ function Residual({ plan }: { plan: PlanView }) {
   );
 }
 
+/** In cima a Oggi: una sola cosa da fare adesso (RF06) e quanto della giornata è già fatto. */
+function TodayOverview({ plan, studyBlock, resume, busy, onStart }: {
+  plan: PlanView;
+  studyBlock: PlanBlock | null;
+  resume: boolean;
+  busy: boolean;
+  onStart: (b: PlanBlock) => void;
+}) {
+  const work = plan.blocks.filter((b) => b.type === "WORK");
+  const done = work.filter((b) => b.state === "DONE").length;
+  const left = work.filter((b) => b.state !== "DONE").map((b) => b.label ?? "Attività");
+  const remaining = [...new Set(left)];
+  const share = work.length === 0 ? 0 : done / work.length;
+  const C = 2 * Math.PI * 15;
+  return (
+    <div className="overview">
+      {studyBlock ? (
+        <section className="now-card" aria-labelledby="now-title">
+          <p className="now-kicker" id="now-title">{resume ? "Stavi facendo" : "Ora tocca a"}</p>
+          <div className="now-what">
+            <span className="subject-badge" aria-hidden="true">{(studyBlock.label ?? "A").charAt(0)}</span>
+            <div>
+              <h2 className="now-subject">{studyBlock.label ?? "Attività"}</h2>
+              <p className="now-when">{minutesLabel(studyBlock.minutes)} · {span(studyBlock)}</p>
+            </div>
+          </div>
+          <button type="button" className="now-start" disabled={busy} onClick={() => onStart(studyBlock)}>
+            {resume ? "Riprendi" : "Inizia"}<span className="sr-only"> {studyBlock.label}</span>
+          </button>
+        </section>
+      ) : (
+        <section className="now-card calm" aria-labelledby="now-title">
+          <p className="now-kicker" id="now-title">Per oggi</p>
+          <h2 className="now-subject">{work.length > 0 && done === work.length ? "Hai finito tutto." : "Niente da iniziare adesso."}</h2>
+        </section>
+      )}
+      {work.length > 0 && (
+        <section className="progress-card" aria-labelledby="progress-title">
+          <h2 id="progress-title">Come va oggi</h2>
+          <div className="progress-body">
+            <svg className="ring" viewBox="0 0 36 36" aria-hidden="true" focusable="false">
+              <circle cx="18" cy="18" r="15" className="ring-track" />
+              {share > 0 && <circle cx="18" cy="18" r="15" className="ring-fill" strokeDasharray={`${share * C} ${C}`}
+                transform="rotate(-90 18 18)" />}
+            </svg>
+            <div>
+              <p className="progress-count">{done} di {work.length}</p>
+              <p className="hint">
+                {work.length === 1 ? "attività fatta." : "attività fatte."}
+                {remaining.length > 0 && <> Restano: {remaining.join(", ")}.</>}
+              </p>
+            </div>
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
+
 /** Oggi (B12, RF04–RF06): proposta, riordino, conferma esplicita, «Ho finito» e ripianificazione. */
-export function TodayScreen({ profileId, onStudy }: { profileId: string; onStudy: (ctx: StartContext | null) => void }) {
+export function TodayScreen({ profileId, alias, onStudy }: {
+  profileId: string;
+  alias?: string;
+  onStudy: (ctx: StartContext | null) => void;
+}) {
   const [day, setDay] = useState(() => sessionStorage.getItem(DAY_KEY) ?? todayIso());
   const [data, setData] = useState<PlanDay | null>(null);
   const [choices, setChoices] = useState<Record<string, Choice>>({});
@@ -228,20 +292,30 @@ export function TodayScreen({ profileId, onStudy }: { profileId: string; onStudy
   const resumeHere = !!openSession && !!active && openSession.planId === active.id;
   const studySeq = !active || (openSession && !resumeHere) ? null : resumeHere ? openSession!.blockSeq
     : active.blocks.find((b) => b.type === "WORK" && (b.state === "PENDING" || b.state === "IN_PROGRESS"))?.seq ?? null;
+  const studyBlock = studySeq === null ? null : active?.blocks.find((b) => b.seq === studySeq) ?? null;
   const showForm = !!data && !proposal && (!active || editing);
   const orderIds = proposal && proposal.kind === "DAY"
     ? itemOrder(proposal.blocks, proposal.items.map((i) => i.commitmentId)) : [];
 
   return (
     <main className="today" aria-labelledby="page-title">
-      <h1 id="page-title" tabIndex={-1}>Oggi</h1>
-      <Announcer message={announce} />
-      <div className="field inline">
-        <label htmlFor="plan-day">Giorno</label>
-        <input id="plan-day" type="date" value={day} onChange={(e) => chooseDay(e.target.value)} />
-        <span className="hint">{longDate(day)}</span>
+      <div className="page-head">
+        <div>
+          {alias && <p className="kicker">Ciao, {alias}</p>}
+          <h1 id="page-title" tabIndex={-1}>Oggi</h1>
+          <p className="subtitle">{longDate(day)}</p>
+        </div>
+        <div className="field inline day-picker">
+          <label htmlFor="plan-day">Giorno</label>
+          <input id="plan-day" type="date" value={day} onChange={(e) => chooseDay(e.target.value)} />
+        </div>
       </div>
+      <Announcer message={announce} />
       {message && <p className="notice" role="alert">{message}</p>}
+
+      {active && !proposal && <TodayOverview plan={active} studyBlock={studyBlock} resume={resumeHere} busy={busy}
+        onStart={(b) => onStudy(resumeHere ? null : { planId: active.id, blockSeq: b.seq, label: b.label ?? "Attività",
+          localTime: nowHHMM() })} />}
 
       {data && (
         <section aria-labelledby="avail-title">
@@ -308,13 +382,6 @@ export function TodayScreen({ profileId, onStudy }: { profileId: string; onStudy
           <BlockList plan={active} testId="active-blocks">
             {(b) => b.type === "WORK" && (b.state === "PENDING" || b.state === "IN_PROGRESS") && !proposal ? (
               <>
-              {b.seq === studySeq && (
-                <button type="button" className="primary small" disabled={busy} onClick={() => onStudy(
-                  resumeHere ? null : { planId: active.id, blockSeq: b.seq, label: b.label ?? "Attività",
-                    localTime: nowHHMM() })}>
-                  {resumeHere ? "Riprendi" : "Inizia"}<span className="sr-only"> {b.label}</span>
-                </button>
-              )}
               {
               doneSeq === b.seq ? (
                 <div className="field inline">

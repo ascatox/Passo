@@ -24,7 +24,8 @@ export function cropStyle(c: BBox, imageWidth: number, imageHeight: number) {
   const w = Math.round(c.w * imageWidth * 1000) / 1000;
   const h = Math.round(c.h * imageHeight * 1000) / 1000;
   return {
-    container: { aspectRatio: `${w} / ${h}`, width: `min(100%, ${w}px)` },
+    // Altezza al massimo 2,5 rem: una parola breve non diventa un titolo enorme accanto al campo.
+    container: { aspectRatio: `${w} / ${h}`, width: `min(100%, ${w}px, ${Math.round((w / h) * 250) / 100}rem)` },
     image: { width: `${100 / c.w}%`, left: `${(-c.x / c.w) * 100}%`, top: `${(-c.y / c.h) * 100}%` },
   };
 }
