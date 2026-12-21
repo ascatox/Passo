@@ -67,10 +67,13 @@ class Smoke:
         self.check("controllo del file sul server", done.status_code == 200, f"HTTP {done.status_code}")
         return done.json() if done.status_code == 200 else None
 
-    def run(self, *, hint: bool, load: int) -> int:
+    def run(self, *, hint: bool, load: int, owner: str = "profilo-a") -> int:
         r = self.c.get("/readyz")
         self.check("core pronto (database e coda)", r.status_code == 200, f"HTTP {r.status_code}")
-        a, b = self.login("profilo-a"), self.login("profilo-b")
+        # «owner» carica, chiede l'indizio ed elimina; l'altro profilo controlla l'isolamento. Il controllo
+        # giornaliero (B25) usa profilo-b, così non tocca le fonti di chi prova l'app con profilo-a.
+        other = "profilo-b" if owner == "profilo-a" else "profilo-a"
+        a, b = self.login(owner), self.login(other)
         me_a, me_b = (self.c.get("/v1/me", headers=h) for h in (a, b))
         self.check("/v1/me per entrambi", me_a.status_code == me_b.status_code == 200)
         self.check("famiglie diverse (TI01)", me_a.json().get("householdLabel") != me_b.json().get("householdLabel"))
@@ -131,12 +134,14 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--hint", action="store_true", help="chiede un indizio al modello vero (spesa minima)")
     ap.add_argument("--load", type=int, default=0, metavar="N", help="N giri di letture in parallelo")
+    ap.add_argument("--owner", choices=sorted(DEMO), default="profilo-a",
+                    help="profilo che carica ed elimina la fonte di prova")
     args = ap.parse_args()
     base, password = os.environ.get("PASSO_STAGING_URL"), os.environ.get("PASSO_DEMO_PASSWORD")
     if not base or not password:
         print("servono PASSO_STAGING_URL e PASSO_DEMO_PASSWORD", file=sys.stderr)
         return 2
-    return Smoke(base, password).run(hint=args.hint, load=args.load)
+    return Smoke(base, password).run(hint=args.hint, load=args.load, owner=args.owner)
 
 
 if __name__ == "__main__":
