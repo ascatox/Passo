@@ -123,6 +123,7 @@ class ReplanInput:
     now: int
     prefs: Prefs
     future: tuple[tuple[date, int], ...] = ()
+    recover_skipped: bool = False  # Piano UX I5: il lavoro saltato torna da collocare dopo «now»
 
 
 @dataclass(frozen=True)
@@ -349,7 +350,12 @@ def replan(inp: ReplanInput) -> Result:
 
     changes: list[Change] = []
     leftover: dict[str, int] = {}
-    pending = [b for b in blocks if b.state is BlockState.PENDING and b.type in (BlockType.WORK, BlockType.BREAK)]
+    def to_place(b: Block) -> bool:
+        if b.type is BlockType.WORK and b.state is BlockState.SKIPPED:
+            return inp.recover_skipped
+        return b.state is BlockState.PENDING and b.type in (BlockType.WORK, BlockType.BREAK)
+
+    pending = [b for b in blocks if to_place(b)]
     for b in pending:
         if b.type is BlockType.BREAK:
             outcome = tl.place_pending_break(b.minutes)

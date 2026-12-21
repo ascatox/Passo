@@ -295,3 +295,23 @@ def test_imp17_exam_preparation_spread_over_previous_days(stack: Stack) -> None:
     assert post(stack, h, f"/v1/plans/{proposal.json()['id']}/accept").status_code == 200
     assert cand("2026-12-15", exam)["suggestedMinutes"] == 30  # (120 − 30) / 3
     assert cand("2026-12-17", exam)["suggestedMinutes"] == 90  # ultimo giorno: tutto quel che resta
+
+
+def test_ux_i5_skipped_block_recovered_only_on_request(stack: Stack) -> None:
+    """Piano UX I5: un blocco saltato resta saltato; «Ripianifica» lo ricolloca dopo l'ora indicata, con cosa cambia."""
+    h = stack.login()
+    proposal, ids = t03(stack, h)
+    plan = post(stack, h, f"/v1/plans/{proposal['id']}/accept").json()
+    r = stack.api.patch(f"/v1/plans/{plan['id']}/blocks/1", json={"state": "SKIPPED"},
+                        headers={**h, "If-Match": str(plan["version"])})
+    assert r.status_code == 200, r.text
+    plan = r.json()
+    assert plan["blocks"][0]["state"] == "SKIPPED" and plan["status"] == "ACTIVE"
+
+    plain = post(stack, h, f"{BASE}/replan", {"now": "15:00"}).json()
+    assert "Matematica" not in [b["label"] for b in plain["blocks"] if b["type"] == "WORK"]  # comportamento di prima
+    rec = post(stack, h, f"{BASE}/replan", {"now": "15:00", "recoverSkipped": True}).json()
+    assert [b["label"] for b in rec["blocks"] if b["type"] == "WORK"].count("Matematica") == 1
+    assert any(c["type"] == "ADDED" and c["label"] == "Matematica" for c in rec["changes"])
+    day = stack.api.get(BASE, headers=h).json()
+    assert day["active"]["id"] == plan["id"] and day["active"]["blocks"][0]["state"] == "SKIPPED"  # nulla prima di accettare

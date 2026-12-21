@@ -1,4 +1,4 @@
-import type { PlanBlock, PlanCarry, PlanChange, PlanIssue, TimeInterval } from "../api/types";
+import type { PlanBlock, PlanCarry, PlanChange, PlanIssue, PlanView, TimeInterval } from "../api/types";
 import { longDate } from "./italian";
 
 /** «16:15» da «16:15:00». */
@@ -127,3 +127,27 @@ export function durationLabel(m: number): string {
   const r = m % 60;
   return `${h === 1 ? "1 ora" : `${h} ore`}${r ? ` e ${minutesLabel(r)}` : ""}`;
 }
+
+/** Piano UX I5: lo stato di ogni compito, non dei singoli blocchi (un compito diviso conta una volta). */
+export interface TaskStatus { done: string[]; open: string[]; skipped: string[]; postponed: string[]; total: number }
+
+export function taskStatus(plan: PlanView): TaskStatus {
+  const byTask = new Map<string, { label: string; states: PlanBlock["state"][] }>();
+  for (const b of plan.blocks) {
+    if (b.type !== "WORK") continue;
+    const id = b.commitmentId ?? b.label ?? String(b.seq);
+    const t = byTask.get(id) ?? { label: b.label ?? "Attività", states: [] };
+    t.states.push(b.state);
+    byTask.set(id, t);
+  }
+  const out: TaskStatus = { done: [], open: [], skipped: [], postponed: [], total: byTask.size };
+  for (const t of byTask.values()) {
+    if (t.states.every((x) => x === "DONE")) out.done.push(t.label);
+    else if (t.states.some((x) => x === "PENDING" || x === "IN_PROGRESS")) out.open.push(t.label);
+    else out.skipped.push(t.label);
+  }
+  // Rinviati: lavoro che oggi non sta nel piano (lavoro residuo), proposto per un altro giorno.
+  out.postponed = plan.carry.map((c) => c.label).filter((l) => !out.open.includes(l));
+  return out;
+}
+

@@ -352,7 +352,8 @@ def propose(cur: psycopg.Cursor, household_id: UUID, profile_id: UUID, day: date
     return _insert(cur, household_id, profile_id, day, "DAY", req.order.value, inputs, result, active)
 
 
-def replan(cur: psycopg.Cursor, household_id: UUID, profile_id: UUID, day: date, now: time) -> PlanView:
+def replan(cur: psycopg.Cursor, household_id: UUID, profile_id: UUID, day: date, now: time, *,
+           recover_skipped: bool = False) -> PlanView:
     _lock_profile(cur, profile_id)
     active = _current(cur, profile_id, day, "ACTIVE")
     if active is None:
@@ -363,7 +364,7 @@ def replan(cur: psycopg.Cursor, household_id: UUID, profile_id: UUID, day: date,
     prefs = planner.Prefs(**inputs["prefs"])
     windows = tuple(Interval(a, b) for a, b in inputs["windows"])
     rin = planner.ReplanInput(day, windows, blocks, _items_from_meta(inputs["meta"]), to_min(now), prefs,
-                              _future(_slots(cur, profile_id), day))
+                              _future(_slots(cur, profile_id), day), recover_skipped)
     result = planner.replan(rin)
     _supersede_proposal(cur, profile_id, day)
     new_inputs = {**inputs, "now": to_min(now), "basedOnVersion": active["version"]}

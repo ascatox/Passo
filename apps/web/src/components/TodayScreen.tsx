@@ -7,7 +7,7 @@ import { newKey } from "../lib/ids";
 import { dueSentence, KIND_LABEL, longDate, prepSentence } from "../lib/italian";
 import {
   blockTitle, carryText, changeText, durationLabel, hhmm, issueText, itemOrder, minutesLabel, move, nowHHMM, reasonText, span,
-  STATE_LABEL, summary, todayIso,
+  STATE_LABEL, summary, taskStatus, todayIso,
 } from "../lib/plan";
 import {
   clearPlanDraft, defaultChoice, droppedText, loadPlanDraft, type PlanChoice, planDraftKey, restore, savePlanDraft,
@@ -17,6 +17,7 @@ import { Announcer } from "./Announcer";
 import type { StartContext } from "./StudyScreen";
 
 const DAY_KEY = "passo.today.day";
+const LATER_KEY = "passo.today.later"; // I5: piani per cui lo studente ha scelto «Decido più tardi»
 
 type Choice = PlanChoice;
 interface PinRow { key: number; label: string; start: string; end: string }
@@ -86,45 +87,89 @@ function Residual({ plan }: { plan: PlanView }) {
   );
 }
 
+const list = (xs: string[]) => [...new Set(xs)].join(", ");
+
 /** In cima a Oggi: una sola cosa da fare adesso (RF06) e quanto della giornata è già fatto. */
-function TodayOverview({ plan, studyBlock, resume, busy, onStart }: {
+function TodayOverview({ plan, studyBlock, resume, otherSession, busy, when, later, from, onStart, onResumeOther,
+  onRecover, onLater }: {
+  from: string;
   plan: PlanView;
   studyBlock: PlanBlock | null;
   resume: boolean;
+  otherSession: SessionView | null;
   busy: boolean;
+  when: string;
+  later: boolean;
   onStart: (b: PlanBlock) => void;
+  onResumeOther: () => void;
+  onRecover: () => void;
+  onLater: () => void;
 }) {
-  const work = plan.blocks.filter((b) => b.type === "WORK");
-  const done = work.filter((b) => b.state === "DONE").length;
-  const left = work.filter((b) => b.state !== "DONE").map((b) => b.label ?? "Attività");
-  const remaining = [...new Set(left)];
-  const share = work.length === 0 ? 0 : done / work.length;
+  const t = taskStatus(plan);
+  const share = t.total === 0 ? 0 : t.done.length / t.total;
   const C = 2 * Math.PI * 15;
+  let card: React.ReactNode;
+  if (studyBlock) {
+    card = (
+      <section className="now-card" aria-labelledby="now-title">
+        <p className="now-kicker" id="now-title">{resume ? "Stavi facendo" : "Ora tocca a"}</p>
+        <div className="now-what">
+          <span className="subject-badge" aria-hidden="true">{(studyBlock.label ?? "A").charAt(0)}</span>
+          <div>
+            <h2 className="now-subject">{studyBlock.label ?? "Attività"}</h2>
+            <p className="now-when">{minutesLabel(studyBlock.minutes)} · {span(studyBlock)}</p>
+          </div>
+        </div>
+        <button type="button" className="now-start" disabled={busy} onClick={() => onStart(studyBlock)}>
+          {resume ? "Riprendi" : "Inizia"}<span className="sr-only"> {studyBlock.label}</span>
+        </button>
+      </section>
+    );
+  } else if (otherSession) {
+    card = (
+      <section className="now-card" aria-labelledby="now-title" data-testid="other-session">
+        <p className="now-kicker" id="now-title">Hai un'attività aperta</p>
+        <h2 className="now-subject">{otherSession.blockLabel ?? "Un esercizio"}</h2>
+        <p className="now-when">È di un altro piano: riprendila da dove eri rimasto.</p>
+        <button type="button" className="now-start" disabled={busy} onClick={onResumeOther}>Riprendi</button>
+      </section>
+    );
+  } else if (t.skipped.length > 0 && !later) {
+    card = (
+      <section className="now-card calm" aria-labelledby="recover-title" data-testid="recover">
+        <p className="now-kicker">{when}</p>
+        <h2 className="now-subject" id="recover-title" tabIndex={-1}>Ti resta {list(t.skipped)}</h2>
+        <p className="hint">Hai saltato questo compito. Ripianifica e prima di confermare vedi cosa si sposta.</p>
+        <div className="plan-card-actions">
+          <button type="button" className="primary start-cta" disabled={busy || !from} onClick={onRecover}>
+            Ripianifica dalle {from}
+          </button>
+          <button type="button" className="link-button" onClick={onLater}>Decido più tardi</button>
+        </div>
+      </section>
+    );
+  } else {
+    const allDone = t.total > 0 && t.done.length === t.total;
+    card = (
+      <section className="now-card calm" aria-labelledby="now-title" data-testid="now-calm">
+        <p className="now-kicker">{when}</p>
+        <h2 className="now-subject" id="now-title" tabIndex={-1}>
+          {allDone ? "Hai finito tutto." : t.skipped.length > 0 ? `In sospeso: ${list(t.skipped)}.` : "Niente da iniziare adesso."}
+        </h2>
+        {t.skipped.length > 0 && (
+          <button type="button" className="link-button" disabled={busy || !from} onClick={onRecover}>
+            Ripianifica dalle {from}
+          </button>
+        )}
+      </section>
+    );
+  }
   return (
     <div className="overview">
-      {studyBlock ? (
-        <section className="now-card" aria-labelledby="now-title">
-          <p className="now-kicker" id="now-title">{resume ? "Stavi facendo" : "Ora tocca a"}</p>
-          <div className="now-what">
-            <span className="subject-badge" aria-hidden="true">{(studyBlock.label ?? "A").charAt(0)}</span>
-            <div>
-              <h2 className="now-subject">{studyBlock.label ?? "Attività"}</h2>
-              <p className="now-when">{minutesLabel(studyBlock.minutes)} · {span(studyBlock)}</p>
-            </div>
-          </div>
-          <button type="button" className="now-start" disabled={busy} onClick={() => onStart(studyBlock)}>
-            {resume ? "Riprendi" : "Inizia"}<span className="sr-only"> {studyBlock.label}</span>
-          </button>
-        </section>
-      ) : (
-        <section className="now-card calm" aria-labelledby="now-title">
-          <p className="now-kicker" id="now-title">Per oggi</p>
-          <h2 className="now-subject">{work.length > 0 && done === work.length ? "Hai finito tutto." : "Niente da iniziare adesso."}</h2>
-        </section>
-      )}
-      {work.length > 0 && (
-        <section className="progress-card" aria-labelledby="progress-title">
-          <h2 id="progress-title">Come va oggi</h2>
+      {card}
+      {t.total > 0 && (
+        <section className="progress-card" aria-labelledby="progress-title" data-testid="progress">
+          <h2 id="progress-title">Come va</h2>
           <div className="progress-body">
             <svg className="ring" viewBox="0 0 36 36" aria-hidden="true" focusable="false">
               <circle cx="18" cy="18" r="15" className="ring-track" />
@@ -132,11 +177,11 @@ function TodayOverview({ plan, studyBlock, resume, busy, onStart }: {
                 transform="rotate(-90 18 18)" />}
             </svg>
             <div>
-              <p className="progress-count">{done} di {work.length}</p>
-              <p className="hint">
-                {work.length === 1 ? "attività fatta." : "attività fatte."}
-                {remaining.length > 0 && <> Restano: {remaining.join(", ")}.</>}
-              </p>
+              <p className="progress-count">{t.done.length} di {t.total}</p>
+              <p className="hint">{t.total === 1 ? "compito fatto." : "compiti fatti."}</p>
+              {t.open.length > 0 && <p className="hint">Da fare: {list(t.open)}.</p>}
+              {t.skipped.length > 0 && <p className="hint">Saltati: {list(t.skipped)}.</p>}
+              {t.postponed.length > 0 && <p className="hint">Rinviati: {list(t.postponed)}.</p>}
             </div>
           </div>
         </section>
@@ -284,6 +329,9 @@ export function TodayScreen({ userId, profileId, alias, onStudy, onAdd, onAgenda
   const [replanAt, setReplanAt] = useState(() => nowHHMM());
   const [openSession, setOpenSession] = useState<SessionView | null>(null);
   const [drafts, setDrafts] = useState(0);
+  const [later, setLater] = useState<string[]>(() => {
+    try { return JSON.parse(sessionStorage.getItem(LATER_KEY) ?? "[]") as string[]; } catch { return []; }
+  });
   const [preview, setPreview] = useState<PlanPreview | null>(null);
   const [previewProblem, setPreviewProblem] = useState<string | null>(null);
   const [setupOpen, setSetupOpen] = useState(false);
@@ -531,6 +579,20 @@ export function TodayScreen({ userId, profileId, alias, onStudy, onAdd, onAgenda
     return `${b.label} fatta alle ${doneAt}.`;
   }, "replan-at");
 
+  // I5: il lavoro saltato torna nel piano solo come proposta, con «cosa cambia», dall'ora indicata.
+  const recover = () => act(async () => {
+    await api<PlanView>(`${base}/replan`, {
+      method: "POST", idempotencyKey: newKey(), body: { now: replanAt, recoverSkipped: true },
+    });
+    return "Ecco cosa cambia per recuperare. Niente cambia finché non accetti.";
+  }, "proposal-title");
+
+  const skip = (plan: PlanView, b: PlanBlock) => act(async () => {
+    await api<PlanView>(`/v1/plans/${plan.id}/blocks/${b.seq}`, { method: "PATCH", ifMatch: plan.version,
+      body: { state: "SKIPPED" } });
+    return `${b.label} saltata.`;
+  }, "recover-title");
+
   const replan = () => act(async () => {
     await api<PlanView>(`${base}/replan`, { method: "POST", idempotencyKey: newKey(), body: { now: replanAt } });
     return "Ecco cosa cambia. Niente cambia finché non accetti.";
@@ -538,6 +600,9 @@ export function TodayScreen({ userId, profileId, alias, onStudy, onAdd, onAgenda
 
   const active = data?.active ?? null;
   const proposal = data?.proposal ?? null;
+  // I5: per un giorno diverso da oggi i titoli dicono la data scelta.
+  const isToday = day === todayIso();
+  const forDay = isToday ? "Per oggi" : `Per ${longDate(day)}`;
   // Una sola azione primaria (RF06): Riprendi la sessione aperta del piano, altrimenti Inizia il primo blocco da fare.
   const resumeHere = !!openSession && !!active && openSession.planId === active.id;
   const studySeq = !active || (openSession && !resumeHere) ? null : resumeHere ? openSession!.blockSeq
@@ -601,6 +666,14 @@ export function TodayScreen({ userId, profileId, alias, onStudy, onAdd, onAgenda
       )}
 
       {active && !proposal && <TodayOverview plan={active} studyBlock={studyBlock} resume={resumeHere} busy={busy}
+        otherSession={openSession && !resumeHere ? openSession : null} when={forDay} later={later.includes(active.id)} from={replanAt}
+        onResumeOther={() => onStudy(null)} onRecover={() => void recover()}
+        onLater={() => {
+          const next = [...later, active.id];
+          setLater(next);
+          sessionStorage.setItem(LATER_KEY, JSON.stringify(next));
+          setAnnounce("Va bene: il compito resta in sospeso. Puoi ripianificare quando vuoi.");
+        }}
         onStart={(b) => onStudy(resumeHere ? null : { planId: active.id, blockSeq: b.seq, label: b.label ?? "Attività",
           localTime: nowHHMM() })} />}
 
@@ -665,7 +738,7 @@ export function TodayScreen({ userId, profileId, alias, onStudy, onAdd, onAgenda
 
       {active && (
         <section aria-labelledby="active-title" data-testid="active">
-          <h2 id="active-title" tabIndex={-1}>Piano di oggi</h2>
+          <h2 id="active-title" tabIndex={-1}>{isToday ? "Piano di oggi" : `Piano di ${longDate(day)}`}</h2>
           <BlockList plan={active} testId="active-blocks">
             {(b) => b.type === "WORK" && (b.state === "PENDING" || b.state === "IN_PROGRESS") && !proposal ? (
               <>
@@ -685,6 +758,11 @@ export function TodayScreen({ userId, profileId, alias, onStudy, onAdd, onAgenda
                   setDoneAt(hhmm(b.end));
                   focusNext.current = `done-at-${b.seq}`;
                 }}>Ho finito<span className="sr-only"> {b.label}</span></button>
+              )}
+              {doneSeq !== b.seq && b.state === "PENDING" && (
+                <button type="button" className="link-button" disabled={busy} onClick={() => void skip(active, b)}>
+                  Salta<span className="sr-only"> {b.label}</span>
+                </button>
               )}
               </>
             ) : null}

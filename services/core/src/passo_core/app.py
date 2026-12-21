@@ -719,8 +719,8 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
         """Dopo un ritardo (RF05): proposta con «cosa cambia», calcolata sugli stati effettivi."""
         payload = body.model_dump(mode="json", by_alias=True)
         return _idem(p, f"plans.replan:{profile_id}:{day}", key, payload, lambda cur, ctx: (
-            201, planning.replan(cur, ctx.household_id, profile_id, day, body.now).model_dump(mode="json",
-                                                                                            by_alias=True)))
+            201, planning.replan(cur, ctx.household_id, profile_id, day, body.now,
+                                 recover_skipped=body.recover_skipped).model_dump(mode="json", by_alias=True)))
 
     @app.get("/v1/plans/{plan_id}", response_model=PlanView, tags=["piano"], responses=ERRORS)
     def get_plan(p: Auth, plan_id: UUID) -> JSONResponse:

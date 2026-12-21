@@ -540,6 +540,7 @@ class PlanRequest(ApiModel):
 
 class ReplanRequest(ApiModel):
     now: time = Field(description="Ora locale da cui ripianificare")
+    recover_skipped: bool = Field(default=False, description="Piano UX I5: ricolloca anche i blocchi saltati")
 
 
 class BlockProgress(ApiModel):
