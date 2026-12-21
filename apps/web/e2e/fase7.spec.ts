@@ -61,10 +61,10 @@ test.describe("B25", () => {
     await login(page);
     await expect(page.getByRole("heading", { level: 1, name: "Passo si sta svegliando" })).toBeVisible();
     expect(await axe(page)).toEqual([]);
-    await expect(page.getByRole("button", { name: "Apri esempio" })).toBeVisible({ timeout: 20_000 });
+    // Sveglio: si apre la prima vista, Oggi.
+    await expect(page.getByRole("heading", { level: 1, name: "Oggi" })).toBeVisible({ timeout: 20_000 });
   });
 });
-
 
 test("PIN · note private chiuse dopo il ricaricamento, PIN sbagliato, giusto, poi dimenticato", async ({ page }) => {
   await fresh(page);

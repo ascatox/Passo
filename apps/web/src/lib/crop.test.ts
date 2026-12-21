@@ -21,6 +21,6 @@ describe("ritaglio di evidenza", () => {
   it("posiziona l'immagine per mostrare solo il ritaglio", () => {
     const s = cropStyle({ x: 0.25, y: 0.5, w: 0.5, h: 0.25 }, 900, 620);
     expect(s.image).toEqual({ width: "200%", left: "-50%", top: "-200%" });
-    expect(s.container).toEqual({ aspectRatio: "450 / 155", width: "min(100%, 450px)" });
+    expect(s.container).toEqual({ aspectRatio: "450 / 155", width: "min(100%, 450px, 7.26rem)" });
   });
 });

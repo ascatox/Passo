@@ -189,7 +189,8 @@ for (const vp of VIEWPORTS) {
     await check(page, vp.name, "accesso");
     await page.getByLabel("Password").fill(PASSWORD);
     await page.getByRole("button", { name: "Accedi" }).click();
-    await page.getByRole("button", { name: "Apri esempio" }).waitFor();
+    await page.getByRole("button", { name: "Aggiungi", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Apri esempio" })).toBeEnabled();
     await setupPlan(request);
 
     // Importa: esempio A assistito con le bozze accanto all'originale.
