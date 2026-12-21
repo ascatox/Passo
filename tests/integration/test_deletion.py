@@ -61,7 +61,7 @@ def test_dry_run_shows_impact_and_changes_nothing(stack: Stack) -> None:
     assert impact == {"sourceId": src["id"], "label": "Scheda sintetica · Dinamica (pp. 125–126)", "pages": 2,
                       "excerpts": impact["excerpts"], "draftsRemoved": 0, "commitmentsKept": 0,
                       "importsCancelled": 0, "hintsRemoved": 1, "notesRemoved": 1, "summariesRemoved": 1,
-                      "sessionsUnlinked": 1}
+                      "sessionsUnlinked": 1, "formularyEntriesRemoved": 0}
     assert impact["excerpts"] >= 6
     assert residues(stack, src["id"]) == before
     assert stack.api.get(f"/v1/sources/{src['id']}", headers=h).json()["status"] == "READY"
