@@ -5,6 +5,10 @@ import { login, resetHousehold, setFault, shotsDir, token } from "./helpers";
 // Piano UX I2 · Oggi distingue tre situazioni reali (nessun compito, solo bozze, compiti confermati) e un
 // caricamento o un errore non sembrano mai un'agenda vuota. UX04: dal primo accesso al campo in un tocco.
 
+// Il service worker della build serve le richieste senza passare da page.route in WebKit (come B25 in fase7):
+// queste prove simulano risposte e errori di rete, quindi lo si esclude.
+test.use({ serviceWorkers: "block" });
+
 test.beforeEach(() => {
   setFault(null);
   resetHousehold("fam-1", true);
