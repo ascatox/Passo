@@ -136,7 +136,8 @@ export function App() {
         go("study");
       }} />;
     } else if (view === "study" && profile) {
-      content = <StudyScreen key={profile.id} userId={session.userId} profileId={profile.id} start={studyStart}
+      content = <StudyScreen key={profile.id} userId={session.userId} profileId={profile.id}
+        hasPin={!!profile.hasPin} start={studyStart}
         onStartUsed={() => setStudyStart(null)} onToday={() => go("today")} onSources={() => go("sources")} />;
     }
     else if (view === "sources") content = <SourcesScreen />;

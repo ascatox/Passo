@@ -112,6 +112,8 @@ export interface Problem {
   fields?: string[];
   currentVersion?: number;
   commitmentId?: string;
+  attemptsLeft?: number; // PIN_WRONG (Fase 7a)
+  retryAfterMinutes?: number; // PIN_LOCKED
 }
 
 // --- Fase 2: identità, profilo, agenda ---------------------------------------------
@@ -127,6 +129,15 @@ export interface StudentProfile {
   showTimer: boolean;
   showProgress: boolean;
   version: number;
+  hasPin?: boolean; // Fase 7a
+}
+
+export interface PinUnlocked {
+  unlockedUntil: string;
+}
+
+export interface PinResetResult {
+  deletedNotes: number;
 }
 
 export interface Me {

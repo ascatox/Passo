@@ -229,3 +229,5 @@ button.danger { background: #fff; color: #8A1C1C; border: 2px solid #8A1C1C; }
 
 /* Fase 6 · B21: ogni riquadro apribile è un bersaglio di almeno 44 px, anche quelli senza classe propria. */
 summary { min-height: 44px; padding: 0.6rem 0; cursor: pointer; }
+.pin-gate { margin: 0.75rem 0; padding: 0.75rem; border: 1px dashed var(--border, #888); border-radius: 8px; }
+.pin-gate input { max-width: 10ch; letter-spacing: 0.3em; }

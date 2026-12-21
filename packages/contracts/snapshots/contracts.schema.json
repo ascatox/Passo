@@ -27,6 +27,8 @@
     "PLAN_ALREADY_DECIDED",
     "PLAN_STALE",
     "PLAN_NOT_ACTIVE",
+    "PIN_WRONG",
+    "PIN_LOCKED",
     "UNKNOWN_EXERCISE",
     "SESSION_OPEN",
     "SESSION_EVENTS_LIMIT",
@@ -1932,6 +1934,8 @@
             "PLAN_ALREADY_DECIDED",
             "PLAN_STALE",
             "PLAN_NOT_ACTIVE",
+            "PIN_WRONG",
+            "PIN_LOCKED",
             "UNKNOWN_EXERCISE",
             "SESSION_OPEN",
             "SESSION_EVENTS_LIMIT",
@@ -1995,6 +1999,19 @@
       "additionalProperties": false,
       "description": "application/problem+json. Mai dati originali: solo codice, posizione e tipo.",
       "properties": {
+        "attemptsLeft": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "PIN_WRONG: tentativi prima del blocco",
+          "title": "Attemptsleft"
+        },
         "code": {
           "$ref": "#/$defs/ErrorCode"
         },
@@ -2064,6 +2081,19 @@
           "default": null,
           "description": "Nomi dei campi coinvolti, mai i valori",
           "title": "Fields"
+        },
+        "retryAfterMinutes": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "PIN_LOCKED: minuti prima di riprovare",
+          "title": "Retryafterminutes"
         },
         "status": {
           "title": "Status",

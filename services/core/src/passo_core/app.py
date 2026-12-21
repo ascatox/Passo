@@ -41,6 +41,11 @@ from passo_contracts.api import (
     MaterialItem,
     Me,
     PageLink,
+    PinChange,
+    PinReset,
+    PinResetResult,
+    PinUnlock,
+    PinUnlocked,
     PlanDay,
     PlanRequest,
     PlanView,
@@ -80,6 +85,7 @@ from . import (
     idempotency,
     imports,
     internal,
+    pins,
     planning,
     profiles,
     sources,
@@ -96,6 +102,7 @@ log = logging.getLogger("passo.core")
 ERRORS = {code: {"model": Problem, "content": {"application/problem+json": {}}} for code in (401, 403, 404, 409, 410,
                                                                                              412, 413, 415, 422,
                                                                                              428, 503)}
+PIN_ERRORS = {**ERRORS, 429: ERRORS[403]}
 
 
 def _json(model, status: int = 200, headers: dict | None = None) -> JSONResponse:
@@ -195,6 +202,31 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
         with db.household_tx(p) as (cur, _):
             v = profiles.patch(cur, profile_id, body, version)
         return _json(v, headers=_etag(v.version))
+
+    # --- PIN del dispositivo condiviso (Fase 7a) ---------------------------------------
+
+    @app.put("/v1/profiles/{profile_id}/pin", status_code=204, tags=["profilo"], responses=PIN_ERRORS)
+    def change_pin(p: Auth, profile_id: UUID, body: PinChange) -> Response:
+        with db.household_tx(p) as (cur, _):
+            outcome = pins.change(cur, profile_id, body)
+        if outcome.error:  # dopo il commit: il tentativo fallito resta contato
+            raise outcome.error
+        return Response(status_code=204)
+
+    @app.post("/v1/profiles/{profile_id}/pin/unlock", response_model=PinUnlocked, tags=["profilo"],
+              responses=PIN_ERRORS)
+    def unlock_pin(p: Auth, profile_id: UUID, body: PinUnlock) -> JSONResponse:
+        with db.household_tx(p) as (cur, _):
+            outcome = pins.unlock(cur, profile_id, body.pin)
+        if outcome.error:
+            raise outcome.error
+        return _json(pins.unlocked(outcome))
+
+    @app.post("/v1/profiles/{profile_id}/pin/reset", response_model=PinResetResult, tags=["profilo"],
+              responses=ERRORS)
+    def reset_pin(p: Auth, profile_id: UUID, body: PinReset) -> JSONResponse:
+        with db.household_tx(p) as (cur, ctx):
+            return _json(pins.reset(cur, ctx.household_id, profile_id))
 
     @app.get("/v1/profiles/{profile_id}/availability", response_model=AvailabilityView, tags=["profilo"],
              responses=ERRORS)

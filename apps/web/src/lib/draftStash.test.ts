@@ -17,7 +17,7 @@ describe("bozza salvata alla chiusura (Fase 7a)", () => {
   it("unsaved() contiene la modifica in volo e quella in coda dietro", async () => {
     let release: () => void = () => {};
     const saver = new DraftSaver(1, {
-      send: (patch) => new Promise((resolve) => {
+      send: (patch) => new Promise<{ version: number }>((resolve) => {
         release = () => resolve({ version: 2, ...patch });
       }),
       onSaved: () => {},

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, ApiError } from "../api/client";
 import type { AvailabilitySlot, AvailabilityView, StudentProfile, TextSize } from "../api/types";
 import { WEEKDAYS } from "../lib/italian";
+import { PinSettings } from "./PinSettings";
 
 const TEXT_SIZES: [TextSize, string][] = [["NORMAL", "Normale"], ["LARGE", "Grande"], ["XLARGE", "Molto grande"]];
 
@@ -206,6 +207,8 @@ export function ProfileScreen({ profile, onSaved }: { profile: StudentProfile; o
         </div>
         {availMsg && <p className={availMsg.ok ? "notice" : "error"} role="status">{availMsg.text}</p>}
       </section>
+
+      <PinSettings profile={profile} onSaved={onSaved} />
     </main>
   );
 }

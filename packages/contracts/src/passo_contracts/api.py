@@ -243,6 +243,7 @@ class StudentProfile(ApiModel):
     show_timer: bool
     show_progress: bool
     version: int
+    has_pin: bool = Field(default=False, description="Fase 7a: note private e domande si aprono con il PIN")
 
 
 class ProfilePatch(ApiModel):
@@ -252,6 +253,34 @@ class ProfilePatch(ApiModel):
     text_size: TextSize | None = None
     show_timer: bool | None = None
     show_progress: bool | None = None
+
+
+Pin = Annotated[str, Field(pattern=r"^[0-9]{4,6}$", description="Da 4 a 6 cifre")]
+
+
+class PinChange(ApiModel):
+    """Imposta, cambia o toglie (pin nullo) il PIN del profilo. Se c'è già un PIN serve quello attuale."""
+
+    pin: Pin | None
+    current_pin: Pin | None = None
+
+
+class PinUnlock(ApiModel):
+    pin: Pin
+
+
+class PinUnlocked(ApiModel):
+    unlocked_until: datetime = Field(description="Note private e domande restano aperte fino a quest'ora")
+
+
+class PinReset(ApiModel):
+    """PIN dimenticato: si toglie il PIN e si cancellano tutte le note private e le domande del profilo."""
+
+    delete_private_notes: Literal[True]
+
+
+class PinResetResult(ApiModel):
+    deleted_notes: int
 
 
 class AvailabilityKind(StrEnum):
