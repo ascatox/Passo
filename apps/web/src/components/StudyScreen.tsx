@@ -10,6 +10,7 @@ import { HELP_LABEL, HELP_ORDER, fold, type LocalSession } from "../lib/study";
 import { flush, newer, record, sessionKey } from "../lib/studySync";
 import { usePinOpen } from "../lib/pinLock";
 import { Announcer } from "./Announcer";
+import { FormularyPanel } from "./FormularyPanel";
 import { PinGate } from "./PinGate";
 import { pagesLabel, PageViewer } from "./SourcesScreen";
 
@@ -350,6 +351,11 @@ export function StudyScreen({ userId, profileId, hasPin = false, start, onStartU
                 </button>
               </div>
             </section>
+          )}
+
+          {local.state !== "COMPLETED" && (
+            <FormularyPanel sessionId={session.id} hasSources={session.sourceIds.length > 0} offline={offline}
+              missingText={missingText} onSources={onSources} />
           )}
 
           {local.state !== "COMPLETED" && (

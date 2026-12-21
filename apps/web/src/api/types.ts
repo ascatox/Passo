@@ -499,3 +499,36 @@ export interface HelpResponse {
   actions: ("UPLOAD_PAGE" | "SHOW_CURATED" | "ASK_TUTOR" | "RETRY")[];
   createdAt: string;
 }
+
+// --- Fase 7a · formulario generato in bozza (B20, RF14, T06) ----------------------
+
+export type FormularyStatus = "READY" | "NO_SOURCE" | "UNAVAILABLE" | "INVALID" | "SOURCE_DELETED";
+export type FormularyEntryStatus = "PROPOSED" | "APPROVED" | "REJECTED";
+
+export interface FormularySymbol {
+  symbol: string;
+  meaning: string;
+  unit: string;
+}
+
+export interface FormularyEntry {
+  id: string;
+  name: string;
+  formula: string;
+  symbols: FormularySymbol[];
+  citation: Citation;
+  status: FormularyEntryStatus;
+  edited: boolean;
+  version: number;
+}
+
+export interface FormularyView {
+  id: string;
+  sessionId: string;
+  requestId: string;
+  status: FormularyStatus;
+  entries: FormularyEntry[];
+  missing: MissingItem[];
+  dropped: number;
+  createdAt: string;
+}
