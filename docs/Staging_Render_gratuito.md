@@ -37,8 +37,9 @@ sintetici in Supabase Auth. Nel log di Render cerca `bootstrap staging: completa
 `PASSO_MIGRATION_DATABASE_URL` da Render: la password dell'amministratore non deve restare nel servizio.
 Rimettila solo quando servono nuove migrazioni.
 
-Se i ruoli non esistono, ogni connessione dei servizi fallisce e dopo troppi tentativi il pooler di Supabase blocca
-per qualche minuto anche i login giusti (`ECIRCUITBREAKER`): sospendi il servizio, aspetta, poi riattivalo.
+Finché la preparazione non riesce, nginx risponde ma core, ai e worker restano fermi e il tentativo si ripete ogni
+10 minuti (`PASSO_BOOTSTRAP_RETRY_S`). Così non si tiene attivo il blocco del pooler di Supabase, che scatta dopo
+troppi accessi falliti (`ECIRCUITBREAKER`) e si scioglie da solo dopo qualche minuto senza tentativi.
 
 In alternativa dal Mac, come nei passi 1 e 2 di `docs/Staging_Render.md` (con in più `PASSO_AI_DB_PASSWORD`):
 
