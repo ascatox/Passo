@@ -847,6 +847,7 @@ dependencies = [
     { name = "fastapi" },
     { name = "httpx" },
     { name = "passo-contracts" },
+    { name = "psycopg", extra = ["binary"] },
     { name = "uvicorn", extra = ["standard"] },
 ]
 
@@ -856,6 +857,7 @@ requires-dist = [
     { name = "fastapi", specifier = ">=0.115" },
     { name = "httpx", specifier = ">=0.27" },
     { name = "passo-contracts", editable = "packages/contracts" },
+    { name = "psycopg", extras = ["binary"], specifier = ">=3.2" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.32" },
 ]
 

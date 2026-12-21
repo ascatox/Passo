@@ -23,7 +23,7 @@ from passo_contracts.extraction import ExtractRequest, ExtractResponse
 from passo_contracts.hint import HintEnvelope, HintRequest
 
 from .anthropic_adapter import AnthropicAdapter, ModelConfig
-from .budget import SpendCap
+from .budget import PgSpendCap, SpendCap
 from .openrouter_adapter import OpenRouterAdapter
 from .openrouter_adapter import load_config as openrouter_config
 from .replay import AdapterError, ReplayAdapter, Scenario
@@ -90,12 +90,20 @@ def live_adapter(env: dict[str, str] | None = None) -> AnthropicAdapter:
     if not limit > 0:
         raise RuntimeError("PASSO_AI_MODE=LIVE richiede PASSO_AI_BUDGET_EUR > 0 (tetto mensile in euro)")
     ledger = env.get("PASSO_AI_SPEND_LEDGER")
-    if not ledger:
-        raise RuntimeError("PASSO_AI_MODE=LIVE richiede PASSO_AI_SPEND_LEDGER (registro della spesa)")
-    _check_writable(Path(ledger))
+    spend_db = env.get("PASSO_AI_SPEND_DATABASE_URL")
+    if not ledger and not spend_db:
+        raise RuntimeError("PASSO_AI_MODE=LIVE richiede PASSO_AI_SPEND_LEDGER o PASSO_AI_SPEND_DATABASE_URL "
+                           "(registro della spesa)")
+    if spend_db:
+        try:
+            cap = PgSpendCap(limit, spend_db)
+        except Exception as exc:  # connessione o permessi: senza registro il tetto non è garantito
+            raise RuntimeError(f"registro della spesa nel database non raggiungibile ({type(exc).__name__})") from None
+    else:
+        _check_writable(Path(ledger))
+        cap = SpendCap(limit, Path(ledger))
     synthetic = Path(env.get("PASSO_SYNTHETIC_DIR", str(_default_synthetic())))
     model = env.get("PASSO_AI_MODEL") or None
-    cap = SpendCap(limit, Path(ledger))
     if provider == "openrouter":
         headers = {"Authorization": f"Bearer {env[key_name]}", "X-Title": "Passo"}
         with httpx.Client(timeout=15, headers=headers) as http:

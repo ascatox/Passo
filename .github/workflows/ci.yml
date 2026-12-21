@@ -104,3 +104,22 @@ jobs:
             apps/web/playwright-report/
       - if: failure()
         run: docker compose logs --tail=200 core ai worker auth
+
+  staging-image:
+    name: Immagine dello staging gratuito (Render)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build di docker/staging.Dockerfile, come su Render
+        run: docker build -f docker/staging.Dockerfile -t passo/staging:ci .
+      - name: "Avvio senza database, i quattro processi partono e nginx risponde"
+        run: |
+          docker run -d --name st -p 10000:10000 -e PASSO_ENV=local \
+            -e PASSO_CORE_DATABASE_URL=postgresql://x:y@127.0.0.1:1/x -e PASSO_WORKER_DATABASE_URL=postgresql://x:y@127.0.0.1:1/x \
+            -e PASSO_AUTH_JWT_SECRET=ci-only-jwt-secret-0123456789abcdef0123 -e PASSO_URL_SIGNING_SECRET=ci-only-url-secret-0123456789abcdef0123 \
+            -e PASSO_BLOB_DIR=/tmp/blobs -e PASSO_AUTH_UPSTREAM=http://127.0.0.1:9/ -e PASSO_AUTH_HOST=127.0.0.1 -e PASSO_AUTH_APIKEY= \
+            passo/staging:ci
+          for i in $(seq 1 30); do curl -fsS -o /dev/null http://127.0.0.1:10000/ && break; sleep 1; done
+          curl -fsS http://127.0.0.1:10000/ | grep -q '<html'
+          test "$(docker inspect -f '{{.State.Running}}' st)" = true
+          docker logs st 2>&1 | tail -20

@@ -1,5 +1,7 @@
 # Staging su Render e Supabase · guida (B22)
 
+> Senza carta di credito, con il piano gratuito di Render: `docs/Staging_Render_gratuito.md` (un solo servizio).
+
 18 dicembre 2026 · Decisioni: D1 Render, D3 Supabase Free per ora, D2 chiamate reali con tetto di 10 € al mese
 in tutto (7 € allo staging, 3 € a `make eval-live`). Solo dati sintetici: account `@passo.test`, file del catalogo.
 
@@ -55,7 +57,7 @@ possono sospendere i tre servizi a pagamento da Render (Settings > Suspend) e sm
 
 ```bash
 cp .env.staging.example .env.staging   # ignorato da git
-# riempi i valori; per le due password dei ruoli: openssl rand -hex 24
+# riempi i valori; per le tre password dei ruoli: openssl rand -hex 24
 make staging-migrate                   # crea schemi, coda pgmq e ruoli passo_core e passo_worker
 make staging-seed                      # bucket privato "sources", famiglie, catalogo, account @passo.test
 ```

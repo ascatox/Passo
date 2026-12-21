@@ -8,6 +8,7 @@ dependencies = [
   "passo-contracts",
   "anthropic>=2.23.0",
   "httpx>=0.27",
+  "psycopg[binary]>=3.2",
 ]
 
 [tool.uv.sources]
