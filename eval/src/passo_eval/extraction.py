@@ -57,8 +57,13 @@ def load_cases(root: Path) -> list[EvalCase]:
     return out
 
 
+# Varianti tipografiche che il modello riscrive in forma semplice (60–72 → 60-72, l’ → l'): stessa citazione.
+_TYPO = str.maketrans({"\u2010": "-", "\u2011": "-", "\u2012": "-", "\u2013": "-", "\u2014": "-", "\u2212": "-",
+                       "\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"', "\u00ab": '"', "\u00bb": '"'})
+
+
 def _squash(text: str) -> str:
-    return re.sub(r"\s+", " ", unicodedata.normalize("NFKC", text)).strip().casefold()
+    return re.sub(r"\s+", " ", unicodedata.normalize("NFKC", text).translate(_TYPO)).strip().casefold()
 
 
 @dataclass

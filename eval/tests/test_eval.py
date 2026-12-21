@@ -121,3 +121,11 @@ def test_main_replay_writes_reports(tmp_path):
 @pytest.mark.parametrize("flag", [["--model", "claude-haiku-5-5"]])
 def test_model_only_with_live(tmp_path, flag):
     assert main(["--out", str(tmp_path), *flag]) == 1
+
+
+def test_quote_check_ignores_typographic_dashes():
+    """21/12: Sonnet ha citato «pagine 60-72» da un testo con «60–72»: stessa citazione, non inventata."""
+    from passo_eval.extraction import _squash
+
+    assert _squash("pagine 60-72") in _squash("sui fiumi d'Europa, pagine 60–72.")
+    assert _squash("l'esercizio") == _squash("l’esercizio")

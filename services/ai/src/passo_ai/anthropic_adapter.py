@@ -87,8 +87,69 @@ class ModelConfig:
 
 
 def _schema(model: type) -> dict[str, Any]:
-    """Schema dei contratti adattato a quanto accetta l'output strutturato dell'API."""
-    return anthropic.transform_schema(model.model_json_schema(by_alias=True))
+    """Schema dei contratti adattato a quanto accetta l'output strutturato dell'API.
+
+    Tutte le proprietà diventano obbligatorie: ogni campo facoltativo dei contratti ammette già null o è una lista
+    (il modello scrive null o []), e i campi facoltativi moltiplicano la grammatica compilata fino al rifiuto
+    «compiled grammar is too large» (visto il 21/12 con lo schema dell'estrazione)."""
+    schema = anthropic.transform_schema(model.model_json_schema(by_alias=True))
+    _require_all(schema)
+    return schema
+
+
+def _extraction_schema() -> dict[str, Any]:
+    """Schema dell'estrazione chiesto al modello, più piccolo di quello del contratto.
+
+    Con lo schema intero la grammatica compilata supera il limite dell'API (21/12, Sonnet e Haiku 5.5). Due
+    riduzioni, senza perdere informazione: niente `bbox` nelle evidenze (il modello non ha coordinate affidabili;
+    il contratto lo ammette assente, si mostra la pagina intera) e `inference_note` come stringa semplice, vuota
+    quando non serve. `_from_model` riporta la risposta alla forma del contratto prima della validazione."""
+    schema = _schema(ExtractionResult)
+    schema.get("$defs", {}).pop("BBox", None)
+    _shrink(schema)
+    return schema
+
+
+def _shrink(node: Any) -> None:
+    if isinstance(node, dict):
+        props = node.get("properties")
+        if isinstance(props, dict):
+            if "quote" in props and props.pop("bbox", None) is not None:
+                node["required"] = list(props)
+            if "inference_note" in props:
+                props["inference_note"] = {
+                    "type": "string",
+                    "description": "Solo con basis INFERENCE: perché il valore si deduce (al massimo 300 caratteri). "
+                    "Altrimenti stringa vuota.",
+                }
+        for value in node.values():
+            _shrink(value)
+    elif isinstance(node, list):
+        for value in node:
+            _shrink(value)
+
+
+def _from_model(node: Any) -> Any:
+    """Nota vuota → assente, come vuole il contratto (MISSING e EVIDENCE non hanno nota)."""
+    if isinstance(node, dict):
+        out = {k: _from_model(v) for k, v in node.items()}
+        if isinstance(out.get("inference_note"), str) and not out["inference_note"].strip():
+            out["inference_note"] = None
+        return out
+    if isinstance(node, list):
+        return [_from_model(v) for v in node]
+    return node
+
+
+def _require_all(node: Any) -> None:
+    if isinstance(node, dict):
+        if node.get("type") == "object" and isinstance(node.get("properties"), dict):
+            node["required"] = list(node["properties"])
+        for value in node.values():
+            _require_all(value)
+    elif isinstance(node, list):
+        for value in node:
+            _require_all(value)
 
 
 class AnthropicAdapter:
@@ -105,7 +166,7 @@ class AnthropicAdapter:
         self._lock = threading.Lock()
         self.calls = 0
         self.hint_calls = 0
-        self._extract_schema = _schema(ExtractionResult)
+        self._extract_schema = _extraction_schema()
         self._hint_schema = _schema(HintOutput)
 
     # --- costo -----------------------------------------------------------------------------------------
@@ -191,7 +252,7 @@ class AnthropicAdapter:
         payload, usage, latency_ms, model = await self._call(op, prompts.EXTRACT_SYSTEM, [block, ask],
                                                              self._extract_schema, est)
         try:
-            result = validate_extraction(payload, page_count=req.page_count)
+            result = validate_extraction(_from_model(payload), page_count=req.page_count)
         except ValueError as exc:
             log.warning("output del modello non valido: %s", type(exc).__name__)
             raise AdapterError(ErrorCode.INVALID_RESPONSE) from None
