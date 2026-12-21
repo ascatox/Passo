@@ -138,8 +138,8 @@ class OpenRouterAdapter(AnthropicAdapter):
             raise AdapterError(ErrorCode.TIMEOUT) from None
         latency_ms = int((time.monotonic() - started) * 1000)
         if res.status_code != 200:
-            # 429 limite di frequenza e 402 credito esaurito: nessun addebito. Altri errori: prudenza.
-            self.cap.settle(reservation, 0.0 if res.status_code in (402, 429) else None)
+            # 400 richiesta rifiutata, 402 credito esaurito, 429 limite di frequenza: nessun addebito. Altri: prudenza.
+            self.cap.settle(reservation, 0.0 if res.status_code in (400, 402, 429) else None)
             log.warning("errore del fornitore: HTTP %s", res.status_code)
             if res.status_code == 402:
                 raise AdapterError(ErrorCode.BUDGET_EXCEEDED)

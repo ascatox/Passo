@@ -131,7 +131,8 @@ def test_cap_stops_the_call_that_would_exceed_it(tmp_path):
 @pytest.mark.parametrize(("response", "code", "spent"), [
     (httpx.Response(402, json={"error": {"code": 402}}), ErrorCode.BUDGET_EXCEEDED, 0.0),
     (httpx.Response(429, json={}), ErrorCode.TIMEOUT, 0.0),
-    (httpx.Response(400, json={}), ErrorCode.INVALID_RESPONSE, None),
+    (httpx.Response(400, json={}), ErrorCode.INVALID_RESPONSE, 0.0),  # richiesta rifiutata: non addebitata
+    (httpx.Response(500, json={}), ErrorCode.INVALID_RESPONSE, None),
     (httpx.ReadTimeout("lento"), ErrorCode.TIMEOUT, None),
     (completion(A_REPLAY, finish="length"), ErrorCode.INVALID_RESPONSE, 0.0123 * 0.95),
     (completion("non è json"), ErrorCode.INVALID_RESPONSE, 0.0123 * 0.95),
@@ -154,3 +155,15 @@ def test_live_adapter_needs_openrouter_key():
         live_adapter(env)
     with pytest.raises(RuntimeError, match="PASSO_AI_PROVIDER"):
         live_adapter({**env, "PASSO_AI_PROVIDER": "altro"})
+
+
+def test_extraction_schema_fits_the_grammar_limit():
+    """21/12: con lo schema intero l'API rifiuta la grammatica. Niente bbox, nota come stringa semplice."""
+    from passo_ai.anthropic_adapter import _extraction_schema, _from_model
+
+    text = json.dumps(_extraction_schema())
+    assert '"bbox"' not in text and "BBox" not in text
+    assert '"inference_note": {"type": "string"' in text
+    assert _from_model({"a": [{"inference_note": " "}, {"inference_note": "dedotto"}]}) == {
+        "a": [{"inference_note": None}, {"inference_note": "dedotto"}]
+    }
