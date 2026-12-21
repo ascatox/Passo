@@ -114,7 +114,8 @@ test("B24 · dimostrazione completa dell'MVP (§7.3), solo da tastiera", async (
 
   // 3 · Dal blocco del piano al problema 20 N / 5 kg.
   await page.getByRole("button", { name: "Inizia Fisica" }).press("Enter");
-  await expect(page.getByRole("heading", { level: 1, name: "Studio" })).toBeFocused();
+  await expect(page.getByTestId("step")).toBeVisible(); // Piano UX I4: prima il libro, poi la scelta esplicita
+  await page.getByTestId("guided-instead").press("Enter");
   await page.getByRole("button", { name: `Inizia: ${EX1}` }).press("Enter");
   await expect(page.getByRole("heading", { name: "Trova i dati" })).toBeFocused();
   await expect(page.getByTestId("statement")).toContainText("20 N");

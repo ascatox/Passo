@@ -755,7 +755,8 @@ class SessionEventsIn(ApiModel):
 
 class SessionStart(ApiModel):
     profile_id: UUID
-    exercise_id: Annotated[str, Field(max_length=40)]
+    exercise_id: Annotated[str, Field(max_length=40)] | None = Field(
+        default=None, description="Esercizio del catalogo. Assente: percorso sul libro dal blocco del piano (I4)")
     plan_id: UUID | None = Field(default=None, description="Piano attivo da cui parte la sessione (Inizia in Oggi)")
     block_seq: int | None = None
     local_time: time | None = Field(default=None, description="Ora locale di inizio, per il blocco del piano")
@@ -786,6 +787,8 @@ class SessionView(ApiModel):
     id: UUID
     profile_id: UUID
     exercise_id: str
+    book: Exercise | None = Field(default=None, description="Percorso sul libro (I4): passaggi dai dati confermati, "
+                                                            "senza aiuti curati")
     plan_id: UUID | None
     block_seq: int | None
     block_label: str | None

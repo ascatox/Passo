@@ -403,6 +403,7 @@ export interface SessionView {
   id: string;
   profileId: string;
   exerciseId: string;
+  book?: Exercise | null; // Piano UX I4: percorso sul libro dai dati confermati, senza aiuti curati
   planId: string | null;
   blockSeq: number | null;
   blockLabel: string | null;

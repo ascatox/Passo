@@ -9,10 +9,9 @@ iterazione aggiunge qui prove, limiti e la prossima.
 | I1 · Posso interrompermi senza perdere le scelte | consegnata (21/12) | sezione I1 qui sotto |
 | I2 · Dalla prima apertura ai primi compiti | consegnata (21/12) | sezione I2 qui sotto e CR-001 |
 | I3 · Accetto un piano senza compilare un modulo | consegnata (21/12) | sezione I3 qui sotto |
-| CR-002 I3.2 · Inserimento manuale reale (P0, anticipata il 21/12) | consegnata (21/12) | sezione CR-002 qui sotto |
-| CR-002 I3.3–I3.5 · testo con fornitore reale, foto e PDF, consolidamento | prossime | — |
-| I4 · Inizia apre il lavoro giusto | pronta in locale, dopo CR-002 | — |
-| I5 · Se salto un compito so come recuperarlo | pronta in locale, dopo CR-002 | — |
+| CR-002 I3.2–I3.5 · Acquisizione reale (P0, anticipata il 21/12) | consegnata (21/12, PR 23) | sezioni CR-002 qui sotto |
+| I4 · Inizia apre il lavoro giusto | consegnata (21/12) | sezione I4 qui sotto |
+| I5 · Se salto un compito so come recuperarlo | prossima | — |
 | I6 · Acquisizione da fonti diverse (CR-001, seconda consegna) | da fare: allegati, dettatura, AT04 con screenshot, AT06, AT07, AT14 | — |
 
 ## CR-001 · prima consegna (21/12/2026)
@@ -272,4 +271,48 @@ Regressione locale: pytest completo verde, vitest 58, Playwright Chromium 55 + 1
 **Resta fuori.** Lettura di foto e PDF veri col fornitore reale (serve autorizzazione e una revisione delle tutele
 per i dati di minori); integrazione diretta con Axios (esclusa dalla CR).
 
-Prossimo: riprendere I4 e I5 del piano UX (migrazione I4 da rinumerare a 0012), poi I6 riconciliata con I3.4/I3.5.
+Dopo CR-002: I4 e I5 del piano UX, poi I6 riconciliata con I3.4/I3.5.
+
+## I4 · Inizia apre il lavoro giusto (21/12/2026)
+
+**Problema riprodotto.** Con un piano di Matematica (pagina 142, esercizi 31 e 32) e solo Fisica nel catalogo,
+«Inizia» portava all'elenco degli esercizi guidati di Fisica: nessun legame tra il blocco del piano e il lavoro vero.
+
+**Verifica del dominio.** Una sessione richiedeva un esercizio del catalogo (`exercise_id`), e nessun dato collega un
+impegno a un esercizio del catalogo. Associarli per materia sarebbe stata un'associazione fittizia. Il dominio si
+estende quindi con una modalità esplicita, il **percorso sul libro**.
+
+**Cosa cambia.**
+- Migrazione `0010_book_session`: `app.study_session.commitment_id` e `book` (passaggi salvati all'avvio), vincoli
+  (libro ⇔ impegno, libro solo da un blocco del piano), `DELETE` al ruolo core per il solo cambio descritto sotto.
+  Downgrade definito.
+- `passo_core/book.py`: passaggi solo dai dati confermati. Con pagine ed esercizi: «Apri il libro a pagina 142 e cerca
+  l'esercizio 31», poi «Ora l'esercizio 32, sempre a pagina 142». Con soli esercizi: «Apri il materiale di Matematica e
+  cerca l'esercizio 31». Con sole pagine: «Apri il libro alle pagine 30–31». Senza nulla: «Apri il materiale di
+  Storia: «…»». Nessun riferimento inventato, nessun aiuto curato.
+- `POST /v1/sessions` senza `exerciseId` e con il blocco del piano avvia il libro; `SessionView.book` porta i
+  passaggi, che il client salva come un esercizio e quindi riapre anche senza rete. Indizio dal materiale e formulario
+  rispondono 422 per il libro (lavorano su contenuti curati).
+- Studio: da «Inizia» si apre subito il passaggio («Fatto», «Mi serve aiuto», «Pausa»). «Mi serve aiuto» offre
+  «Chiedi a una persona» (domanda nelle note). «Fatto» sul primo passaggio passa al secondo, non chiude il compito.
+- Facoltativo: «Preferisci un esercizio guidato di Passo?» mostra il catalogo per lo stesso blocco. Il percorso sul
+  libro mai usato (nessun evento) lascia il posto all'esercizio scelto; uno già usato no (409, una sola sessione).
+- La sessione aperta compatibile si riprende come prima («Riprendi» in Oggi).
+
+**Prove.**
+
+| Prova | Esito | Evidenza |
+|---|---|---|
+| UX07 contenuto corretto: Matematica p. 142 es. 31–32 con solo Fisica in catalogo; aiuto senza contenuti inventati; «Fatto» passo per passo; axe | ✓ | `e2e/ux-i4-inizia.spec.ts`, `ux07-libro.png` |
+| UX07 senza pagine né esercizi (Storia) | ✓ | stesso file |
+| UX07 catalogo vuoto: il libro si apre; scelta guidata facoltativa e ritorno al libro | ✓ | stesso file |
+| UX07 materia «sbagliata» (Fisica nel catalogo): il libro, non un esercizio per somiglianza; cambio esplicito; 409 se il libro è già in uso | ✓ | `tests/integration/test_book_session.py` |
+| UX08 pausa al secondo passaggio, uscita e rientro senza rete, Riprendi, riconnessione: una sessione, `es-1` fatto, stesso punto | ✓ | `e2e/ux-i4-inizia.spec.ts`, `ux08-offline.png` |
+| Regressione: pytest completo, vitest 49, Playwright Chromium 48 + 1 saltato (B17 e B24 aprono l'esercizio guidato con la scelta esplicita) | ✓ | locale |
+
+**Limiti.** La riapertura dopo un ricaricamento offline dipende dal service worker della build (come B14): in locale
+è provata la navigazione interna senza rete. Un esercizio del catalogo collegato esplicitamente a un impegno non esiste
+ancora: quando ci sarà, avrà la precedenza sul libro. Completare il libro non segna «fatto» il blocco del piano: resta
+«Ho finito» in Oggi (I5 ne tratta il recupero).
+
+Prossima iterazione: **I5** (se salto un compito so come recuperarlo).

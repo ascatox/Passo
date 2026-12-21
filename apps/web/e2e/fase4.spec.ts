@@ -175,7 +175,10 @@ test("B17 · dal piano di Oggi all'esercizio, domanda e nota privata, riepilogo 
   await page.getByRole("button", { name: "Oggi" }).press("Enter");
   await page.getByLabel("Giorno").fill(DAY);
   await page.getByRole("button", { name: "Inizia Fisica" }).press("Enter");
-  await expect(page.getByRole("heading", { level: 1, name: "Studio" })).toBeFocused();
+  // Piano UX I4: Inizia apre il lavoro del blocco sul libro; l'esercizio guidato di Passo è una scelta esplicita.
+  await expect(page.getByTestId("step")).toBeVisible();
+  await page.getByTestId("guided-instead").press("Enter");
+  await expect(page.getByRole("heading", { name: "Scegli un esercizio guidato" })).toBeFocused();
   await expect(page.getByTestId("from-plan")).toHaveText("Per il blocco «Fisica» del piano di oggi.");
   await startEx1(page);
 

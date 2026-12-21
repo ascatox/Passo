@@ -5,6 +5,7 @@ import type {
   SourceView, SummaryAudience, SummaryItem, SummaryView,
 } from "../api/types";
 import { newKey } from "../lib/ids";
+import { nowHHMM } from "../lib/plan";
 import { offlineStore } from "../lib/offline";
 import { HELP_LABEL, HELP_ORDER, fold, type LocalSession } from "../lib/study";
 import { flush, newer, record, sessionKey } from "../lib/studySync";
@@ -75,6 +76,9 @@ export function StudyScreen({ userId, profileId, hasPin = false, start, onStartU
   const [aiHelp, setAiHelp] = useState<HelpResponse | null>(null);
   const [aiBusy, setAiBusy] = useState(false);
   const [ready, setReady] = useState<SourceView[] | null>(null);
+  const [checked, setChecked] = useState(false); // sessione aperta già cercata (cache e, se c'è rete, server)
+  const [guided, setGuided] = useState(false); // I4: elenco degli esercizi guidati al posto del libro
+  const autoStarted = useRef(false);
 
   const steps = useMemo(() => exercise?.steps.map((s) => s.id) ?? [], [exercise]);
   const local: LocalSession | null = useMemo(() => session && exercise ? fold(steps, session, pending) : null,
@@ -102,6 +106,8 @@ export function StudyScreen({ userId, profileId, hasPin = false, start, onStartU
       return;
     }
     await store.set(sessionKey(userId), s);
+    // I4: il percorso sul libro arriva con la sessione e si salva come un esercizio, così si riapre anche offline.
+    if (s.book) await store.set(exKey(s.exerciseId), s.book);
     setExercise((await store.get<Exercise>(exKey(s.exerciseId))) ?? null);
     await refreshPending(s.id);
   }, [store, userId, refreshPending]);
@@ -158,6 +164,7 @@ export function StudyScreen({ userId, profileId, hasPin = false, start, onStartU
         if (isNetwork(err)) setOffline(true);
         else setMessage("Non riesco a leggere la sessione. Riprova.");
       }
+      setChecked(true);
     })();
   }, [store, userId, profileId, adopt, refreshPending, sync]);
 
@@ -264,20 +271,27 @@ export function StudyScreen({ userId, profileId, hasPin = false, start, onStartU
 
   const ai: AiState = { help: aiHelp, busy: aiBusy, offline, ask: askAi, load: loadAi, onSources };
 
-  async function begin(ex: ExerciseSummary) {
+  // Blocco del piano a cui legare la sessione: da «Inizia» in Oggi, oppure dal percorso sul libro appena aperto.
+  const planCtx = start ? { planId: start.planId, blockSeq: start.blockSeq, localTime: start.localTime }
+    : session?.book && session.planId && session.blockSeq != null
+      ? { planId: session.planId, blockSeq: session.blockSeq, localTime: nowHHMM() } : null;
+  const planLabel = start?.label ?? (session?.book ? session.blockLabel : null);
+
+  /** ex nullo: percorso sul libro dal blocco del piano (I4). Altrimenti l'esercizio guidato scelto. */
+  async function begin(ex: ExerciseSummary | null) {
     if (busy) return;
     setBusy(true);
     setMessage(null);
     try {
-      const body = { profileId, exerciseId: ex.id, ...(start
-        ? { planId: start.planId, blockSeq: start.blockSeq, localTime: start.localTime } : {}) };
+      const body = { profileId, ...(ex ? { exerciseId: ex.id } : {}), ...(planCtx ?? {}) };
       const s = await api<SessionView>("/v1/sessions", { method: "POST", idempotencyKey: newKey(), body });
-      if (!(await store.get<Exercise>(exKey(ex.id)))) {
+      if (ex && !(await store.get<Exercise>(exKey(ex.id)))) {
         await store.set(exKey(ex.id), await api<Exercise>(`/v1/study/exercises/${ex.id}`));
       }
       onStartUsed();
+      setGuided(false);
       await adopt(s);
-      setAnnounce(`Iniziato: ${ex.title}. Passaggio 1.`);
+      setAnnounce(`Iniziato: ${ex?.title ?? s.book?.title ?? "attività"}. Passaggio 1.`);
       focusNext.current = "step-title";
     } catch (err) {
       if (isNetwork(err)) {
@@ -290,6 +304,13 @@ export function StudyScreen({ userId, profileId, hasPin = false, start, onStartU
       setBusy(false);
     }
   }
+
+  // I4: «Inizia» in Oggi apre subito il lavoro del blocco (il libro), senza passare dall'elenco degli esercizi.
+  useEffect(() => {
+    if (!start || !checked || session || autoStarted.current) return;
+    autoStarted.current = true;
+    void begin(null);
+  }); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function another() {
     await adopt(null);
@@ -310,10 +331,16 @@ export function StudyScreen({ userId, profileId, hasPin = false, start, onStartU
       )}
       {message && <p className="notice" role="alert">{message}</p>}
 
-      {!session && (
+      {start && !session && !message && <p className="hint" role="status">Apro il lavoro del blocco «{start.label}»…</p>}
+      {((!session && !start) || guided || (!session && !!message)) && (
         <section aria-labelledby="choose-title">
-          <h2 id="choose-title">Scegli un esercizio</h2>
-          {start && <p className="hint" data-testid="from-plan">Per il blocco «{start.label}» del piano di oggi.</p>}
+          <h2 id="choose-title" tabIndex={-1}>{guided ? "Scegli un esercizio guidato" : "Scegli un esercizio"}</h2>
+          {planLabel && <p className="hint" data-testid="from-plan">Per il blocco «{planLabel}» del piano di oggi.</p>}
+          {guided && (
+            <button type="button" className="link-button" onClick={() => { setGuided(false); focusNext.current = "step-title"; }}>
+              Torna al libro
+            </button>
+          )}
           {!list && <p>{offline ? "Senza rete e senza esercizi salvati: riapri Studio quando torna la rete." : "Carico…"}</p>}
           <ul className="exercise-list">
             {list?.map((e) => (
@@ -330,12 +357,18 @@ export function StudyScreen({ userId, profileId, hasPin = false, start, onStartU
 
       {session && !exercise && <p>Contenuti dell'esercizio non disponibili su questo dispositivo. Riapri con la rete.</p>}
 
-      {session && exercise && local && (
+      {session && exercise && local && !guided && (
         <>
           <header className="study-head">
             <h2 id="study-title">{exercise.title}</h2>
             <p className="hint">{exercise.subject}{session.blockLabel ? ` · blocco «${session.blockLabel}» del piano` : ""}
               {!exercise.reviewed && " · contenuto curato da Passo, in attesa di revisione del tutor"}</p>
+            {session.book && session.events === 0 && pendingCount === 0 && local.state === "ACTIVE" && (
+              <button type="button" className="link-button" data-testid="guided-instead" onClick={() => {
+                setGuided(true);
+                focusNext.current = "choose-title";
+              }}>Preferisci un esercizio guidato di Passo?</button>
+            )}
           </header>
           <details className="statement" open={local.state !== "COMPLETED"}>
             <summary>Consegna</summary>
@@ -349,7 +382,7 @@ export function StudyScreen({ userId, profileId, hasPin = false, start, onStartU
 
           {local.state === "ACTIVE" && (
             <ActiveStep exercise={exercise} local={local} chooser={chooser} setChooser={setChooser} act={act} ai={ai}
-              pin={{ profileId, hasPin }} />
+              pin={{ profileId, hasPin }} onBook={!!session.book} />
           )}
 
           {local.state === "PAUSED" && (
@@ -374,7 +407,7 @@ export function StudyScreen({ userId, profileId, hasPin = false, start, onStartU
             </section>
           )}
 
-          {local.state !== "COMPLETED" && (
+          {local.state !== "COMPLETED" && !session.book && (
             <FormularyPanel sessionId={session.id} hasSources={session.sourceIds.length > 0} offline={offline}
               missingText={missingText} onSources={onSources} />
           )}
@@ -430,8 +463,9 @@ function SessionSources({ session, ready, offline, onChoose, onSources }: {
   );
 }
 
-function ActiveStep({ exercise, local, chooser, setChooser, act, ai, pin }: {
+function ActiveStep({ exercise, local, chooser, setChooser, act, ai, pin, onBook = false }: {
   pin: { profileId: string; hasPin: boolean };
+  onBook?: boolean; // I4: percorso sul libro, niente aiuti curati né indizi dal catalogo
   exercise: Exercise;
   local: LocalSession;
   chooser: boolean;
@@ -469,9 +503,9 @@ function ActiveStep({ exercise, local, chooser, setChooser, act, ai, pin }: {
           void act({ type: "STEP_DONE", stepId: step.id },
             last ? "Ultimo passaggio fatto. Esercizio concluso." : `Passaggio ${index + 2}.`,
             last ? "summary-title" : "step-title");
-        }}>Ho finito questo passaggio</button>
+        }}>{onBook ? "Fatto" : "Ho finito questo passaggio"}</button>
         <button type="button" className="secondary" aria-expanded={chooser} aria-controls="help-chooser"
-          onClick={() => setChooser(!chooser)}>Mi sono bloccato</button>
+          onClick={() => setChooser(!chooser)}>{onBook ? "Mi serve aiuto" : "Mi sono bloccato"}</button>
         <button type="button" className="secondary" onClick={() => {
           setChooser(false);
           void act({ type: "PAUSE", reason: "USER" }, "In pausa.", "resume");
@@ -487,13 +521,15 @@ function ActiveStep({ exercise, local, chooser, setChooser, act, ai, pin }: {
                 {HELP_LABEL[k]}{seen(k) && <span className="hint"> (già visto)</span>}
               </button>
             ))}
-            <button type="button" className="secondary small" disabled={ai.busy || ai.offline}
-              onClick={() => void ai.ask(step.id)}>
-              {HELP_LABEL.AI_HINT}{ai.offline && <span className="hint"> (serve la rete)</span>}
-            </button>
+            {!onBook && (
+              <button type="button" className="secondary small" disabled={ai.busy || ai.offline}
+                onClick={() => void ai.ask(step.id)}>
+                {HELP_LABEL.AI_HINT}{ai.offline && <span className="hint"> (serve la rete)</span>}
+              </button>
+            )}
           </div>
-          <p className="hint">«{HELP_LABEL.AI_HINT}» cerca nelle pagine che hai scelto e cita da dove prende l'indizio.
-            Se non trova nulla te lo dice, senza inventare.</p>
+          {!onBook && <p className="hint">«{HELP_LABEL.AI_HINT}» cerca nelle pagine che hai scelto e cita da dove prende
+            l'indizio. Se non trova nulla te lo dice, senza inventare.</p>}
         </div>
       )}
 
