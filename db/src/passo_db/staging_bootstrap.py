@@ -11,7 +11,8 @@ In ordine, tutti ripetibili:
 5. dati sintetici; gli account sintetici in Supabase Auth solo se c'è PASSO_DEMO_PASSWORD.
 
 Se migrazioni o ruoli non riescono esce con codice 1: lo script di avvio del container ritenta solo dopo una
-lunga pausa e intanto non avvia i servizi, perché tentativi fitti terrebbero attivo il blocco del pooler di Supabase (ECIRCUITBREAKER).
+lunga pausa e intanto non avvia i servizi, perché tentativi fitti terrebbero attivo il blocco del pooler di
+Supabase (ECIRCUITBREAKER).
 Dopo il primo avvio riuscito la variabile si toglie.
 """
 
