@@ -58,6 +58,7 @@ from passo_contracts.api import (
     PinUnlock,
     PinUnlocked,
     PlanDay,
+    PlanPreview,
     PlanRequest,
     PlanView,
     PreparationPatch,
@@ -651,6 +652,13 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
         return _idem(p, f"plans.propose:{profile_id}:{day}", key, payload, lambda cur, ctx: (
             201, planning.propose(cur, ctx.household_id, profile_id, day, body).model_dump(mode="json",
                                                                                          by_alias=True)))
+
+    @app.post("/v1/profiles/{profile_id}/plans/{day}/preview", response_model=PlanPreview, tags=["piano"],
+              responses=ERRORS)
+    def preview_plan(p: Auth, profile_id: UUID, day: date, body: PlanRequest) -> JSONResponse:
+        """Anteprima senza scritture (Piano UX I3): nessuna proposta salvata, si può chiedere a ogni apertura."""
+        with db.household_tx(p) as (cur, _):
+            return _json(planning.preview(cur, profile_id, day, body))
 
     @app.post("/v1/profiles/{profile_id}/plans/{day}/replan", response_model=PlanView, status_code=201,
               tags=["piano"], responses=ERRORS)

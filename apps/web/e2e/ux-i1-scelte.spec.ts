@@ -53,6 +53,10 @@ async function openDay(page: Page, day = DAY): Promise<void> {
   await tab(page, "Oggi");
   await page.getByLabel("Giorno").fill(day);
   await expect(page.getByTestId("availability")).toBeVisible();
+  // Piano UX I3: con scelte riprese il modulo è già aperto, altrimenti si apre con «Modifica».
+  const edit = page.getByRole("button", { name: "Modifica", exact: true });
+  await expect(edit.or(page.getByTestId("plan-form"))).toBeVisible();
+  if (await edit.isVisible()) await edit.click();
   await expect(page.getByTestId("candidate")).toHaveCount(3);
 }
 
@@ -116,6 +120,8 @@ test("UX02 · un giorno non eredita le scelte di un altro; un'altra famiglia non
   await choose(page);
 
   await page.getByLabel("Giorno").fill(NEXT);
+  await expect(page.getByTestId("plan-form")).toHaveCount(0); // nessuna scelta ripresa: c'è il piano pronto
+  await page.getByRole("button", { name: "Modifica", exact: true }).click();
   await expect(page.getByTestId("candidate")).toHaveCount(3);
   await expectDefaults(page);
   await page.getByLabel("Giorno").fill(DAY);

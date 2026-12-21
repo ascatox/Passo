@@ -100,3 +100,30 @@ export function move<T>(list: T[], index: number, delta: -1 | 1): T[] {
   [out[index], out[j]] = [out[j], out[index]];
   return out;
 }
+
+/** Piano UX I3: in breve, il primo compito, quanto dura tutto con le pause e a che ora si finisce. */
+export interface PlanSummary {
+  first: PlanBlock | null;
+  minutes: number;
+  start: string | null;
+  end: string | null;
+  tasks: number;
+}
+
+export function summary(blocks: PlanBlock[]): PlanSummary {
+  const work = blocks.filter((b) => b.type === "WORK");
+  if (work.length === 0) return { first: null, minutes: 0, start: null, end: null, tasks: 0 };
+  const first = work[0];
+  const last = work[work.length - 1];
+  // Dal primo all'ultimo blocco di lavoro: pause comprese, margine e fissati esclusi.
+  const minutes = blocks.filter((b) => (b.type === "WORK" || b.type === "BREAK") && b.start >= first.start && b.end <= last.end)
+    .reduce((n, b) => n + b.minutes, 0);
+  return { first, minutes, start: hhmm(first.start), end: hhmm(last.end), tasks: new Set(work.map((b) => b.commitmentId)).size };
+}
+
+export function durationLabel(m: number): string {
+  if (m < 60) return minutesLabel(m);
+  const h = Math.floor(m / 60);
+  const r = m % 60;
+  return `${h === 1 ? "1 ora" : `${h} ore`}${r ? ` e ${minutesLabel(r)}` : ""}`;
+}

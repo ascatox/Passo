@@ -46,6 +46,9 @@ async function openToday(page: Page): Promise<void> {
   await expect(page.getByRole("heading", { level: 1, name: "Oggi" })).toBeFocused();
   await page.getByLabel("Giorno").fill(DAY);
   await expect(page.getByTestId("availability")).toBeVisible();
+  // Piano UX I3: il piano pronto è in alto; le scelte dettagliate si aprono con «Modifica».
+  await page.getByRole("button", { name: "Modifica", exact: true }).press("Enter");
+  await expect(page.getByRole("heading", { name: "Prepara il piano" })).toBeFocused();
 }
 
 async function fillCandidates(page: Page): Promise<void> {

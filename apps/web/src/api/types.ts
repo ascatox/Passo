@@ -296,6 +296,20 @@ export interface PlanView {
   decidedAt: string | null;
 }
 
+/** Piano UX I3: anteprima calcolata senza salvare nulla. */
+export interface PlanPreview {
+  profileId: string;
+  day: string;
+  items: PlanItemInput[];
+  pinned: PinnedInput[];
+  order: PlanOrder;
+  blocks: PlanBlock[];
+  issues: PlanIssue[];
+  carry: PlanCarry[];
+  marginMinutes: number;
+  inputsHash: string;
+}
+
 export interface PlanCandidate {
   commitmentId: string;
   kind: DraftKind;

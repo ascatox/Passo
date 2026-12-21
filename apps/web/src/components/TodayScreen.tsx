@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../api/client";
-import type { Agenda, PlanBlock, PlanCandidate, PlanDay, PlanItemInput, PlanView, SessionView } from "../api/types";
+import type {
+  Agenda, AvailabilityView, PlanBlock, PlanCandidate, PlanDay, PlanItemInput, PlanPreview, PlanView, SessionView,
+} from "../api/types";
 import { newKey } from "../lib/ids";
 import { dueSentence, KIND_LABEL, longDate } from "../lib/italian";
 import {
-  blockTitle, carryText, changeText, hhmm, issueText, itemOrder, minutesLabel, move, nowHHMM, reasonText, span,
-  STATE_LABEL, todayIso,
+  blockTitle, carryText, changeText, durationLabel, hhmm, issueText, itemOrder, minutesLabel, move, nowHHMM, reasonText, span,
+  STATE_LABEL, summary, todayIso,
 } from "../lib/plan";
 import {
   clearPlanDraft, defaultChoice, droppedText, loadPlanDraft, type PlanChoice, planDraftKey, restore, savePlanDraft,
@@ -162,18 +164,7 @@ function StartCard({ data, drafts, openSession, busy, onAdd, onAgenda, onResume 
       </section>
     );
   }
-  if (data.candidates.length > 0) {
-    const n = data.candidates.length;
-    return (
-      <section className="now-card calm" aria-labelledby="start-title" data-testid="today-state" data-state="tasks">
-        <p className="now-kicker">Per oggi</p>
-        <h2 className="now-subject" id="start-title">{n === 1 ? "Hai 1 compito da organizzare." : `Hai ${n} compiti da organizzare.`}</h2>
-        <button type="button" className="primary start-cta" onClick={() => document.getElementById("form-title")?.focus()}>
-          Vai al piano
-        </button>
-      </section>
-    );
-  }
+  if (data.candidates.length > 0) return null; // compiti confermati: c'è il piano pronto (PlanCard, I3)
   if (drafts > 0) {
     return (
       <section className="now-card calm" aria-labelledby="start-title" data-testid="today-state" data-state="drafts">
@@ -193,6 +184,80 @@ function StartCard({ data, drafts, openSession, busy, onAdd, onAgenda, onResume 
       <p className="hint">Scrivi cosa devi fare per scuola, anche più materie insieme: Passo prepara le attività.</p>
       <button type="button" className="primary start-cta" aria-haspopup="dialog" data-testid="start-add"
         onClick={(e) => onAdd(e.currentTarget)}>Aggiungi i compiti</button>
+    </section>
+  );
+}
+
+/** Piano UX I3: il piano pronto da accettare, senza modulo. «Modifica» apre le scelte dettagliate (I1). */
+function PlanCard({ preview, problem, busy, setupOpen, onAccept, onEdit, onSetup, children }: {
+  preview: PlanPreview | null;
+  problem: string | null;
+  busy: boolean;
+  setupOpen: boolean;
+  onAccept: (p: PlanPreview) => void;
+  onEdit: () => void;
+  onSetup: () => void;
+  children?: React.ReactNode;
+}) {
+  if (problem === "NO_AVAILABILITY") {
+    return (
+      <section className="now-card calm" aria-labelledby="plan-card-title" data-testid="today-state" data-state="no-time">
+        <p className="now-kicker">Il tuo piano</p>
+        <h2 className="now-subject" id="plan-card-title" tabIndex={-1}>Per oggi non hai ancora indicato tempo per studiare.</h2>
+        {setupOpen ? children : (
+          <div className="plan-card-actions">
+            <button type="button" className="primary start-cta" onClick={onSetup}>Imposta il tempo di oggi</button>
+            <button type="button" className="link-button" onClick={onEdit}>Modifica</button>
+          </div>
+        )}
+      </section>
+    );
+  }
+  if (problem) {
+    return (
+      <section className="now-card calm" aria-labelledby="plan-card-title" data-testid="today-state" data-state="plan-error">
+        <p className="now-kicker">Il tuo piano</p>
+        <h2 className="now-subject" id="plan-card-title">{problem}</h2>
+        <button type="button" className="link-button" onClick={onEdit}>Modifica</button>
+      </section>
+    );
+  }
+  if (!preview) {
+    return <p className="hint" role="status" data-testid="plan-card-loading">Preparo il piano…</p>;
+  }
+  const s = summary(preview.blocks);
+  return (
+    <section className="now-card" aria-labelledby="plan-card-title" data-testid="today-state" data-state="plan">
+      <p className="now-kicker">Il tuo piano per oggi</p>
+      {s.first ? (
+        <>
+          <div className="now-what">
+            <span className="subject-badge" aria-hidden="true">{(s.first.label ?? "A").charAt(0)}</span>
+            <div>
+              <h2 className="now-subject" id="plan-card-title" tabIndex={-1}>Si parte con {s.first.label ?? "un'attività"}</h2>
+              <p className="now-when" data-testid="plan-summary">
+                {s.tasks === 1 ? "1 compito" : `${s.tasks} compiti`} · {durationLabel(s.minutes)} con le pause · dalle {s.start}
+                {" "}alle <strong>{s.end}</strong>
+              </p>
+            </div>
+          </div>
+        </>
+      ) : (
+        <h2 className="now-subject" id="plan-card-title">Oggi non c'è spazio per i compiti scelti.</h2>
+      )}
+      {preview.carry.length > 0 && (
+        <div className="plan-left-out" data-testid="plan-left-out">
+          <p><strong>Resta fuori oggi:</strong> {preview.carry.map((c) => `${c.label} (${minutesLabel(c.minutes)})`).join(", ")}.</p>
+          <p>Con «Modifica» scegli cosa togliere o accorciare.</p>
+        </div>
+      )}
+      <div className="plan-card-actions">
+        {s.first && (
+          <button type="button" className="now-start" disabled={busy} onClick={() => onAccept(preview)}>Accetta il piano</button>
+        )}
+        <button type="button" className="link-button on-hero" onClick={onEdit}>Modifica</button>
+      </div>
+      <p className="plan-card-note">Niente parte finché non lo accetti.</p>
     </section>
   );
 }
@@ -219,6 +284,12 @@ export function TodayScreen({ userId, profileId, alias, onStudy, onAdd, onAgenda
   const [replanAt, setReplanAt] = useState(() => nowHHMM());
   const [openSession, setOpenSession] = useState<SessionView | null>(null);
   const [drafts, setDrafts] = useState(0);
+  const [preview, setPreview] = useState<PlanPreview | null>(null);
+  const [previewProblem, setPreviewProblem] = useState<string | null>(null);
+  const [setupOpen, setSetupOpen] = useState(false);
+  const [setupStart, setSetupStart] = useState("15:00");
+  const [setupEnd, setSetupEnd] = useState("17:00");
+  const acceptKey = useRef<{ hash: string; propose: string; accept: string } | null>(null);
   const [failed, setFailed] = useState(false);
   // I1: scelte del piano in preparazione conservate per utente, profilo e giorno (lib/planDraft.ts).
   const [dirty, setDirty] = useState(false);
@@ -343,10 +414,71 @@ export function TodayScreen({ userId, profileId, alias, onStudy, onAdd, onAgenda
 
   const base = `/v1/profiles/${profileId}/plans/${day}`;
 
+  // I3: richiesta del piano dalle scelte correnti (valori proposti o quelle riprese da I1).
+  const requestBody = (() => {
+    if (!data) return null;
+    const items = data.candidates.filter((c) => choices[c.commitmentId]?.include)
+      .map((c) => ({ commitmentId: c.commitmentId, minutes: choices[c.commitmentId].minutes,
+        splittable: choices[c.commitmentId].splittable }));
+    const pins = pinned.filter((p) => p.label.trim() && p.start && p.end)
+      .map((p) => ({ label: p.label.trim(), start: p.start, end: p.end }));
+    return items.length > 0 ? JSON.stringify({ items, pinned: pins, order: "AUTO" }) : null;
+  })();
+  const compact = !!data && !data.active && !data.proposal && data.candidates.length > 0 && !editing;
+
+  // Anteprima senza scritture: si può ricalcolare a ogni apertura senza creare proposte.
+  useEffect(() => {
+    if (!compact) return;
+    if (!requestBody) {
+      setPreview(null);
+      setPreviewProblem("Nessun compito scelto per oggi.");
+      return;
+    }
+    let live = true;
+    setPreview(null);
+    setPreviewProblem(null);
+    api<PlanPreview>(`${base}/preview`, { method: "POST", body: JSON.parse(requestBody) })
+      .then((p) => { if (live && p.day === currentDay.current) setPreview(p); })
+      .catch((err) => {
+        if (!live) return;
+        if (err instanceof ApiError && err.problem.code === "NO_AVAILABILITY") setPreviewProblem("NO_AVAILABILITY");
+        else setPreviewProblem(errorText(err));
+      });
+    return () => { live = false; };
+    // data: dopo ogni ricaricamento (per esempio il tempo di oggi appena salvato) l'anteprima si ricalcola.
+  }, [compact, requestBody, base, data]);
+
+  const acceptPreview = (p: PlanPreview) => act(async () => {
+    // Chiavi stabili per la stessa anteprima: un doppio tocco o un nuovo tentativo dopo un errore non duplicano nulla.
+    if (acceptKey.current?.hash !== p.inputsHash) acceptKey.current = { hash: p.inputsHash, propose: newKey(), accept: newKey() };
+    const keys = acceptKey.current;
+    const proposal = await api<PlanView>(`${base}/proposals`, {
+      method: "POST", idempotencyKey: keys.propose, body: { items: p.items, pinned: p.pinned, order: p.order },
+    });
+    if (proposal.inputsHash !== p.inputsHash) {
+      return "Nel frattempo qualcosa è cambiato: controlla la proposta prima di accettarla.";
+    }
+    await api<PlanView>(`/v1/plans/${proposal.id}/accept`, { method: "POST", idempotencyKey: keys.accept });
+    acceptKey.current = null;
+    forget();
+    return "Piano accettato.";
+  }, "active-title");
+
+  const saveTodayTime = () => act(async () => {
+    const av = await api<AvailabilityView>(`/v1/profiles/${profileId}/availability`);
+    await api<AvailabilityView>(`/v1/profiles/${profileId}/availability`, {
+      method: "PUT", ifMatch: av.version,
+      body: { slots: [...av.slots, { weekday: null, onDate: day, start: setupStart, end: setupEnd, kind: "AVAILABLE" }] },
+    });
+    setSetupOpen(false);
+    return `Tempo di oggi salvato: dalle ${setupStart} alle ${setupEnd}.`;
+  }, "plan-card-title");
+
   const propose = (items: PlanItemInput[], pins: { label: string; start: string; end: string }[],
     order: "AUTO" | "AS_GIVEN", said: string, focus?: string) => act(async () => {
     await api<PlanView>(`${base}/proposals`, { method: "POST", idempotencyKey: newKey(), body: { items, pinned: pins, order } });
-    setEditing(false);
+    // Senza piano attivo, dopo un rifiuto si torna alle scelte dettagliate da cui è partita la proposta.
+    if (data?.active) setEditing(false);
     return said;
   }, focus);
 
@@ -412,7 +544,8 @@ export function TodayScreen({ userId, profileId, alias, onStudy, onAdd, onAgenda
     : active.blocks.find((b) => b.type === "WORK" && (b.state === "PENDING" || b.state === "IN_PROGRESS"))?.seq ?? null;
   const studyBlock = studySeq === null ? null : active?.blocks.find((b) => b.seq === studySeq) ?? null;
   // Senza compiti confermati non c'è un modulo vuoto da compilare: c'è la scheda della situazione (I2).
-  const showForm = !!data && !proposal && (!active || editing) && (data.candidates.length > 0 || pinned.length > 0);
+  // I3: senza piano attivo il modulo si apre solo con «Modifica»; il piano pronto è nella scheda in alto.
+  const showForm = !!data && !proposal && editing && (data.candidates.length > 0 || pinned.length > 0);
   const orderIds = proposal && proposal.kind === "DAY"
     ? itemOrder(proposal.blocks, proposal.items.map((i) => i.commitmentId)) : [];
 
@@ -441,6 +574,26 @@ export function TodayScreen({ userId, profileId, alias, onStudy, onAdd, onAgenda
         <button type="button" className="secondary" data-testid="today-retry" onClick={() => { setMessage(null); void load(); }}>
           Riprova
         </button>
+      )}
+      {compact && (
+        <PlanCard preview={preview} problem={previewProblem} busy={busy} setupOpen={setupOpen}
+          onAccept={(p) => void acceptPreview(p)} onSetup={() => { setSetupOpen(true); focusNext.current = "setup-start"; }}
+          onEdit={() => { setEditing(true); setDirty(true); focusNext.current = "form-title"; }}>
+          <div className="setup-today">
+            <div className="field inline">
+              <label htmlFor="setup-start">Dalle</label>
+              <input id="setup-start" type="time" step={300} value={setupStart} onChange={(e) => setSetupStart(e.target.value)} />
+              <label htmlFor="setup-end">Alle</label>
+              <input id="setup-end" type="time" step={300} value={setupEnd} onChange={(e) => setSetupEnd(e.target.value)} />
+            </div>
+            <div className="actions">
+              <button type="button" className="primary" disabled={busy || !setupStart || !setupEnd || setupStart >= setupEnd}
+                onClick={() => void saveTodayTime()}>Salva e torna al piano</button>
+              <button type="button" className="link-button" onClick={() => setSetupOpen(false)}>Annulla</button>
+            </div>
+            <p className="hint">Vale solo per questo giorno. Le fasce fisse si cambiano nel Profilo.</p>
+          </div>
+        </PlanCard>
       )}
       {data && !active && !proposal && (
         <StartCard data={data} drafts={drafts} openSession={openSession} busy={busy} onAdd={onAdd} onAgenda={onAgenda}
@@ -645,6 +798,12 @@ export function TodayScreen({ userId, profileId, alias, onStudy, onAdd, onAgenda
               </button>
             )}
             {active && <button type="button" className="link-button" onClick={() => { setEditing(false); forget(); }}>Annulla</button>}
+            {!active && (
+              <button type="button" className="link-button" data-testid="plan-back" onClick={() => {
+                setEditing(false);
+                focusNext.current = "plan-card-title";
+              }}>Torna al piano pronto</button>
+            )}
           </div>
         </form>
       )}

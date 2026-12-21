@@ -27,6 +27,7 @@ from passo_contracts.api import (
     PlanIssue,
     PlanItemInput,
     PlanOrder,
+    PlanPreview,
     PlanRequest,
     PlanView,
     TimeInterval,
@@ -251,8 +252,8 @@ def _items_from_meta(meta: list[dict]) -> tuple[planner.Item, ...]:
                  for m in meta)
 
 
-def propose(cur: psycopg.Cursor, household_id: UUID, profile_id: UUID, day: date, req: PlanRequest) -> PlanView:
-    prof = _lock_profile(cur, profile_id)
+def _compute(cur: psycopg.Cursor, prof, profile_id: UUID, day: date, req: PlanRequest):
+    """Il planner deterministico sugli impegni e sulla disponibilità del giorno, senza scritture."""
     _validate_request(req)
     rows = {r["id"]: r for r in _commitments(cur, profile_id, day)}
     items: list[planner.Item] = []
@@ -269,7 +270,37 @@ def propose(cur: psycopg.Cursor, household_id: UUID, profile_id: UUID, day: date
     inp = planner.DayInput(day, windows, tuple(availability.unavailable(slots, day)), pinned, tuple(items),
                            planner.Prefs(prof.block_minutes, prof.break_minutes, MARGIN_MIN),
                            req.order is PlanOrder.AS_GIVEN, _future(slots, day))
-    result = planner.plan_day(inp)
+    inputs = {
+        "items": [i.model_dump(mode="json", by_alias=True) for i in req.items],
+        "pinned": [{"label": p.label, "start": p.start, "end": p.end} for p in pinned],
+        "windows": [[w.start, w.end] for w in windows], "meta": _meta(items),
+        "prefs": {"block": prof.block_minutes, "brk": prof.break_minutes, "margin": MARGIN_MIN},
+    }
+    return planner.plan_day(inp), inputs
+
+
+def preview(cur: psycopg.Cursor, profile_id: UUID, day: date, req: PlanRequest) -> PlanPreview:
+    """Piano UX I3: anteprima del piano del giorno, senza proposta salvata (nessuna scrittura)."""
+    prof = profiles.get(cur, profile_id)
+    result, inputs = _compute(cur, prof, profile_id, day, req)
+    deadlines = {it["id"]: it["deadline"] for it in inputs["meta"]}
+    blocks = [PlanBlock(seq=seq, start=to_time(b.start), end=to_time(b.end), minutes=b.end - b.start, type=b.type,
+                        commitment_id=b.item_id, label=b.label, reason=b.reason,
+                        deadline=date.fromisoformat(deadlines[b.item_id]) if b.item_id and deadlines.get(b.item_id)
+                        else None, state=b.state, actual_start=None, actual_end=None)
+              for seq, b in enumerate(result.blocks, start=1)]
+    rj = _result_json(result)
+    return PlanPreview(
+        profile_id=profile_id, day=day, items=req.items, pinned=req.pinned, order=req.order, blocks=blocks,
+        issues=[PlanIssue(code=i["code"], commitment_id=i["commitmentId"], label=i["label"], minutes=i["minutes"],
+                          start=_t(i["start"]), end=_t(i["end"])) for i in rj["issues"]],
+        carry=[PlanCarry.model_validate(c) for c in rj["carry"]],
+        margin_minutes=result.margin_minutes, inputs_hash=result.inputs_hash)
+
+
+def propose(cur: psycopg.Cursor, household_id: UUID, profile_id: UUID, day: date, req: PlanRequest) -> PlanView:
+    prof = _lock_profile(cur, profile_id)
+    result, inputs = _compute(cur, prof, profile_id, day, req)
     active = _current(cur, profile_id, day, "ACTIVE")
     if active is not None:
         cur.execute("SELECT * FROM app.plan_block WHERE plan_id = %s ORDER BY seq", (active["id"],))
@@ -277,12 +308,6 @@ def propose(cur: psycopg.Cursor, household_id: UUID, profile_id: UUID, day: date
         result = planner.Result(result.blocks, result.issues, result.carry, result.margin_minutes,
                                 result.inputs_hash, 0, planner.compare(before, result.blocks))
     _supersede_proposal(cur, profile_id, day)
-    inputs = {
-        "items": [i.model_dump(mode="json", by_alias=True) for i in req.items],
-        "pinned": [{"label": p.label, "start": p.start, "end": p.end} for p in pinned],
-        "windows": [[w.start, w.end] for w in windows], "meta": _meta(items),
-        "prefs": {"block": prof.block_minutes, "brk": prof.break_minutes, "margin": MARGIN_MIN},
-    }
     return _insert(cur, household_id, profile_id, day, "DAY", req.order.value, inputs, result, active)
 
 

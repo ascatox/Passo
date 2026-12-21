@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PlanBlock } from "../api/types";
-import { carryText, changeText, issueText, itemOrder, move, nowHHMM, reasonText, todayIso } from "./plan";
+import { carryText, durationLabel, summary, changeText, issueText, itemOrder, move, nowHHMM, reasonText, todayIso } from "./plan";
 
 const work = (id: string, extra: Partial<PlanBlock> = {}): PlanBlock => ({
   seq: 1, start: "15:00:00", end: "15:25:00", minutes: 25, type: "WORK", commitmentId: id, label: id, reason: null,
@@ -39,5 +39,27 @@ describe("piano in italiano", () => {
     const d = new Date(2026, 11, 17, 16, 18);
     expect(todayIso(d)).toBe("2026-12-17");
     expect(nowHHMM(d)).toBe("16:15");
+  });
+});
+
+describe("riepilogo del piano (Piano UX I3)", () => {
+  const b = (seq: number, type: PlanBlock["type"], start: string, end: string, minutes: number, id: string | null = null,
+    label: string | null = null): PlanBlock => ({
+    seq, type, start, end, minutes, commitmentId: id, label, reason: null, deadline: null, state: "PENDING",
+    actualStart: null, actualEnd: null,
+  });
+
+  it("primo compito, durata con pause, ora di fine; margine escluso", () => {
+    const s = summary([b(1, "WORK", "15:00:00", "15:25:00", 25, "a", "Fisica"), b(2, "BREAK", "15:25:00", "15:30:00", 5),
+      b(3, "WORK", "15:30:00", "15:55:00", 25, "b", "Storia"), b(4, "MARGIN", "15:55:00", "16:05:00", 10)]);
+    expect(s.first?.label).toBe("Fisica");
+    expect(s).toMatchObject({ minutes: 55, start: "15:00", end: "15:55", tasks: 2 });
+    expect(summary([]).first).toBeNull();
+  });
+
+  it("durate leggibili", () => {
+    expect(durationLabel(55)).toBe("55 minuti");
+    expect(durationLabel(60)).toBe("1 ora");
+    expect(durationLabel(125)).toBe("2 ore e 5 minuti");
   });
 });
