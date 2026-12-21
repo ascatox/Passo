@@ -29,7 +29,7 @@ export interface FieldSource {
 
 export interface DraftView {
   id: string;
-  origin: "AI" | "MANUAL";
+  origin: "AI" | "MANUAL" | "CAPTURE";
   status: "TO_CONFIRM" | "CONFIRMED" | "DISCARDED";
   deferred: boolean;
   toClarify: boolean;
@@ -111,6 +111,7 @@ export interface Problem {
   detail?: string;
   fields?: string[];
   currentVersion?: number;
+  currentRevision?: number; // CAPTURE_STALE (CR-001)
   commitmentId?: string;
   attemptsLeft?: number; // PIN_WRONG (Fase 7a)
   retryAfterMinutes?: number; // PIN_LOCKED
@@ -531,4 +532,84 @@ export interface FormularyView {
   missing: MissingItem[];
   dropped: number;
   createdAt: string;
+}
+
+// --- Acquisizione in linguaggio naturale (CR-001) ---------------------------------
+
+export type CaptureState = "REVIEW" | "APPLIED" | "CANCELLED" | "NOTE";
+export type CaptureAction = "CREATE" | "COMPLETE" | "MOVE";
+export type CaptureItemState = "READY" | "NEEDS_CLARIFICATION" | "QUESTION" | "DUPLICATE";
+
+export interface CaptureTarget {
+  type: "DRAFT" | "COMMITMENT";
+  id: string;
+  version: number;
+  kind: DraftKind | null;
+  subject: string | null;
+  title: string | null;
+  due: Due | null;
+}
+
+export interface CaptureItem {
+  id: string;
+  action: CaptureAction;
+  state: CaptureItemState;
+  kind: DraftKind | null;
+  oral: boolean | null;
+  subject: string | null;
+  title: string | null;
+  due: Due | null;
+  pages: PageRange | null;
+  exercises: string[] | null;
+  reasons: string[];
+  provenance: Record<string, "INPUT" | "INFERENCE" | "USER">;
+  quote: string | null;
+  messageSeq: number | null;
+  target: CaptureTarget | null;
+  duplicateOf: string | null;
+  selected: boolean;
+}
+
+export interface CaptureChoice { id: string; label: string; detail: string | null }
+
+export interface CaptureQuestion {
+  id: string;
+  itemId: string | null;
+  kind: "MOVE_TARGET" | "MOVE_CREATE" | "CORRECTION_TARGET" | "COMPLETE_TARGET" | "PAST_DATE" | "DATE_MISMATCH" |
+    "SIMILAR";
+  text: string;
+  choices: CaptureChoice[];
+}
+
+export interface CaptureMessage {
+  seq: number;
+  text: string;
+  sentAt: string;
+  status: "PENDING" | "DONE" | "UNHANDLED" | "FAILED" | "SUPERSEDED";
+  errorCode: ErrorCode | null;
+}
+
+export interface CaptureOutcome {
+  created: number;
+  completed: number;
+  moved: number;
+  duplicates: number;
+  deferred: number;
+  commitmentIds: string[];
+}
+
+export interface CaptureView {
+  id: string;
+  state: CaptureState;
+  revision: number;
+  referenceAt: string;
+  items: CaptureItem[];
+  question: CaptureQuestion | null;
+  questionsLeft: number;
+  notices: string[];
+  messages: CaptureMessage[];
+  selectedIds: string[];
+  outcome: CaptureOutcome | null;
+  appliedAt: string | null;
+  updatedAt: string;
 }

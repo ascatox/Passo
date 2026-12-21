@@ -17,6 +17,14 @@ import threading
 from dataclasses import dataclass
 from pathlib import Path
 
+from passo_contracts.capture import (
+    CAPTURE_SCHEMA_VERSION,
+    CaptureEnvelope,
+    CaptureMeta,
+    CaptureOutput,
+    CaptureRequest,
+    replay_key,
+)
 from passo_contracts.errors import ErrorCode
 from passo_contracts.extraction import (
     SCHEMA_VERSION,
@@ -103,12 +111,17 @@ class ReplayAdapter:
         formulary_file = synthetic_dir / "formulary.replay.json"
         self.formulary_items: list[dict] = (json.loads(formulary_file.read_text(encoding="utf-8"))["items"]
                                             if formulary_file.exists() else [])
+        capture_file = synthetic_dir / "capture" / "capture.replay.json"
+        self.captures: dict[str, list[dict]] = (
+            {replay_key(c["text"]): c["ops"] for c in json.loads(capture_file.read_text(encoding="utf-8"))["cases"]}
+            if capture_file.exists() else {})
         self.scenario = scenario
         self.timeout_delay_ms = timeout_delay_ms
         self._lock = threading.Lock()
         self.calls = 0
         self.hint_calls = 0
         self.formulary_calls = 0
+        self.capture_calls = 0
 
     async def extract(self, req: ExtractRequest) -> ExtractResponse:
         with self._lock:
@@ -186,6 +199,27 @@ class ReplayAdapter:
         meta = FormularyMeta(schema_version=FORMULARY_SCHEMA_VERSION, mode=self.mode, latency_ms=None,
                              usage=Usage(cost_known=True, cost_eur=0.0))
         return FormularyEnvelope(output=FormularyOutput(items=items[:12]), meta=meta)
+
+    async def capture(self, req: CaptureRequest) -> CaptureEnvelope:
+        """Interpretazione registrata (CR-001): solo le frasi sintetiche di synthetic/capture. Una frase che non c'è
+        non produce risultati inventati: CAPTURE_UNHANDLED, e il core la conserva come appunto recuperabile.
+        Scenario di guasto con caseId «capture»."""
+        with self._lock:
+            self.capture_calls += 1
+        outcome = self.scenario.outcome("capture", 1)
+        if outcome == "TIMEOUT":
+            await asyncio.sleep(min(self.timeout_delay_ms, 5000) / 1000)
+            raise AdapterError(ErrorCode.TIMEOUT)
+        if outcome == "BUDGET_EXCEEDED":
+            raise AdapterError(ErrorCode.BUDGET_EXCEEDED)
+        ops = self.captures.get(replay_key(req.text))
+        if ops is None:
+            raise AdapterError(ErrorCode.CAPTURE_UNHANDLED)
+        if outcome == "INVALID_RESPONSE":
+            raise AdapterError(ErrorCode.INVALID_RESPONSE)
+        meta = CaptureMeta(schema_version=CAPTURE_SCHEMA_VERSION, mode=self.mode, latency_ms=None,
+                           usage=Usage(cost_known=True, cost_eur=0.0))
+        return CaptureEnvelope(output=CaptureOutput.model_validate({"ops": ops}), meta=meta)
 
     @staticmethod
     def _corrupt(payload: dict) -> dict:

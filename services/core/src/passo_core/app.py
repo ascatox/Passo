@@ -19,6 +19,13 @@ from passo_contracts.api import (
     AvailabilityPut,
     AvailabilityView,
     BlockProgress,
+    CaptureAnswer,
+    CaptureConfirm,
+    CaptureCreate,
+    CaptureItemPatch,
+    CaptureMessageIn,
+    CaptureRevision,
+    CaptureView,
     CatalogItem,
     Commitment,
     CompleteRequest,
@@ -82,6 +89,7 @@ from passo_contracts.errors import ErrorCode, Problem
 from . import (
     agenda,
     auth,
+    capture,
     catalog,
     content,
     drafts,
@@ -482,6 +490,84 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
         return _decision(p, draft_id, "defer", key, if_match,
                          lambda cur, ctx, v: drafts.dump_view(drafts.defer(cur, draft_id, v)),
                          if_match_required=False)
+
+    # --- acquisizione in linguaggio naturale (CR-001) ------------------------------------
+
+    @app.post("/v1/captures", response_model=CaptureView, status_code=201, tags=["acquisizione"], responses=ERRORS)
+    def create_capture(p: Auth, body: CaptureCreate) -> JSONResponse:
+        """Primo messaggio: testo libero. Restituisce la proposta (righe, una domanda, avvisi). Nessuna scrittura in
+        agenda. Se l'interpretazione non riesce il messaggio resta salvato (FAILED o UNHANDLED) per riprovare o
+        salvarlo come appunto."""
+        return _json(capture.create(db, settings, ai, p, body.text, body.reference_at), 201)
+
+    @app.get("/v1/captures", response_model=list[CaptureView], tags=["acquisizione"], responses=ERRORS)
+    def list_captures(p: Auth, state: Literal["NOTE", "APPLIED"] = "NOTE",
+                      limit: Annotated[int, Query(ge=1, le=50)] = 20) -> JSONResponse:
+        """NOTE: appunti salvati. APPLIED: esiti delle ultime 24 ore, il più recente per primo (ACQ11)."""
+        with db.household_tx(p) as (cur, _):
+            return _json([v.model_dump(mode="json", by_alias=True) for v in capture.list_captures(cur, state, limit)])
+
+    @app.get("/v1/captures/{capture_id}", response_model=CaptureView, tags=["acquisizione"], responses=ERRORS)
+    def get_capture(p: Auth, capture_id: UUID) -> JSONResponse:
+        with db.household_tx(p) as (cur, _):
+            return _json(capture.view(cur, capture_id))
+
+    @app.post("/v1/captures/{capture_id}/messages", response_model=CaptureView, tags=["acquisizione"],
+              responses=ERRORS)
+    def capture_message(p: Auth, capture_id: UUID, body: CaptureMessageIn) -> JSONResponse:
+        """Messaggio successivo: correzioni («anzi storia è giovedì») o altre attività. Aumenta la revisione."""
+        return _json(capture.add_message(db, settings, ai, p, capture_id, body.revision, body.text))
+
+    @app.post("/v1/captures/{capture_id}/retry", response_model=CaptureView, tags=["acquisizione"], responses=ERRORS)
+    def capture_retry(p: Auth, capture_id: UUID, body: CaptureRevision) -> JSONResponse:
+        """Riprova l'ultimo messaggio non interpretato, senza ricopiarlo."""
+        return _json(capture.retry(db, settings, ai, p, capture_id, body.revision))
+
+    @app.patch("/v1/captures/{capture_id}/items/{item_id}", response_model=CaptureView, tags=["acquisizione"],
+               responses=ERRORS)
+    def capture_patch_item(p: Auth, capture_id: UUID, item_id: str, body: CaptureItemPatch) -> JSONResponse:
+        with db.household_tx(p) as (cur, _):
+            return _json(capture.patch_item(cur, capture_id, item_id, body))
+
+    @app.post("/v1/captures/{capture_id}/answer", response_model=CaptureView, tags=["acquisizione"],
+              responses=ERRORS)
+    def capture_answer(p: Auth, capture_id: UUID, body: CaptureAnswer) -> JSONResponse:
+        """Risposta alla domanda mostrata, o LATER («Lo chiarisco dopo»)."""
+        with db.household_tx(p) as (cur, _):
+            return _json(capture.answer(cur, capture_id, body))
+
+    @app.post("/v1/captures/{capture_id}/confirm", response_model=CaptureView, tags=["acquisizione"],
+              responses=ERRORS)
+    def capture_confirm(p: Auth, capture_id: UUID, body: CaptureConfirm, key: IdemKey = None) -> JSONResponse:
+        """Conferma unica delle righe selezionate, in una transazione. Revisione superata: 409 CAPTURE_STALE e nessuna
+        scrittura. Stessa chiave e stesso corpo: stesso esito; stessa chiave e selezione diversa: 409."""
+        key = idempotency.require_key(key)
+        payload = {"revision": body.revision, "selectedIds": sorted(set(body.selected_ids))}
+        with db.household_tx(p) as (cur, ctx):
+            status, content, _ = idempotency.run(
+                cur, ctx.household_id, f"captures.confirm:{capture_id}", key, payload,
+                lambda: (200, capture.confirm(cur, ctx.household_id, capture_id, body)
+                         .model_dump(mode="json", by_alias=True)))
+        return _json(content, status)
+
+    @app.post("/v1/captures/{capture_id}/cancel", response_model=CaptureView, tags=["acquisizione"],
+              responses=ERRORS)
+    def capture_cancel(p: Auth, capture_id: UUID) -> JSONResponse:
+        with db.household_tx(p) as (cur, _):
+            return _json(capture.cancel(cur, capture_id))
+
+    @app.post("/v1/captures/{capture_id}/note", response_model=CaptureView, tags=["acquisizione"], responses=ERRORS)
+    def capture_note(p: Auth, capture_id: UUID) -> JSONResponse:
+        """«Salva come appunto»: il testo resta consultabile, non entra né in agenda né nel piano."""
+        with db.household_tx(p) as (cur, _):
+            return _json(capture.save_note(cur, capture_id))
+
+    @app.delete("/v1/captures/{capture_id}", status_code=204, tags=["acquisizione"], responses=ERRORS,
+                response_class=Response)
+    def capture_delete(p: Auth, capture_id: UUID) -> Response:
+        with db.household_tx(p) as (cur, _):
+            capture.delete_note(cur, capture_id)
+        return Response(status_code=204)
 
     @app.get("/v1/commitments", response_model=list[Commitment], tags=["agenda"], responses=ERRORS)
     def list_commitments(p: Auth) -> JSONResponse:

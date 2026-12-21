@@ -23,6 +23,7 @@ from passo_ai.anthropic_adapter import AnthropicAdapter, ModelConfig
 from passo_ai.app import catalog_sha256, create_app, live_adapter
 from passo_ai.budget import BudgetExceeded, SpendCap, estimate_input_tokens
 from passo_ai.replay import AdapterError
+from passo_contracts.capture import CaptureRequest
 from passo_contracts.errors import ErrorCode
 from passo_contracts.extraction import ExtractMode, ExtractRequest
 from passo_contracts.formulary import FormularyExcerpt, FormularyRequest
@@ -268,3 +269,40 @@ def test_live_adapter_refuses_unwritable_ledger(tmp_path):
     blocker.write_text("x")
     with pytest.raises(RuntimeError, match="non scrivibile"):
         live_adapter({**BASE, "PASSO_AI_SPEND_LEDGER": str(blocker / "spend.json")})
+
+
+# --- CR-001 · acquisizione in linguaggio naturale -------------------------------------------------------------
+
+
+def capture_req() -> CaptureRequest:
+    return CaptureRequest(request_id=uuid4(), text="domani interrogazione di inglese",
+                          sent_at=datetime.fromisoformat("2026-12-14T14:30:00+01:00"))
+
+
+def test_capture_live_off_without_authorization(tmp_path):
+    """Testo libero di una persona: senza PASSO_AI_CAPTURE_LIVE=1 nessuna chiamata, nessuna prenotazione di spesa."""
+    a, client, cap = adapter(tmp_path, message({"ops": []}))
+    with pytest.raises(AdapterError) as err:
+        run(a.capture(capture_req()))
+    assert err.value.code is ErrorCode.CAPTURE_UNHANDLED
+    assert client.messages.calls == [] and client.beta.messages.calls == [] and cap.spent_eur() == 0
+
+
+def test_capture_live_validates_typed_ops(tmp_path):
+    ops = {"ops": [{"op": "CREATE", "row": None, "target": None, "match": None, "kind": "EXAM", "oral": True,
+                    "subject": "Inglese", "title": "Interrogazione di inglese",
+                    "when": {"type": "IN_DAYS", "date": None, "days": 1, "weekday": None, "quote": "domani"},
+                    "pages_from": None, "pages_to": None, "exercises": [], "quote": "domani interrogazione"}]}
+    a, client, _ = adapter(tmp_path, message(ops))
+    a.capture_enabled = True
+    res = run(a.capture(capture_req()))
+    assert res.output.ops[0].when.days == 1 and res.meta.prompt_version == "capture@1"
+    sent = (client.beta.messages.calls or client.messages.calls)[0]
+    assert "domani interrogazione di inglese" in sent["messages"][0]["content"][0]["text"]
+    bad = {"ops": [{**ops["ops"][0], "op": "DELETE"}]}  # le cancellazioni non esistono nel contratto
+    (tmp_path / "b").mkdir()
+    b, _, _ = adapter(tmp_path / "b", message(bad))
+    b.capture_enabled = True
+    with pytest.raises(AdapterError) as err:
+        run(b.capture(capture_req()))
+    assert err.value.code is ErrorCode.INVALID_RESPONSE

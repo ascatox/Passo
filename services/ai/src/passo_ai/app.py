@@ -18,6 +18,7 @@ from fastapi import Depends, FastAPI, Header, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
+from passo_contracts.capture import CaptureEnvelope, CaptureRequest
 from passo_contracts.errors import ErrorCode, Problem
 from passo_contracts.extraction import ExtractRequest, ExtractResponse
 from passo_contracts.formulary import FormularyEnvelope, FormularyRequest
@@ -36,6 +37,7 @@ STATUS = {
     ErrorCode.INVALID_RESPONSE: 502,
     ErrorCode.BUDGET_EXCEEDED: 429,
     ErrorCode.CASE_INTEGRITY_FAILED: 422,
+    ErrorCode.CAPTURE_UNHANDLED: 422,
 }
 
 
@@ -105,14 +107,16 @@ def live_adapter(env: dict[str, str] | None = None) -> AnthropicAdapter:
         cap = SpendCap(limit, Path(ledger))
     synthetic = Path(env.get("PASSO_SYNTHETIC_DIR", str(_default_synthetic())))
     model = env.get("PASSO_AI_MODEL") or None
+    capture = env.get("PASSO_AI_CAPTURE_LIVE") == "1"  # CR-001: testo libero al fornitore solo se autorizzato
     if provider == "openrouter":
         headers = {"Authorization": f"Bearer {env[key_name]}", "X-Title": "Passo"}
         with httpx.Client(timeout=15, headers=headers) as http:
             config = openrouter_config(http, override_model=model)
-        return OpenRouterAdapter(httpx.AsyncClient(headers=headers), config, cap, catalog_sha256(synthetic))
+        return OpenRouterAdapter(httpx.AsyncClient(headers=headers), config, cap, catalog_sha256(synthetic),
+                                 capture_enabled=capture)
     config = ModelConfig.load(override_model=model)
     client = anthropic.AsyncAnthropic(api_key=env[key_name])
-    return AnthropicAdapter(client, config, cap, catalog_sha256(synthetic))
+    return AnthropicAdapter(client, config, cap, catalog_sha256(synthetic), capture_enabled=capture)
 
 
 def create_app(adapter: ReplayAdapter | AnthropicAdapter | None = None, service_token: str | None = None) -> FastAPI:
@@ -175,10 +179,18 @@ def create_app(adapter: ReplayAdapter | AnthropicAdapter | None = None, service_
         log.info("formulario: %d voci proposte, %d estratti", len(res.output.items), len(req.excerpts))
         return JSONResponse(res.model_dump(mode="json"))
 
+    @app.post("/internal/v1/capture", response_model=CaptureEnvelope, dependencies=[Depends(service)])
+    async def capture(req: CaptureRequest) -> JSONResponse:
+        """Interpretazione di un messaggio (CR-001): operazioni tipizzate, mai scritture. Nei log solo conteggi."""
+        res = await adapter.capture(req)
+        log.info("acquisizione: %d operazioni proposte", len(res.output.ops))
+        return JSONResponse(res.model_dump(mode="json"))
+
     @app.get("/internal/v1/stats", dependencies=[Depends(service)])
     def stats() -> dict:
         """Contatore delle invocazioni dell'adattatore (evidenza C6, C8 e T05: zero indizi senza estratti)."""
         return {"extract_calls": adapter.calls, "hint_calls": adapter.hint_calls,
-                "formulary_calls": adapter.formulary_calls, "mode": adapter.mode.value}
+                "formulary_calls": adapter.formulary_calls, "capture_calls": adapter.capture_calls,
+                "mode": adapter.mode.value}
 
     return app

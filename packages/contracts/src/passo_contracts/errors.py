@@ -66,6 +66,10 @@ class ErrorCode(StrEnum):
     SOURCE_NOT_READY = "SOURCE_NOT_READY"
     SOURCE_DELETED = "SOURCE_DELETED"
     SESSION_COMPLETED = "SESSION_COMPLETED"
+    # Acquisizione in linguaggio naturale (CR-001)
+    CAPTURE_STALE = "CAPTURE_STALE"
+    CAPTURE_CLOSED = "CAPTURE_CLOSED"
+    CAPTURE_UNHANDLED = "CAPTURE_UNHANDLED"
     # Prove
     TRIAL_OPEN_ITEMS = "TRIAL_OPEN_ITEMS"
     TRIAL_CLOSED = "TRIAL_CLOSED"
@@ -127,3 +131,4 @@ class Problem(ApiModel):
     current_version: int | None = None
     attempts_left: int | None = Field(default=None, description="PIN_WRONG: tentativi prima del blocco")
     retry_after_minutes: int | None = Field(default=None, description="PIN_LOCKED: minuti prima di riprovare")
+    current_revision: int | None = Field(default=None, description="CAPTURE_STALE: revisione attuale della proposta")

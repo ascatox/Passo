@@ -430,3 +430,62 @@ html[data-text-size="XLARGE"] { font-size: 125%; }
 .formula-entry .formula { font-size: 1.25rem; font-weight: 600; }
 .formula-entry.rejected { border-style: dashed; }
 .formula-entry .symbols { padding-left: 1.2rem; margin: 0.25rem 0; }
+
+/* --- CR-001: pannello «Aggiungi» (testo libero, riepilogo compatto, una conferma) ------------- */
+.page-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.25rem; }
+.page-head .add-button, .page-tools .add-button { border-radius: 999px; }
+main.agenda .page-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.capture-last { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 1rem; }
+.note-text { white-space: pre-wrap; }
+
+.capture-backdrop {
+  position: fixed; inset: 0; z-index: 20; background: rgba(25, 36, 66, 0.32);
+  display: flex; justify-content: flex-end;
+}
+.capture-panel {
+  width: min(100%, 38rem); height: 100%; overflow-y: auto; background: var(--ground); color: var(--ink);
+  padding: 1.25rem 1.5rem 2rem; box-shadow: var(--shadow-lift); display: flex; flex-direction: column; gap: 0.75rem;
+}
+.capture-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.capture-head h2 { font-size: 1.5rem; font-weight: 700; }
+.capture-label { font-weight: 700; font-size: 1.1rem; }
+.capture-input { display: flex; flex-direction: column; gap: 0.35rem; }
+.capture-input textarea { background: var(--surface); font-size: 1.05rem; resize: vertical; }
+.capture-input .actions { margin-top: 0.5rem; }
+.capture-big { font-size: 1.2rem; font-weight: 700; margin: 0.25rem 0; }
+.capture-review { display: flex; flex-direction: column; gap: 0.5rem; }
+.capture-section h3 { font-size: 0.95rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin: 0.5rem 0 0.35rem; }
+.capture-rows { list-style: none; padding: 0; margin: 0; background: var(--surface); border-radius: var(--radius-sm); box-shadow: var(--shadow); }
+.capture-row { padding: 0.6rem 0.9rem; border-top: 1px solid var(--line-soft); }
+.capture-row:first-child { border-top: none; }
+.capture-row .hint { margin-left: 2rem; }
+.capture-line { display: flex; align-items: center; gap: 0.75rem; }
+.capture-line input[type="checkbox"] { width: 1.35rem; height: 1.35rem; flex-shrink: 0; accent-color: var(--action); }
+.capture-dot { width: 1.35rem; flex-shrink: 0; }
+.capture-what { flex: 1; display: grid; grid-template-columns: minmax(6.5rem, auto) minmax(5.5rem, auto) 1fr; gap: 0.1rem 0.75rem; align-items: baseline; cursor: pointer; }
+.capture-when { font-weight: 700; font-variant-numeric: tabular-nums; }
+.capture-subject { font-weight: 600; color: var(--action-dark); }
+.capture-row.state-duplicate .capture-what, .capture-row.state-duplicate .capture-subject { color: var(--muted); }
+.capture-row.state-needs_clarification .capture-when, .capture-row.state-question .capture-when { color: var(--warm-ink); }
+.capture-row .link-button { min-height: 44px; }
+.capture-question { background: var(--warm-soft); color: var(--ink); border-radius: var(--radius-sm); padding: 0.75rem 1rem; }
+.capture-question .actions { margin-top: 0.35rem; }
+.choice-detail { font-weight: 500; }
+.capture-editor { margin: 0.5rem 0 0.25rem 2rem; padding: 0.75rem; border-radius: 12px; background: var(--ground); }
+.capture-editor .row { gap: 0 1rem; }
+.capture-editor .field { margin-bottom: 0.5rem; }
+.capture-editor .field.grow { flex: 1 1 14rem; }
+.capture-original summary, .capture-examples summary { font-weight: 600; }
+.capture-original ol { margin: 0.25rem 0; padding-left: 1.25rem; white-space: pre-wrap; }
+.capture-examples ul { list-style: none; padding: 0; margin: 0; }
+.capture-examples .link-button { text-align: left; font-weight: 500; }
+.capture-confirm { position: sticky; bottom: -2rem; background: var(--ground); padding: 0.75rem 0 0.5rem; border-top: 1px solid var(--line-soft); }
+.capture-confirm .actions { margin-top: 0.25rem; }
+.capture-done { background: var(--confirm-soft); border-radius: var(--radius-sm); padding: 1rem 1.25rem; }
+
+/* iPad in verticale e telefoni: pannello a tutto schermo, riepilogo prima di tutto. */
+@media (max-width: 899px) {
+  .capture-panel { width: 100%; padding: 1rem 1.1rem 2rem; }
+  .capture-what { grid-template-columns: 1fr; }
+}
+.capture-detail { color: var(--muted); font-size: 0.92rem; }

@@ -34,8 +34,13 @@ test("Tema · Automatico segue il sistema, Scuro resta dopo il ricaricamento, co
   await page.reload();
   expect(await theme()).toBe("dark"); // il sistema è chiaro, ma la scelta esplicita vince
 
-  // Bozze accanto al documento, poi le altre schermate.
-  await page.getByRole("button", { name: "Aggiungi", exact: true }).click();
+  // Pannello «Aggiungi» (CR-001), poi bozze accanto al documento, poi le altre schermate.
+  await page.getByTestId("nav-add").click();
+  const panel = page.getByRole("dialog", { name: "Aggiungi" });
+  await expect(panel).toBeVisible();
+  expect(await axe(page)).toEqual([]);
+  await page.screenshot({ path: `${shotsDir}/tema-scuro-aggiungi.png`, fullPage: true });
+  await panel.getByRole("button", { name: "Inserimento dettagliato" }).click();
   await page.getByLabel("Assistita").check();
   await expect(page.getByRole("button", { name: "Apri esempio" })).toBeEnabled();
   await page.getByRole("button", { name: "Apri esempio" }).click();

@@ -34,6 +34,7 @@ class DraftStatus(StrEnum):
 class DraftOrigin(StrEnum):
     AI = "AI"
     MANUAL = "MANUAL"
+    CAPTURE = "CAPTURE"
 
 
 class Provenance(StrEnum):
@@ -1024,3 +1025,143 @@ class CompleteResponse(StrictModel):
     status: ImportStatus
     retry: bool
     retry_in_s: int | None = None
+
+
+# --- Acquisizione in linguaggio naturale (CR-001) ---------------------------------
+
+
+class CaptureState(StrEnum):
+    REVIEW = "REVIEW"
+    APPLIED = "APPLIED"
+    CANCELLED = "CANCELLED"
+    NOTE = "NOTE"
+
+
+class CaptureAction(StrEnum):
+    CREATE = "CREATE"
+    COMPLETE = "COMPLETE"
+    MOVE = "MOVE"
+
+
+class CaptureItemState(StrEnum):
+    READY = "READY"
+    NEEDS_CLARIFICATION = "NEEDS_CLARIFICATION"
+    QUESTION = "QUESTION"
+    DUPLICATE = "DUPLICATE"
+
+
+class CaptureTarget(ApiModel):
+    """Bozza da completare o impegno da spostare, con i valori di prima per il confronto prima/dopo."""
+
+    type: Literal["DRAFT", "COMMITMENT"]
+    id: UUID
+    version: int
+    kind: DraftKind | None = None
+    subject: str | None = None
+    title: str | None = None
+    due: Due | None = None
+
+
+class CaptureItem(ApiModel):
+    id: str
+    action: CaptureAction
+    state: CaptureItemState
+    kind: DraftKind | None = None
+    oral: bool | None = None
+    subject: str | None = None
+    title: str | None = None
+    due: Due | None = Field(default=None, description="null = scadenza non indicata")
+    pages: PageRange | None = None
+    exercises: list[str] | None = None
+    reasons: list[str] = Field(default_factory=list, description="Perché la riga è da chiarire (codici)")
+    provenance: dict[str, Literal["INPUT", "INFERENCE", "USER"]] = Field(default_factory=dict)
+    quote: str | None = Field(default=None, description="Frammento del messaggio da cui viene la riga")
+    message_seq: int | None = None
+    target: CaptureTarget | None = None
+    duplicate_of: str | None = Field(default=None, description="Descrizione dell'impegno già presente")
+    selected: bool = Field(description="Selezione predefinita: le nuove pronte sì, gli spostamenti no")
+
+
+class CaptureChoice(ApiModel):
+    id: str
+    label: str
+    detail: str | None = None
+
+
+class CaptureQuestion(ApiModel):
+    id: str
+    item_id: str | None = None
+    kind: Literal["MOVE_TARGET", "MOVE_CREATE", "CORRECTION_TARGET", "COMPLETE_TARGET", "PAST_DATE",
+                  "DATE_MISMATCH", "SIMILAR"]
+    text: str
+    choices: list[CaptureChoice]
+
+
+class CaptureMessage(ApiModel):
+    seq: int
+    text: str
+    sent_at: datetime
+    status: Literal["PENDING", "DONE", "UNHANDLED", "FAILED", "SUPERSEDED"]
+    error_code: ErrorCode | None = None
+
+
+class CaptureOutcome(ApiModel):
+    created: int
+    completed: int
+    moved: int
+    duplicates: int
+    deferred: int
+    commitment_ids: list[UUID]
+
+
+class CaptureView(ApiModel):
+    id: UUID
+    state: CaptureState
+    revision: int
+    reference_at: datetime
+    items: list[CaptureItem]
+    question: CaptureQuestion | None = Field(description="Una sola domanda per volta")
+    questions_left: int = Field(description="Altre domande in attesa dopo quella mostrata")
+    notices: list[str]
+    messages: list[CaptureMessage]
+    selected_ids: list[str]
+    outcome: CaptureOutcome | None = None
+    applied_at: datetime | None = None
+    updated_at: datetime
+
+
+Message4000 = Annotated[str, Field(min_length=1, max_length=4000, pattern=r"\S")]
+
+
+class CaptureCreate(ApiModel):
+    text: Message4000
+    reference_at: datetime | None = Field(
+        default=None, description="Solo ambiente di prova: istante di riferimento per le date relative")
+
+
+class CaptureMessageIn(ApiModel):
+    revision: int = Field(ge=1)
+    text: Message4000
+
+
+class CaptureItemPatch(ApiModel):
+    revision: int = Field(ge=1)
+    kind: DraftKind | None = None
+    subject: Annotated[str, Field(min_length=1, max_length=80)] | None = None
+    title: Annotated[str, Field(min_length=1, max_length=200)] | None = None
+    due: Due | None = None
+
+
+class CaptureAnswer(ApiModel):
+    revision: int = Field(ge=1)
+    question_id: str
+    choice: Annotated[str, Field(min_length=1, max_length=80)] = Field(description="id di una scelta o LATER")
+
+
+class CaptureRevision(ApiModel):
+    revision: int = Field(ge=1)
+
+
+class CaptureConfirm(ApiModel):
+    revision: int = Field(ge=1)
+    selected_ids: list[Annotated[str, Field(pattern=r"^p\d{1,3}$")]] = Field(max_length=60)
