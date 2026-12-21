@@ -120,6 +120,13 @@ def test_settings_require_jwks_outside_local():
     Settings(env="local", auth_jwt_secret="x" * 32, url_signing_secret="s" * 32, service_token="t").validate()
 
 
+def test_core_accepts_live_ai_mode():
+    """Fase 6b: con PASSO_AI_MODE=LIVE (condivisa con passo-ai nello staging gratuito) il core deve partire."""
+    settings(ai_mode="LIVE").validate()
+    with pytest.raises(RuntimeError, match="PASSO_AI_MODE"):
+        settings(ai_mode="ALTRO").validate()
+
+
 # --- Supabase Storage simulato -------------------------------------------------------------------------------
 
 
