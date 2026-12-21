@@ -31,6 +31,10 @@ CAPTURE_SCHEMA_VERSION = "capture-1"
 MAX_TEXT = 4000
 MAX_OPS = 20
 MAX_CONTEXT = 60
+MAX_ATTACHMENTS = 6
+MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024  # limite del fornitore per un'immagine; i PDF restano sotto la stessa soglia
+MAX_ATTACHMENT_PAGES = 10
+MAX_READING = 4000
 
 Subject = Annotated[str, Field(min_length=1, max_length=80)]
 Title = Annotated[str, Field(min_length=1, max_length=200)]
@@ -117,8 +121,22 @@ class CaptureOp(StrictModel):
         return self
 
 
+AttachmentId = Annotated[str, Field(pattern=r"^a\d$")]
+
+
+class AttachmentReading(StrictModel):
+    """Cosa il modello ha letto in un allegato (CR-002 I3.4). Il core accetta un'operazione solo se la sua citazione
+    sta nel messaggio o in una di queste trascrizioni; le trascrizioni non vengono salvate."""
+
+    attachment: AttachmentId
+    readable: bool = Field(description="false se l'allegato è illeggibile o non riguarda la scuola")
+    text: Annotated[str, Field(max_length=MAX_READING)] = Field(
+        description="Trascrizione fedele delle sole parti che riguardano compiti, verifiche e interrogazioni")
+
+
 class CaptureOutput(StrictModel):
     ops: list[CaptureOp] = Field(max_length=MAX_OPS)
+    readings: list[AttachmentReading] = Field(default_factory=list, max_length=MAX_ATTACHMENTS)
 
 
 class ContextItem(StrictModel):
@@ -141,15 +159,40 @@ class ProposalRow(StrictModel):
     due: Annotated[str, Field(max_length=20)]
 
 
+class CaptureAttachment(StrictModel):
+    """Foto, screenshot o PDF già controllati dal core (tipo dai magic bytes, struttura, pagine). Un PDF con testo
+    arriva come testo (meno dati al fornitore); una scansione arriva come documento."""
+
+    id: AttachmentId
+    mime: Literal["image/png", "image/jpeg", "application/pdf"]
+    pages: int = Field(ge=1, le=MAX_ATTACHMENT_PAGES)
+    content_b64: str | None = Field(default=None, max_length=(MAX_ATTACHMENT_BYTES * 4) // 3 + 4)
+    text: Annotated[str, Field(max_length=MAX_TEXT * 5)] | None = Field(
+        default=None, description="Testo del PDF, pagina per pagina, quando il file lo contiene")
+
+    @model_validator(mode="after")
+    def _one(self) -> CaptureAttachment:
+        if (self.content_b64 is None) == (self.text is None):
+            raise ValueError("un allegato ha contenuto o testo, non entrambi")
+        return self
+
+
 class CaptureRequest(StrictModel):
     request_id: UUID
-    text: Annotated[str, Field(min_length=1, max_length=MAX_TEXT)]
+    text: Annotated[str, Field(max_length=MAX_TEXT)]
+    attachments: list[CaptureAttachment] = Field(default_factory=list, max_length=MAX_ATTACHMENTS)
     origin: Literal["MESSAGE", "PHOTO", "DOCUMENT"] = Field(
         default="MESSAGE", description="Messaggio dello studente o testo letto da un allegato")
     sent_at: datetime = Field(description="Istante di invio, con fuso")
     timezone: Annotated[str, Field(max_length=40)] = "Europe/Rome"
     context: list[ContextItem] = Field(default_factory=list, max_length=MAX_CONTEXT)
     rows: list[ProposalRow] = Field(default_factory=list, max_length=MAX_OPS * 3)
+
+    @model_validator(mode="after")
+    def _something(self) -> CaptureRequest:
+        if not self.text.strip() and not self.attachments:
+            raise ValueError("messaggio vuoto senza allegati")
+        return self
 
 
 class CaptureMeta(StrictModel):

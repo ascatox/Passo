@@ -214,7 +214,7 @@ class ReplayAdapter:
         if outcome == "BUDGET_EXCEEDED":
             raise AdapterError(ErrorCode.BUDGET_EXCEEDED)
         ops = self.captures.get(replay_key(req.text))
-        if ops is None:
+        if ops is None or req.attachments:  # il replay non legge foto né PDF: nessuna risposta inventata
             raise AdapterError(ErrorCode.CAPTURE_UNHANDLED)
         if outcome == "INVALID_RESPONSE":
             raise AdapterError(ErrorCode.INVALID_RESPONSE)

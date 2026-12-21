@@ -427,3 +427,111 @@ def test_cr002_anchor_counts_from_written_date() -> None:
     assert capture_mod.resolve_when(friday, sent)[0] == {"kind": "KNOWN", "date": "2026-12-18"}
     with pytest.raises(ValueError):
         When(type=WhenType.DATE, date="2026-12-15", anchor="2026-12-14")
+
+
+# --- CR-002 I3.4 · foto, screenshot e PDF. Fornitore SIMULATO: nessuna chiamata reale, nessun dato reale. --------
+
+
+def _b64(path) -> str:
+    import base64
+    return base64.b64encode(path.read_bytes()).decode()
+
+
+def _fake_provider(stack: Stack, monkeypatch: pytest.MonkeyPatch, readings: dict[str, str | None], ops: list[dict]):
+    """Sostituisce il fornitore con una risposta preparata e registra cosa gli arriva."""
+    from passo_contracts.capture import CAPTURE_SCHEMA_VERSION, CaptureEnvelope, CaptureMeta, CaptureOutput
+    from passo_contracts.extraction import ExtractMode, Usage
+
+    seen: list = []
+
+    async def capture(req):
+        seen.append(req)
+        out = CaptureOutput.model_validate({"ops": ops, "readings": [
+            {"attachment": a, "readable": t is not None, "text": t or ""} for a, t in readings.items()]})
+        return CaptureEnvelope(output=out, meta=CaptureMeta(schema_version=CAPTURE_SCHEMA_VERSION,
+                                                            mode=ExtractMode.LIVE, usage=Usage(cost_known=True,
+                                                                                               cost_eur=0.0)))
+
+    monkeypatch.setattr(stack.adapter, "capture", capture)
+    return seen
+
+
+def _create(subject: str, title: str, quote: str, when: dict, kind: str = "HOMEWORK") -> dict:
+    return {"op": "CREATE", "row": None, "target": None, "match": None, "kind": kind, "oral": None,
+            "subject": subject, "title": title, "when": {"date": None, "days": None, "weekday": None, **when},
+            "pages_from": None, "pages_to": None, "exercises": [], "quote": quote}
+
+
+def test_imp08_imp09_imp10_photos_and_pdf(stack: Stack, monkeypatch: pytest.MonkeyPatch, all_logs) -> None:
+    """IMP08 screenshot, IMP09 tre immagini insieme, IMP10 PDF (con testo: arriva come testo). Un allegato
+    illeggibile non fa perdere gli altri; un file falso è scartato dal core prima del fornitore. I file non restano
+    nel database e il loro contenuto non finisce nei log."""
+    from .conftest import MAT
+
+    png = _b64(MAT / "pagina-127.png")
+    pdf = _b64(MAT / "scheda-dinamica.pdf")
+    seen = _fake_provider(stack, monkeypatch, {"a1": "Mate es 4 e 5 pag 30 per domani", "a2": None,
+                                               "a3": "ver. fisica venerdì"}, [
+        _create("Matematica", "Esercizi 4 e 5", "mate es 4 e 5 pag 30",
+                {"type": "IN_DAYS", "days": 1, "quote": "domani"}),
+        _create("Fisica", "Verifica", "ver. fisica venerdì", {"type": "WEEKDAY", "weekday": 4, "quote": "venerdì"},
+                "EXAM"),
+        _create("Storia", "Inventata", "frase che non sta da nessuna parte", {"type": "MISSING"}),
+    ])
+    h = stack.login()
+    body = {"referenceAt": REF, "attachments": [
+        {"mime": "image/png", "dataB64": png}, {"mime": "image/png", "dataB64": png},
+        {"mime": "application/pdf", "dataB64": pdf}, {"mime": "image/jpeg", "dataB64": png}]}
+    r = stack.api.post("/v1/captures", json=body, headers=h)
+    assert r.status_code == 201, r.text
+    cap = r.json()
+    req = seen[0]
+    assert req.text == "" and [a.id for a in req.attachments] == ["a1", "a2", "a3"]
+    assert req.attachments[0].content_b64 and req.attachments[2].text and req.attachments[2].content_b64 is None
+    assert [(i["subject"], i["title"]) for i in cap["items"]] == [("Matematica", "Esercizi 4 e 5"),
+                                                                  ("Fisica", "Verifica")]
+    msg = cap["messages"][0]
+    assert msg["text"] == "" and [(a["kind"], a["status"]) for a in msg["attachments"]] == [
+        ("IMAGE", "READ"), ("IMAGE", "UNREADABLE"), ("PDF", "READ"), ("IMAGE", "REJECTED")]
+    assert msg["attachments"][3]["errorCode"] == "UNSUPPORTED_TYPE"
+    assert any("allegati 2, 4" in n for n in cap["notices"])
+    with psycopg.connect(stack.owner_dsn) as conn:
+        stored = conn.execute("SELECT text, attachments::text FROM ingest.capture_message WHERE capture_id = %s",
+                              (cap["id"],)).fetchone()
+    assert stored[0] == "" and png[:40] not in stored[1] and "Mate es" not in stored[1]
+    logged = " ".join(r.getMessage() for r in all_logs.records)
+    assert "Mate es" not in logged and png[:40] not in logged
+    assert confirm(stack, h, cap).json()["outcome"]["created"] == 2
+
+
+def test_attachments_only_rejected_no_provider_call(stack: Stack, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Solo allegati, tutti scartati (troppo grandi o falsi): nessuna chiamata, il messaggio resta da rifare."""
+    seen = _fake_provider(stack, monkeypatch, {}, [])
+    h = stack.login()
+    r = stack.api.post("/v1/captures", headers=h, json={"referenceAt": REF, "attachments": [
+        {"mime": "application/pdf", "dataB64": "aGVsbG8gd29ybGQ="}]})
+    assert r.status_code == 201, r.text
+    msg = r.json()["messages"][0]
+    assert seen == [] and msg["status"] == "FAILED" and msg["errorCode"] == "UNSUPPORTED_TYPE"
+    assert stack.api.post("/v1/captures", headers=h, json={"referenceAt": REF}).status_code == 422
+
+
+def test_retry_with_attachments_asks_to_attach_again(stack: Stack, monkeypatch: pytest.MonkeyPatch) -> None:
+    """I file non si conservano: se il fornitore non risponde, per riprovare vanno allegati di nuovo."""
+    from passo_ai.replay import AdapterError
+    from passo_contracts.errors import ErrorCode
+
+    from .conftest import MAT
+
+    async def down(req):
+        raise AdapterError(ErrorCode.TIMEOUT)
+
+    monkeypatch.setattr(stack.adapter, "capture", down)
+    h = stack.login()
+    cap = stack.api.post("/v1/captures", headers=h, json={"referenceAt": REF, "text": "guarda la foto",
+                                                          "attachments": [{"mime": "image/png",
+                                                                           "dataB64": _b64(MAT / "pagina-127.png")}]})
+    cap = cap.json()
+    assert cap["messages"][0]["status"] == "FAILED"
+    r = stack.api.post(f"/v1/captures/{cap['id']}/retry", headers=h, json={"revision": cap["revision"]})
+    assert r.status_code == 409

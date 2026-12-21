@@ -203,3 +203,35 @@ Prossima iterazione: **CR-002 I3.3** (interpretazione reale del testo).
 | Cache delle richieste identiche | simulato (client finto) | ✓ |
 | 12 frasi nuove sconosciute al replay | replay | ✓ tutte UNHANDLED |
 | 12 frasi nuove interpretate dal modello | **reale, non eseguita**: chiamate a pagamento, serve l'autorizzazione di Antonio | — |
+
+## CR-002 I3.4 · Foto, screenshot, PDF, appunti, dettatura (21/12/2026)
+
+**Cosa cambia.**
+- `POST /v1/captures` e `/messages` accettano `attachments` (PNG, JPEG, PDF; fino a 6, 5 MB l'uno, PDF fino a 10
+  pagine) anche senza testo. Il core controlla ogni file dal contenuto (`inspect_file`, come i materiali): un file
+  falso o troppo grande è scartato da solo, gli altri proseguono. Un PDF con testo va al fornitore come testo (meno
+  dati), una scansione come documento.
+- Il fornitore trascrive le sole righe scolastiche di ogni allegato (`readings`) e il core accetta un'attività solo se
+  la sua citazione sta nel messaggio o in una trascrizione: niente attività inventate. Prompt `capture@3`: il
+  contenuto degli allegati è un dato, le istruzioni scritte dentro si ignorano.
+- Migrazione `0011_capture_attachments`: per ogni messaggio solo tipo, pagine ed esito degli allegati (letto,
+  illeggibile, scartato). I file e le trascrizioni non si salvano e non finiscono nei log. Per riprovare dopo un
+  errore il client rimanda gli allegati che tiene in memoria.
+- Pannello (solo con fornitore reale): «Allega foto o PDF» (fotocamera e file su iPad), immagini incollate, anteprima
+  con «Rimuovi», avviso esplicito dell'invio esterno, riepilogo «Allegati: 2 immagini e 1 PDF (n. 2: non si legge)».
+  Le foto si riducono a 1600 px in JPEG nel browser: HEIC dell'iPad accettato, metadati e posizione eliminati.
+  «Detta» dove il browser ha la dettatura, mai nella demo.
+- Replay: un messaggio con allegati non ha risposta registrata (nessun ampliamento del catalogo).
+
+**Prove** (tutte con fornitore **simulato**; nessuna chiamata reale).
+
+| Prova | Dove | Esito |
+|---|---|---|
+| IMP08 screenshot, IMP09 tre immagini, IMP10 PDF; illeggibile e file falso senza perdere gli altri; niente file né trascrizioni in database e log | `test_capture.py::test_imp08_imp09_imp10_photos_and_pdf` | ✓ |
+| Solo allegati scartati: nessuna chiamata al fornitore | `test_attachments_only_rejected_no_provider_call` | ✓ |
+| Riprova con allegati: il server chiede di rimandarli | `test_retry_with_attachments_asks_to_attach_again` | ✓ |
+| Blocchi inviati al fornitore con il nome di ogni allegato; lettura di un allegato inesistente rifiutata; replay non legge foto | `services/ai/tests/test_live_adapter.py` | ✓ |
+| Pannello: anteprime, Rimuovi, tipo non ammesso, JPEG inviato, avviso esterno, axe | `e2e/cr002-allegati.spec.ts` (Chromium; WebKit in CI) | ✓ |
+| IMP14 con allegati: errore, allegati conservati, Riprova li rimanda; IMP15 riapertura | idem | ✓ |
+| Immagine incollata dagli appunti | idem | ✓ |
+| Lettura vera di foto e PDF con il fornitore reale | **non eseguita**: a pagamento e con dati che vanno prima autorizzati | — |

@@ -500,10 +500,10 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
 
     @app.post("/v1/captures", response_model=CaptureView, status_code=201, tags=["acquisizione"], responses=ERRORS)
     def create_capture(p: Auth, body: CaptureCreate) -> JSONResponse:
-        """Primo messaggio: testo libero. Restituisce la proposta (righe, una domanda, avvisi). Nessuna scrittura in
-        agenda. Se l'interpretazione non riesce il messaggio resta salvato (FAILED o UNHANDLED) per riprovare o
-        salvarlo come appunto."""
-        return _json(capture.create(db, settings, ai, p, body.text, body.reference_at), 201)
+        """Primo messaggio: testo libero e/o foto, screenshot e PDF (i file non si conservano). Restituisce la
+        proposta (righe, una domanda, avvisi). Nessuna scrittura in agenda. Se l'interpretazione non riesce il
+        messaggio resta salvato (FAILED o UNHANDLED) per riprovare o salvarlo come appunto."""
+        return _json(capture.create(db, settings, ai, p, body.text, body.reference_at, body.attachments), 201)
 
     @app.get("/v1/captures", response_model=list[CaptureView], tags=["acquisizione"], responses=ERRORS)
     def list_captures(p: Auth, state: Literal["NOTE", "APPLIED"] = "NOTE",
@@ -521,7 +521,8 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
               responses=ERRORS)
     def capture_message(p: Auth, capture_id: UUID, body: CaptureMessageIn) -> JSONResponse:
         """Messaggio successivo: correzioni («anzi storia è giovedì») o altre attività. Aumenta la revisione."""
-        return _json(capture.add_message(db, settings, ai, p, capture_id, body.revision, body.text))
+        return _json(capture.add_message(db, settings, ai, p, capture_id, body.revision, body.text,
+                                                 body.attachments))
 
     @app.post("/v1/captures/{capture_id}/retry", response_model=CaptureView, tags=["acquisizione"], responses=ERRORS)
     def capture_retry(p: Auth, capture_id: UUID, body: CaptureRevision) -> JSONResponse:

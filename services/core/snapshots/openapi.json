@@ -689,6 +689,85 @@
         "title": "CaptureAnswer",
         "type": "object"
       },
+      "CaptureAttachmentIn": {
+        "additionalProperties": false,
+        "description": "Foto, screenshot o PDF (al massimo 5 MB). Il tipo vero si ricava dal contenuto, non da questo campo.",
+        "properties": {
+          "dataB64": {
+            "maxLength": 7000000,
+            "minLength": 4,
+            "title": "Datab64",
+            "type": "string"
+          },
+          "mime": {
+            "enum": [
+              "image/png",
+              "image/jpeg",
+              "application/pdf"
+            ],
+            "title": "Mime",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mime",
+          "dataB64"
+        ],
+        "title": "CaptureAttachmentIn",
+        "type": "object"
+      },
+      "CaptureAttachmentInfo": {
+        "additionalProperties": false,
+        "description": "Solo cosa è stato allegato e se si è letto: i file non vengono conservati (CR-002 I3.4).",
+        "properties": {
+          "errorCode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorCode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "enum": [
+              "IMAGE",
+              "PDF"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "pages": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pages"
+          },
+          "status": {
+            "description": "SENT inviato, READ letto, UNREADABLE illeggibile per il fornitore, REJECTED scartato dal core",
+            "enum": [
+              "SENT",
+              "READ",
+              "UNREADABLE",
+              "REJECTED"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "status"
+        ],
+        "title": "CaptureAttachmentInfo",
+        "type": "object"
+      },
       "CaptureChoice": {
         "additionalProperties": false,
         "properties": {
@@ -747,6 +826,14 @@
       "CaptureCreate": {
         "additionalProperties": false,
         "properties": {
+          "attachments": {
+            "items": {
+              "$ref": "#/components/schemas/CaptureAttachmentIn"
+            },
+            "maxItems": 6,
+            "title": "Attachments",
+            "type": "array"
+          },
           "referenceAt": {
             "anyOf": [
               {
@@ -761,16 +848,20 @@
             "title": "Referenceat"
           },
           "text": {
-            "maxLength": 4000,
-            "minLength": 1,
-            "pattern": "\\S",
-            "title": "Text",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "minLength": 1,
+                "pattern": "\\S",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
           }
         },
-        "required": [
-          "text"
-        ],
         "title": "CaptureCreate",
         "type": "object"
       },
@@ -1057,6 +1148,13 @@
       "CaptureMessage": {
         "additionalProperties": false,
         "properties": {
+          "attachments": {
+            "items": {
+              "$ref": "#/components/schemas/CaptureAttachmentInfo"
+            },
+            "title": "Attachments",
+            "type": "array"
+          },
           "errorCode": {
             "anyOf": [
               {
@@ -1088,6 +1186,7 @@
             "type": "string"
           },
           "text": {
+            "description": "Vuoto se il messaggio è fatto solo di allegati",
             "title": "Text",
             "type": "string"
           }
@@ -1104,22 +1203,36 @@
       "CaptureMessageIn": {
         "additionalProperties": false,
         "properties": {
+          "attachments": {
+            "items": {
+              "$ref": "#/components/schemas/CaptureAttachmentIn"
+            },
+            "maxItems": 6,
+            "title": "Attachments",
+            "type": "array"
+          },
           "revision": {
             "minimum": 1.0,
             "title": "Revision",
             "type": "integer"
           },
           "text": {
-            "maxLength": 4000,
-            "minLength": 1,
-            "pattern": "\\S",
-            "title": "Text",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "minLength": 1,
+                "pattern": "\\S",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
           }
         },
         "required": [
-          "revision",
-          "text"
+          "revision"
         ],
         "title": "CaptureMessageIn",
         "type": "object"
@@ -6387,7 +6500,7 @@
         ]
       },
       "post": {
-        "description": "Primo messaggio: testo libero. Restituisce la proposta (righe, una domanda, avvisi). Nessuna scrittura in\nagenda. Se l'interpretazione non riesce il messaggio resta salvato (FAILED o UNHANDLED) per riprovare o\nsalvarlo come appunto.",
+        "description": "Primo messaggio: testo libero e/o foto, screenshot e PDF (i file non si conservano). Restituisce la\nproposta (righe, una domanda, avvisi). Nessuna scrittura in agenda. Se l'interpretazione non riesce il\nmessaggio resta salvato (FAILED o UNHANDLED) per riprovare o salvarlo come appunto.",
         "operationId": "create_capture_v1_captures_post",
         "parameters": [
           {

@@ -1175,12 +1175,23 @@ class CaptureQuestion(ApiModel):
     choices: list[CaptureChoice]
 
 
+class CaptureAttachmentInfo(ApiModel):
+    """Solo cosa è stato allegato e se si è letto: i file non vengono conservati (CR-002 I3.4)."""
+
+    kind: Literal["IMAGE", "PDF"]
+    pages: int | None = None
+    status: Literal["SENT", "READ", "UNREADABLE", "REJECTED"] = Field(
+        description="SENT inviato, READ letto, UNREADABLE illeggibile per il fornitore, REJECTED scartato dal core")
+    error_code: ErrorCode | None = None
+
+
 class CaptureMessage(ApiModel):
     seq: int
-    text: str
+    text: str = Field(description="Vuoto se il messaggio è fatto solo di allegati")
     sent_at: datetime
     status: Literal["PENDING", "DONE", "UNHANDLED", "FAILED", "SUPERSEDED"]
     error_code: ErrorCode | None = None
+    attachments: list[CaptureAttachmentInfo] = Field(default_factory=list)
 
 
 class CaptureOutcome(ApiModel):
@@ -1211,15 +1222,31 @@ class CaptureView(ApiModel):
 Message4000 = Annotated[str, Field(min_length=1, max_length=4000, pattern=r"\S")]
 
 
-class CaptureCreate(ApiModel):
-    text: Message4000
+class CaptureAttachmentIn(ApiModel):
+    """Foto, screenshot o PDF (al massimo 5 MB). Il tipo vero si ricava dal contenuto, non da questo campo."""
+
+    mime: Literal["image/png", "image/jpeg", "application/pdf"]
+    data_b64: Annotated[str, Field(min_length=4, max_length=7_000_000)]
+
+
+class _WithAttachments(ApiModel):
+    text: Message4000 | None = None
+    attachments: list[CaptureAttachmentIn] = Field(default_factory=list, max_length=6)
+
+    @model_validator(mode="after")
+    def _something(self) -> _WithAttachments:
+        if self.text is None and not self.attachments:
+            raise ValueError("scrivi qualcosa o allega un file")
+        return self
+
+
+class CaptureCreate(_WithAttachments):
     reference_at: datetime | None = Field(
         default=None, description="Solo ambiente di prova: istante di riferimento per le date relative")
 
 
-class CaptureMessageIn(ApiModel):
+class CaptureMessageIn(_WithAttachments):
     revision: int = Field(ge=1)
-    text: Message4000
 
 
 class CaptureItemPatch(ApiModel):

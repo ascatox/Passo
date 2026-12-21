@@ -5,6 +5,10 @@ import { shortName } from "../lib/activity";
 import {
   addedSentence, confirmLabel, deferredNote, detail, headline, isNew, moveRange, outcomeText, reasonText, toClarify, whenLabel,
 } from "../lib/capture";
+import {
+  attachmentProblem, attachmentSummary, dictationSupported, isRejection, MAX_ATTACHMENTS, prepare, room,
+  type Attachment, type Dictation,
+} from "../lib/attachments";
 import { newKey } from "../lib/ids";
 import { KIND_LABEL } from "../lib/italian";
 import { ActivityForm } from "./ActivityForm";
@@ -47,6 +51,9 @@ function store(userId: string, s: Stored) {
   sessionStorage.setItem(`${KEY}.${userId}`, JSON.stringify(s));
 }
 
+/** Allegati in attesa di invio: restano se il pannello si chiude e si riapre (non in sessionStorage: troppo grandi). */
+const pendingFiles = new Map<string, Attachment[]>();
+
 const FOCUSABLE = "button:not([disabled]), [href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex='-1'])";
 
 /**
@@ -75,11 +82,69 @@ export function CapturePanel({ userId, onClose, onApplied, onDetailed, onAgenda,
   const [added, setAdded] = useState<Commitment | null>(null);
   const [demo, setDemo] = useState(false);
   const [captureMode, setCaptureMode] = useState<Features["capture"] | null>(null);
+  const [files, setFiles] = useState<Attachment[]>(() => pendingFiles.get(userId) ?? []);
+  const [listening, setListening] = useState(false);
+  const recognizer = useRef<Dictation | null>(null);
+  const picker = useRef<HTMLInputElement>(null);
   const confirmKey = useRef<{ revision: number; key: string } | null>(null);
   const dialog = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => store(userId, { captureId, text, mode }), [userId, captureId, text, mode]);
+  useEffect(() => { pendingFiles.set(userId, files); }, [userId, files]);
+  useEffect(() => () => recognizer.current?.stop(), []);
+
+  const live = captureMode === "LIVE";
+  const Speech = typeof window !== "undefined" ? dictationSupported() : null;
+
+  async function addFiles(list: File[]) {
+    if (!list.length) return;
+    const n = room(files.length, list.length);
+    const skipped = list.length - n;
+    setAnnounce("Preparo gli allegati.");
+    const results = await Promise.all(list.slice(0, n).map(prepare));
+    const ok = results.filter((r): r is Attachment => !isRejection(r));
+    const bad = results.filter(isRejection);
+    setFiles((f) => [...f, ...ok].slice(0, MAX_ATTACHMENTS));
+    const problems = bad.map((b) => `«${b.name}» ${b.reason}`);
+    if (skipped) problems.push(`al massimo ${MAX_ATTACHMENTS} allegati per messaggio`);
+    setError(problems.length ? `Non ho aggiunto: ${problems.join("; ")}.` : null);
+    if (ok.length) setAnnounce(`Aggiunt${ok.length === 1 ? "o" : "i"} ${attachmentSummary(ok.map((a) => a.kind))}.`);
+  }
+
+  function removeFile(a: Attachment) {
+    if (a.previewUrl) URL.revokeObjectURL(a.previewUrl);
+    setFiles((f) => f.filter((x) => x.id !== a.id));
+    setAnnounce(`Tolto «${a.name}».`);
+    requestAnimationFrame(() => field.current?.focus());
+  }
+
+  function clearFiles() {
+    files.forEach((a) => a.previewUrl && URL.revokeObjectURL(a.previewUrl));
+    setFiles([]);
+  }
+
+  function dictate() {
+    if (!Speech) return;
+    if (listening) {
+      recognizer.current?.stop();
+      return;
+    }
+    const r = new Speech();
+    r.lang = "it-IT";
+    r.continuous = false;
+    r.interimResults = false;
+    r.onresult = (e) => {
+      const said = Array.from(e.results).map((x) => x[0].transcript).join(" ").trim();
+      if (said) setText((t) => (t.trim() ? `${t.trimEnd()} ${said}` : said));
+    };
+    r.onend = () => { setListening(false); setAnnounce("Dettatura finita."); field.current?.focus(); };
+    r.onerror = () => { setListening(false); setError("La dettatura non è disponibile ora: scrivi o usa il microfono della tastiera."); };
+    recognizer.current = r;
+    setListening(true);
+    setAnnounce("Ti ascolto.");
+    r.start();
+  }
 
   useEffect(() => {
     let live = true;
@@ -177,28 +242,39 @@ export function CapturePanel({ userId, onClose, onApplied, onDetailed, onAgenda,
 
   const send = () => run(async () => {
     const t = text.trim();
-    if (!t) {
-      setError("Scrivi prima cosa devi fare.");
+    const sending = live ? files : [];
+    if (!t && !sending.length) {
+      setError(live ? "Scrivi prima cosa devi fare o allega una foto." : "Scrivi prima cosa devi fare.");
       field.current?.focus();
       return;
     }
-    setAnnounce("Sto leggendo il messaggio.");
+    setAnnounce(sending.length ? "Sto leggendo il messaggio e gli allegati." : "Sto leggendo il messaggio.");
+    const body: Record<string, unknown> = {};
+    if (t) body.text = t;
+    if (sending.length) body.attachments = sending.map((a) => ({ mime: a.mime, dataB64: a.dataB64 }));
     let v: CaptureView;
     if (view && view.state === "REVIEW") {
       v = await api<CaptureView>(`/v1/captures/${view.id}/messages`, {
-        method: "POST", body: { revision: view.revision, text: t },
+        method: "POST", body: { revision: view.revision, ...body },
       });
     } else {
       const clock = sessionStorage.getItem(CLOCK_KEY);
-      v = await api<CaptureView>("/v1/captures", { method: "POST", body: clock ? { text: t, referenceAt: clock } : { text: t } });
+      v = await api<CaptureView>("/v1/captures", { method: "POST", body: clock ? { ...body, referenceAt: clock } : body });
     }
     const last = v.messages[v.messages.length - 1];
-    if (last?.status === "DONE") setText(""); // il testo si svuota solo se è stato letto
+    if (last?.status === "DONE") { // testo e allegati si svuotano solo se il messaggio è stato letto
+      setText("");
+      clearFiles();
+    }
     show(v, last?.status === "DONE" ? headline(v) || "Proposta aggiornata." : "Non sono riuscito a leggere il messaggio.");
   });
 
   const retry = () => run(async () => {
     if (!view) return;
+    if (last?.attachments.length) { // i file non restano sul server: si rimandano dal dispositivo
+      await send();
+      return;
+    }
     const v = await api<CaptureView>(`/v1/captures/${view.id}/retry`, { method: "POST", body: { revision: view.revision } });
     if (v.messages[v.messages.length - 1]?.status === "DONE") setText("");
     show(v, headline(v));
@@ -370,18 +446,33 @@ export function CapturePanel({ userId, onClose, onApplied, onDetailed, onAgenda,
                   ? <p>{demo
                     ? "Nella demo capisco solo le frasi di esempio."
                     : "Non sono riuscito a capire il testo."} Il testo non è perso: puoi inserire l&apos;attività a mano o salvarlo come appunto.</p>
-                  : <p>Non sono riuscito a leggere il messaggio{failed.errorCode === "TIMEOUT" ? " in tempo" : ""}. Il testo non è perso.</p>}
+                  : failed.attachments.length > 0 && !failed.text && failed.attachments.every((a) => a.status === "REJECTED")
+                    ? <p>Non riesco a leggere {failed.attachments.length === 1 ? "l'allegato" : "gli allegati"}: {attachmentProblem(failed.errorCode)}. Prova con una foto nitida o un PDF più corto.</p>
+                    : <p>Non sono riuscito a leggere il messaggio{failed.errorCode === "TIMEOUT" ? " in tempo" : ""}. {failed.attachments.length ? "Testo e allegati non sono persi." : "Il testo non è perso."}</p>}
                 <div className="actions">
-                  {failed.status === "FAILED" && <button type="button" className="secondary" disabled={busy} onClick={retry}>Riprova</button>}
+                  {failed.status === "FAILED" && (!failed.attachments.length || files.length > 0) &&
+                    <button type="button" className="secondary" disabled={busy} onClick={retry}>Riprova</button>}
                   <button type="button" className="secondary" onClick={manual}>Inserisci manualmente</button>
-                  <button type="button" className="secondary" disabled={busy} onClick={saveNote}>Salva come appunto</button>
+                  {failed.text && <button type="button" className="secondary" disabled={busy} onClick={saveNote}>Salva come appunto</button>}
                 </div>
               </div>
             )}
             {view.messages.length > 0 && (
               <details className="capture-original">
                 <summary>Testo originale</summary>
-                <ol>{view.messages.map((m) => <li key={m.seq}>{m.text}</li>)}</ol>
+                <ol>{view.messages.map((m) => (
+                  <li key={m.seq}>
+                    {m.text}
+                    {m.attachments.length > 0 && (
+                      <span className="hint"> {m.text ? "· " : ""}Allegati: {attachmentSummary(m.attachments.map((a) => a.kind))}
+                        {m.attachments.some((a) => a.status === "UNREADABLE" || a.status === "REJECTED") &&
+                          ` (${m.attachments.map((a, i) => (a.status === "UNREADABLE" || a.status === "REJECTED")
+                            ? `n. ${i + 1}: ${a.status === "REJECTED" ? attachmentProblem(a.errorCode) : "non si legge"}` : null)
+                            .filter(Boolean).join(", ")})`}
+                      </span>
+                    )}
+                  </li>
+                ))}</ol>
               </details>
             )}
           </section>
@@ -394,13 +485,54 @@ export function CapturePanel({ userId, onClose, onApplied, onDetailed, onAgenda,
             </label>
             <textarea id="capture-text" ref={field} rows={view?.items.length ? 2 : 4} value={text}
               aria-describedby="capture-help" onChange={(e) => setText(e.target.value)}
+              onPaste={(e) => {
+                if (!live) return;
+                const pasted = Array.from(e.clipboardData.files).filter((f) => f.type.startsWith("image/") || f.type === "application/pdf");
+                if (pasted.length) { e.preventDefault(); void addFiles(pasted); }
+              }}
               onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void send(); } }} />
             <p id="capture-help" className="hint">
-              {view?.items.length ? "Per esempio: «anzi, storia è giovedì»." : "Scrivi o incolla anche più materie insieme. Per dettare usa il microfono della tastiera."}
+              {view?.items.length ? "Per esempio: «anzi, storia è giovedì»."
+                : live ? "Scrivi, incolla dal registro o da WhatsApp, oppure allega una foto del diario o della lavagna."
+                  : "Scrivi o incolla anche più materie insieme. Per dettare usa il microfono della tastiera."}
             </p>
-            {captureMode === "LIVE" && (
-              <p className="hint" data-testid="capture-external">Il testo viene inviato a un servizio AI esterno per capire i compiti. Scrivi solo ciò che serve per la scuola.</p>
+            {files.length > 0 && (
+              <ul className="capture-files" aria-label="Allegati" data-testid="capture-files">
+                {files.map((a) => (
+                  <li key={a.id}>
+                    {a.previewUrl ? <img src={a.previewUrl} alt="" /> : <span className="capture-file-icon" aria-hidden="true">PDF</span>}
+                    <span className="capture-file-name">{a.name}</span>
+                    <button type="button" className="link-button" onClick={() => removeFile(a)} aria-label={`Rimuovi ${a.name}`}>Rimuovi</button>
+                  </li>
+                ))}
+              </ul>
             )}
+            {(live || (Speech && !demo)) && (
+              <div className="capture-tools">
+                {live && (
+                  <>
+                    <input ref={picker} type="file" accept="image/*,application/pdf" multiple hidden
+                      data-testid="capture-file-input"
+                      onChange={(e) => { const l = Array.from(e.target.files ?? []); e.target.value = ""; void addFiles(l); }} />
+                    <button type="button" className="secondary small" disabled={busy || files.length >= MAX_ATTACHMENTS}
+                      onClick={() => picker.current?.click()}>Allega foto o PDF</button>
+                  </>
+                )}
+                {Speech && !demo && (
+                  <button type="button" className="secondary small" aria-pressed={listening} onClick={dictate}>
+                    {listening ? "Ferma dettatura" : "Detta"}
+                  </button>
+                )}
+              </div>
+            )}
+            {live && (
+              <p className="hint" data-testid="capture-external">
+                {files.length
+                  ? "Testo e allegati vengono inviati a un servizio AI esterno per capire i compiti e poi non vengono conservati. Fotografa solo la parte con i compiti."
+                  : "Il testo viene inviato a un servizio AI esterno per capire i compiti. Scrivi solo ciò che serve per la scuola."}
+              </p>
+            )}
+            {Speech && !demo && listening && <p className="hint" role="status">La dettatura usa il servizio vocale del browser.</p>}
             <div className="actions">
               {/* Elemento nuovo quando cambia ruolo: uno scambio di classe animato passa per colori senza contrasto
                   (axe in WebKit lo vedeva a metà transizione). */}

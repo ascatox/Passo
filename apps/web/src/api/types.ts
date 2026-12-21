@@ -623,12 +623,22 @@ export interface CaptureQuestion {
   choices: CaptureChoice[];
 }
 
+/** Solo cosa è stato allegato e se si è letto: i file non vengono conservati (CR-002 I3.4). */
+export interface CaptureAttachmentInfo {
+  kind: "IMAGE" | "PDF";
+  pages: number | null;
+  status: "SENT" | "READ" | "UNREADABLE" | "REJECTED";
+  errorCode: ErrorCode | null;
+}
+
 export interface CaptureMessage {
   seq: number;
+  /** Vuoto se il messaggio è fatto solo di allegati. */
   text: string;
   sentAt: string;
   status: "PENDING" | "DONE" | "UNHANDLED" | "FAILED" | "SUPERSEDED";
   errorCode: ErrorCode | null;
+  attachments: CaptureAttachmentInfo[];
 }
 
 export interface CaptureOutcome {

@@ -15,6 +15,7 @@ sono qui, deterministiche: il modello non sceglie id, date assolute né autorizz
 
 from __future__ import annotations
 
+import base64
 import logging
 import re
 import time
@@ -32,6 +33,7 @@ from pydantic import TypeAdapter, ValidationError
 
 from passo_contracts.api import (
     CaptureAnswer,
+    CaptureAttachmentIn,
     CaptureConfirm,
     CaptureItem,
     CaptureItemPatch,
@@ -41,6 +43,10 @@ from passo_contracts.api import (
     CaptureView,
 )
 from passo_contracts.capture import (
+    MAX_ATTACHMENT_BYTES,
+    MAX_ATTACHMENT_PAGES,
+    MAX_TEXT,
+    CaptureAttachment,
     CaptureEnvelope,
     CaptureOp,
     CaptureRequest,
@@ -55,7 +61,7 @@ from passo_contracts.capture import (
 from passo_contracts.errors import ErrorCode
 from passo_contracts.extraction import Due
 
-from . import agenda, drafts, profiles
+from . import agenda, drafts, inspect_file, profiles
 from .db import Database, Principal
 from .errors import ApiError
 from .settings import Settings
@@ -700,10 +706,11 @@ def _save(cur: psycopg.Cursor, capture_id: UUID, dr: Draft, *, bump: bool = True
 
 def view(cur: psycopg.Cursor, capture_id: UUID) -> CaptureView:
     row = _row(cur, capture_id)
-    cur.execute("SELECT seq, text, sent_at, status, error_code FROM ingest.capture_message WHERE capture_id = %s "
-                "ORDER BY seq", (capture_id,))
+    cur.execute("SELECT seq, text, sent_at, status, error_code, attachments FROM ingest.capture_message "
+                "WHERE capture_id = %s ORDER BY seq", (capture_id,))
     messages = [CaptureMessage(seq=m["seq"], text=m["text"], sent_at=m["sent_at"], status=m["status"],
-                               error_code=m["error_code"]) for m in cur.fetchall()]
+                               error_code=m["error_code"], attachments=m["attachments"] or [])
+                for m in cur.fetchall()]
     items = [CaptureItem.model_validate(x) for x in sorted(row["items"] or [], key=_order)]
     questions = list(row["question"] or [])
     q = questions[0] if questions else None
@@ -752,6 +759,48 @@ class _Pending:
     base_revision: int
     ctx: Context
     rows: list[ProposalRow]
+    attachments: list[CaptureAttachment] = field(default_factory=list)  # solo in memoria, mai nel database
+    infos: list[dict] = field(default_factory=list)
+
+
+# --- allegati (CR-002 I3.4) -------------------------------------------------------------------------------------------
+
+
+def check_attachments(items: list[CaptureAttachmentIn]) -> tuple[list[CaptureAttachment], list[dict]]:
+    """Controlla ogni allegato per conto suo: uno illeggibile non fa perdere gli altri. Il tipo si ricava dal
+    contenuto; un PDF con testo passa al fornitore come testo, una scansione come documento. Restituisce gli
+    allegati da inviare e, per tutti, i soli metadati da conservare (tipo, pagine, esito). Mai il contenuto."""
+    out: list[CaptureAttachment] = []
+    infos: list[dict] = []
+    for n, a in enumerate(items, start=1):
+        kind = "PDF" if a.mime == "application/pdf" else "IMAGE"
+        try:
+            data = base64.b64decode(a.data_b64, validate=True)
+        except ValueError:
+            infos.append({"kind": kind, "status": "REJECTED", "errorCode": ErrorCode.UNREADABLE.value})
+            continue
+        if len(data) > MAX_ATTACHMENT_BYTES:
+            infos.append({"kind": kind, "status": "REJECTED", "errorCode": ErrorCode.TOO_LARGE.value})
+            continue
+        try:
+            ins = inspect_file.inspect(data, a.mime, max_pages=MAX_ATTACHMENT_PAGES)
+        except inspect_file.InspectError as exc:
+            infos.append({"kind": kind, "status": "REJECTED", "errorCode": exc.code.value})
+            continue
+        aid = f"a{n}"
+        if ins.mime == "application/pdf" and all(ins.pages):
+            text = "\n\n".join(f"[pagina {i}]\n{t}" for i, t in enumerate(ins.pages, start=1))[: MAX_TEXT * 5]
+            out.append(CaptureAttachment(id=aid, mime=ins.mime, pages=ins.page_count, text=text))
+        else:
+            out.append(CaptureAttachment(id=aid, mime=ins.mime, pages=ins.page_count,
+                                         content_b64=base64.b64encode(data).decode()))
+        infos.append({"kind": kind, "pages": ins.page_count if kind == "PDF" else None, "status": "SENT",
+                      "id": aid})
+    return out, infos
+
+
+def _public_infos(infos: list[dict]) -> list[dict]:
+    return [{k: v for k, v in i.items() if k != "id"} for i in infos]
 
 
 def _rows_for_ai(items: list[dict]) -> list[ProposalRow]:
@@ -765,15 +814,21 @@ def _rows_for_ai(items: list[dict]) -> list[ProposalRow]:
     return out
 
 
-def _prepare(cur: psycopg.Cursor, household_id: UUID, capture_id: UUID, text: str | None) -> _Pending:
-    """Nuovo messaggio (text) o ripetizione dell'ultimo non riuscito (text None)."""
+def _prepare(cur: psycopg.Cursor, household_id: UUID, capture_id: UUID, text: str | None,
+             attachments: list[CaptureAttachmentIn] | None = None, *, retry: bool = False) -> _Pending:
+    """Nuovo messaggio (testo e allegati) o ripetizione dell'ultimo non riuscito (retry)."""
     row = _row(cur, capture_id)
-    if text is None:
-        cur.execute("SELECT seq, text FROM ingest.capture_message WHERE capture_id = %s ORDER BY seq DESC LIMIT 1 "
-                    "FOR UPDATE", (capture_id,))
+    sent, infos = check_attachments(attachments or [])
+    if retry:
+        cur.execute("SELECT seq, text, attachments FROM ingest.capture_message WHERE capture_id = %s "
+                    "ORDER BY seq DESC LIMIT 1 FOR UPDATE", (capture_id,))
         last = cur.fetchone()
         if last is None:
             raise ApiError(404, ErrorCode.NOT_FOUND)
+        if any(i.get("status") == "SENT" for i in last["attachments"] or []):
+            # I file non si conservano: per riprovare vanno allegati di nuovo (il client li tiene finché serve).
+            raise ApiError(409, ErrorCode.CAPTURE_STALE, "Allega di nuovo i file per riprovare",
+                           current_revision=row["revision"])
         cur.execute("UPDATE ingest.capture_message SET status = 'PENDING', error_code = NULL, base_revision = %s "
                     "WHERE capture_id = %s AND seq = %s AND status IN ('FAILED', 'UNHANDLED') "
                     "RETURNING seq, text, sent_at", (row["revision"], capture_id, last["seq"]))
@@ -782,23 +837,30 @@ def _prepare(cur: psycopg.Cursor, household_id: UUID, capture_id: UUID, text: st
             raise ApiError(409, ErrorCode.CAPTURE_STALE, "Nessun messaggio da riprovare",
                            current_revision=row["revision"])
     else:
-        cur.execute("INSERT INTO ingest.capture_message (household_id, capture_id, seq, text, sent_at, base_revision) "
-                    "SELECT %s, %s, coalesce(max(seq), 0) + 1, %s, now() + (c.reference_at - c.created_at), %s "
+        cur.execute("INSERT INTO ingest.capture_message "
+                    "(household_id, capture_id, seq, text, sent_at, base_revision, attachments) "
+                    "SELECT %s, %s, coalesce(max(seq), 0) + 1, %s, now() + (c.reference_at - c.created_at), %s, %s "
                     "FROM ingest.capture c LEFT JOIN ingest.capture_message m ON m.capture_id = c.id "
                     "WHERE c.id = %s GROUP BY c.id RETURNING seq, text, sent_at",
-                    (household_id, capture_id, text, row["revision"], capture_id))
+                    (household_id, capture_id, text or "", row["revision"], Jsonb(infos), capture_id))
         m = cur.fetchone()
     ctx = load_context(cur, local_day(m["sent_at"]))
     return _Pending(household_id, capture_id, m["seq"], m["text"], m["sent_at"], row["revision"], ctx,
-                    _rows_for_ai(row["items"] or []))
+                    _rows_for_ai(row["items"] or []), sent, infos)
 
 
 def _call_ai(settings: Settings, ai: httpx.Client, p: _Pending) -> tuple[CaptureEnvelope | None, str, int]:
-    req = CaptureRequest(request_id=uuid4(), text=p.text, sent_at=p.sent_at, context=p.ctx.items, rows=p.rows)
+    if not p.text.strip() and not p.attachments:
+        # Solo allegati, tutti scartati dal core: nessuna chiamata. Il codice del primo scarto spiega perché.
+        code = next((i.get("errorCode") for i in p.infos if i.get("errorCode")), ErrorCode.UNREADABLE.value)
+        return None, code, 0
+    req = CaptureRequest(request_id=uuid4(), text=p.text, sent_at=p.sent_at, context=p.ctx.items, rows=p.rows,
+                         attachments=p.attachments, origin="PHOTO" if p.attachments else "MESSAGE")
+    timeout = settings.capture_timeout_s * (2 if p.attachments else 1)  # immagini e PDF richiedono più tempo
     t0 = time.monotonic()
     envelope, outcome = None, "TIMEOUT"
     try:
-        r = ai.post("/internal/v1/capture", json=req.model_dump(mode="json"), timeout=settings.capture_timeout_s,
+        r = ai.post("/internal/v1/capture", json=req.model_dump(mode="json"), timeout=timeout,
                     headers={"X-Passo-Service-Token": settings.service_token})
         if r.status_code == 200:
             envelope = CaptureEnvelope.model_validate(r.json())
@@ -842,23 +904,42 @@ def _finish(cur: psycopg.Cursor, p: _Pending, envelope: CaptureEnvelope | None, 
         status = "UNHANDLED" if outcome == "CAPTURE_UNHANDLED" else "FAILED"
         code = ErrorCode.CAPTURE_UNHANDLED.value if status == "UNHANDLED" else (
             outcome if outcome in ErrorCode.__members__ else ErrorCode.AI_UNAVAILABLE.value)
-        cur.execute("UPDATE ingest.capture_message SET status = %s, error_code = %s WHERE capture_id = %s AND seq = %s",
-                    (status, code, p.capture_id, p.seq))
+        cur.execute("UPDATE ingest.capture_message SET status = %s, error_code = %s, attachments = %s "
+                    "WHERE capture_id = %s AND seq = %s",
+                    (status, code, Jsonb(_public_infos(p.infos)), p.capture_id, p.seq))
         log.info("acquisizione non interpretata: %s", code)
         return
-    ops = [op for op in envelope.output.ops if quote_in(op.quote, p.text)]
+    sent_ids = {a.id for a in p.attachments}
+    readings = {r.attachment: r for r in envelope.output.readings if r.attachment in sent_ids}
+    sources = [p.text] + [r.text for r in readings.values() if r.readable]
+    ops = [op for op in envelope.output.ops if any(quote_in(op.quote, t) for t in sources)]
     dropped = len(envelope.output.ops) - len(ops)
     if dropped:
         log.info("acquisizione: %d operazioni scartate (citazione assente dal messaggio)", dropped)
     dr = _draft_of(row)
     apply_ops(dr, p.ctx, ops, p.seq, p.sent_at)
+    infos, unreadable = [], []
+    for n, i in enumerate(p.infos, start=1):
+        i = dict(i)
+        if i.get("status") == "SENT":
+            r = readings.get(i["id"])
+            i["status"] = "READ" if r is not None and r.readable else "UNREADABLE"
+        if i["status"] in ("UNREADABLE", "REJECTED"):
+            unreadable.append(n)
+        infos.append(i)
+    if unreadable:
+        which = ", ".join(str(n) for n in unreadable)
+        dr.notices.append(f"Non riesco a leggere l'allegato {which}: rifai la foto con più luce o scrivi i compiti."
+                          if len(unreadable) == 1 else
+                          f"Non riesco a leggere gli allegati {which}: rifai le foto con più luce o scrivi i compiti.")
     if dropped:
         dr.notices.append("Una parte del messaggio non è stata usata: controlla che non manchi nulla.")
     if not ops:
         dr.notices.append("Non ho trovato attività scolastiche in questo messaggio.")
     _save(cur, p.capture_id, dr)
-    cur.execute("UPDATE ingest.capture_message SET status = 'DONE' WHERE capture_id = %s AND seq = %s",
-                (p.capture_id, p.seq))
+    cur.execute("UPDATE ingest.capture_message SET status = 'DONE', attachments = %s "
+                "WHERE capture_id = %s AND seq = %s",
+                (Jsonb(_public_infos(infos)), p.capture_id, p.seq))
     log.info("acquisizione: %d operazioni, %d righe, %d domande", len(ops), len(dr.items), len(dr.questions))
 
 
@@ -871,8 +952,8 @@ def _process(db: Database, settings: Settings, ai: httpx.Client, principal: Prin
         return view(cur, p.capture_id)
 
 
-def create(db: Database, settings: Settings, ai: httpx.Client, principal: Principal, text: str,
-           reference_at: datetime | None) -> CaptureView:
+def create(db: Database, settings: Settings, ai: httpx.Client, principal: Principal, text: str | None,
+           reference_at: datetime | None, attachments: list[CaptureAttachmentIn] | None = None) -> CaptureView:
     if reference_at is not None and not settings.is_local:
         raise ApiError(422, ErrorCode.VALIDATION_FAILED, "referenceAt solo nell'ambiente di prova",
                        fields=["referenceAt"])
@@ -883,15 +964,15 @@ def create(db: Database, settings: Settings, ai: httpx.Client, principal: Princi
                     "VALUES (%s, %s, coalesce(%s, now())) RETURNING id",
                     (ctx.household_id, profiles.default_profile_id(cur), reference_at))
         capture_id = cur.fetchone()["id"]
-        p = _prepare(cur, ctx.household_id, capture_id, text)
+        p = _prepare(cur, ctx.household_id, capture_id, text, attachments)
     return _process(db, settings, ai, principal, p)
 
 
 def add_message(db: Database, settings: Settings, ai: httpx.Client, principal: Principal, capture_id: UUID,
-                revision: int, text: str) -> CaptureView:
+                revision: int, text: str | None, attachments: list[CaptureAttachmentIn] | None = None) -> CaptureView:
     with db.household_tx(principal) as (cur, ctx):
         _check_open(_row(cur, capture_id, lock=True), revision)
-        p = _prepare(cur, ctx.household_id, capture_id, text)
+        p = _prepare(cur, ctx.household_id, capture_id, text, attachments)
     return _process(db, settings, ai, principal, p)
 
 
@@ -899,7 +980,7 @@ def retry(db: Database, settings: Settings, ai: httpx.Client, principal: Princip
           revision: int) -> CaptureView:
     with db.household_tx(principal) as (cur, ctx):
         _check_open(_row(cur, capture_id, lock=True), revision)
-        p = _prepare(cur, ctx.household_id, capture_id, None)
+        p = _prepare(cur, ctx.household_id, capture_id, None, retry=True)
     return _process(db, settings, ai, principal, p)
 
 

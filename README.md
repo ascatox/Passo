@@ -82,6 +82,13 @@ Il fornitore si accende **solo sul servizio ai**, con variabili lato server (mai
 | `PASSO_AI_SPEND_LEDGER` o `PASSO_AI_SPEND_DATABASE_URL` | dove registrare la spesa |
 | `PASSO_AI_CAPTURE_LIVE` | `1` per abilitare l'interpretazione del testo libero |
 
+Con il fornitore attivo il pannello offre anche **Allega foto o PDF** (diario, lavagna, screenshot del registro,
+circolari; fotocamera o file dell'iPad; al massimo 6 per messaggio, PDF fino a 10 pagine e 5 MB) e accetta immagini
+incollate. Le foto si riducono nel browser e perdono i metadati (posizione compresa). Il core controlla ogni file dal
+contenuto: uno illeggibile viene segnalato senza perdere gli altri. I file vanno al fornitore e **non vengono
+conservati**: si salvano solo tipo ed esito. Dove il browser la offre c'è anche **Detta** (servizio vocale del
+browser; mai nella demo).
+
 Sul core `PASSO_DEMO=0` toglie gli esempi dal pannello. Il pannello avvisa che il testo va a un servizio esterno.
 Le richieste identiche entro 10 minuti non vengono ripetute. Nei log non finiscono né testi né credenziali.
 **Prima di inviare testi reali di minori vanno riviste le misure di tutela.**
