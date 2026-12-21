@@ -44,8 +44,13 @@ export async function fresh(page: Page, actor = "profilo-a"): Promise<void> {
   });
   await page.goto("/");
   await login(page, actor);
-  // Dopo l'accesso si apre Oggi: la vista Importa è «Aggiungi» nella barra laterale.
-  await page.getByRole("button", { name: "Aggiungi", exact: true }).click();
+  await openDetailed(page);
+}
+
+/** CR-001: «Aggiungi» apre il pannello; il vecchio Importa è «Inserimento dettagliato», sempre disponibile. */
+export async function openDetailed(page: Page): Promise<void> {
+  await page.getByTestId("nav-add").click();
+  await page.getByRole("dialog", { name: "Aggiungi" }).getByRole("button", { name: "Inserimento dettagliato" }).click();
   await page.getByRole("button", { name: "Apri esempio" }).waitFor();
 }
 

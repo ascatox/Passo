@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError } from "../api/client";
-import type { Agenda, AgendaItem, ConflictView, DraftView, SameAsResult } from "../api/types";
+import type { Agenda, AgendaItem, CaptureView, ConflictView, DraftView, SameAsResult } from "../api/types";
+import { outcomeText } from "../lib/capture";
 import { newKey } from "../lib/ids";
 import { dayBefore, dueSentence, KIND_LABEL, longDate } from "../lib/italian";
 import { Announcer } from "./Announcer";
@@ -36,8 +37,12 @@ function ConflictBox({ conflict, onResolve, busy }: {
 }
 
 /** Agenda (B10): impegni confermati, preparazione delle verifiche, bozze da chiarire, simili e conflitti (T09). */
-export function AgendaScreen() {
+const SEEN_KEY = "passo.captureSeen";
+
+export function AgendaScreen({ onAdd }: { onAdd: (opener: HTMLElement) => void }) {
   const [agenda, setAgenda] = useState<Agenda | null>(null);
+  const [lastCapture, setLastCapture] = useState<CaptureView | null>(null);
+  const [notes, setNotes] = useState<CaptureView[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [announce, setAnnounce] = useState("");
@@ -48,7 +53,15 @@ export function AgendaScreen() {
 
   const load = useCallback(async () => {
     try {
-      setAgenda(await api<Agenda>("/v1/agenda"));
+      const [a, recent, n] = await Promise.all([
+        api<Agenda>("/v1/agenda"),
+        api<CaptureView[]>("/v1/captures?state=APPLIED&limit=1").catch(() => []),
+        api<CaptureView[]>("/v1/captures?state=NOTE").catch(() => []),
+      ]);
+      setAgenda(a);
+      // ACQ11: l'esito dell'ultimo inserimento resta visibile anche dopo una ricarica, finché non lo si chiude.
+      setLastCapture(recent[0] && localStorage.getItem(SEEN_KEY) !== recent[0].id ? recent[0] : null);
+      setNotes(n);
     } catch {
       setMessage("Non riesco a leggere l'agenda. Riprova tra poco.");
     }
@@ -127,8 +140,21 @@ export function AgendaScreen() {
   // Un solo <h1> stabile: il focus spostato dalla navigazione resta lì mentre l'agenda arriva.
   return (
     <main className="agenda" aria-labelledby="page-title">
-      <h1 id="page-title" tabIndex={-1}>Agenda</h1>
+      <div className="page-head">
+        <h1 id="page-title" tabIndex={-1}>Agenda</h1>
+        <button type="button" className="primary add-button" aria-haspopup="dialog" data-testid="agenda-add"
+          onClick={(e) => onAdd(e.currentTarget)}>+ Aggiungi</button>
+      </div>
       <Announcer message={announce} />
+      {lastCapture?.outcome && (
+        <div className="notice capture-last" data-testid="capture-last">
+          <p><strong>Ultimo inserimento:</strong> {outcomeText(lastCapture.outcome)}.</p>
+          <button type="button" className="link-button" onClick={() => {
+            localStorage.setItem(SEEN_KEY, lastCapture.id);
+            setLastCapture(null);
+          }}>Ho visto</button>
+        </div>
+      )}
       {message && <p className="notice" role="alert">{message}</p>}
       {agenda && <>
 
@@ -212,6 +238,25 @@ export function AgendaScreen() {
           </ul>
         )}
       </section>
+
+      {notes.length > 0 && (
+        <section aria-labelledby="ag-notes">
+          <h2 id="ag-notes">Appunti</h2>
+          <p className="hint">Testi salvati da «Aggiungi». Non entrano nel piano finché non li aggiungi.</p>
+          <ul className="agenda-drafts">
+            {notes.map((n) => (
+              <li key={n.id} className="agenda-item" data-testid="capture-note">
+                {n.messages.map((m) => <p key={m.seq} className="note-text">{m.text}</p>)}
+                <button type="button" className="secondary small" disabled={busy}
+                  onClick={() => act(async () => {
+                    await api(`/v1/captures/${n.id}`, { method: "DELETE" });
+                    return "Appunto eliminato.";
+                  })}>Elimina appunto</button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       </>}
     </main>
   );

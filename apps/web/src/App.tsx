@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { type AuthSession, currentSession, onSessionChange, signOut } from "./api/auth";
 import { api, ApiError } from "./api/client";
 import type { Me, StudentProfile } from "./api/types";
 import { AgendaScreen } from "./components/AgendaScreen";
+import { CapturePanel } from "./components/CapturePanel";
 import { Header, Sidebar, type View } from "./components/Header";
 import { ImportScreen } from "./components/ImportScreen";
 import { LoginScreen } from "./components/LoginScreen";
@@ -27,6 +28,18 @@ export function App() {
   const [view, setView] = useState<View>(() => (sessionStorage.getItem(VIEW_KEY) as View | null) ?? "today");
   const [offline, setOffline] = useState(false);
   const [studyStart, setStudyStart] = useState<StartContext | null>(null);
+  // CR-001: «+ Aggiungi» apre un pannello sopra la schermata corrente; i vecchi link a Importa lo aprono.
+  const [adding, setAdding] = useState(() => /^#(importa|import|aggiungi)$/.test(window.location.hash));
+  const opener = useRef<HTMLElement | null>(null);
+  const [changes, setChanges] = useState(0); // dopo una conferma Oggi e Agenda si rileggono
+
+  useEffect(() => {
+    const onHash = () => {
+      if (/^#(importa|import|aggiungi)$/.test(window.location.hash)) setAdding(true);
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
 
   useEffect(() => onSessionChange(setSession), []);
 
@@ -97,6 +110,20 @@ export function App() {
     });
   }
 
+  function openAdd(from?: HTMLElement | null) {
+    opener.current = from ?? (document.activeElement as HTMLElement | null);
+    setAdding(true);
+  }
+
+  const closeAdd = useCallback(() => {
+    setAdding(false);
+    if (/^#(importa|import|aggiungi)$/.test(window.location.hash)) {
+      history.replaceState(null, "", window.location.pathname + window.location.search);
+    }
+    const back = opener.current;
+    requestAnimationFrame(() => (back && document.contains(back) ? back : document.getElementById("page-title"))?.focus());
+  }, []);
+
   const profile = me?.profiles[0];
   let content;
   if (!session) content = <LoginScreen />;
@@ -129,9 +156,10 @@ export function App() {
       </main>
     );
   } else if (me) {
-    if (view === "agenda") content = <AgendaScreen />;
+    if (view === "agenda") content = <AgendaScreen key={changes} onAdd={openAdd} />;
     else if (view === "today" && profile) {
-      content = <TodayScreen key={profile.id} profileId={profile.id} alias={profile.alias} onStudy={(ctx) => {
+      content = <TodayScreen key={`${profile.id}.${changes}`} profileId={profile.id} alias={profile.alias} onAdd={openAdd}
+        onStudy={(ctx) => {
         setStudyStart(ctx);
         go("study");
       }} />;
@@ -146,7 +174,7 @@ export function App() {
         setMe({ ...me, profiles: me.profiles.map((x) => (x.id === p.id ? p : x)) });
         applyTextSize(p);
       }} />;
-    } else content = <ImportScreen key={session.userId} actor={session.userId} />;
+    } else content = <ImportScreen key={session.userId} actor={session.userId} />; // «Inserimento dettagliato»
   }
 
   const header = (
@@ -171,12 +199,19 @@ export function App() {
   return (
     <div className="shell">
       <a className="skip" href="#page-title">Vai al contenuto</a>
-      <Sidebar alias={profile?.alias} view={view} onView={go} />
-      <div className="shell-main">
+      <Sidebar alias={profile?.alias} view={view} onView={go} onAdd={openAdd} />
+      <div className="shell-main" inert={adding && session ? true : undefined}>
         {header}
         {banner}
         {content}
       </div>
+      {adding && session && (
+        <CapturePanel key={session.userId} userId={session.userId} onClose={closeAdd}
+          onApplied={() => setChanges((n) => n + 1)}
+          onDetailed={() => { setAdding(false); go("import"); }}
+          onAgenda={() => { setAdding(false); go("agenda"); }}
+          onToday={() => { setAdding(false); go("today"); }} />
+      )}
     </div>
   );
 }

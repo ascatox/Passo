@@ -37,6 +37,8 @@ TABLES = [
     "app.commitment",
     "ingest.draft_change",
     "ingest.draft",
+    "ingest.capture_message",
+    "ingest.capture",
     "ingest.job_attempt",
     "ingest.import_job",
     "ingest.idempotency",

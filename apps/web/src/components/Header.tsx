@@ -46,8 +46,13 @@ export function Mark() {
   );
 }
 
-/** Barra laterale: marchio, sezioni con icona ed etichetta, «Aggiungi» (Importa) e profilo. */
-export function Sidebar({ alias, view, onView }: { alias?: string; view: View; onView: (v: View) => void }) {
+/** Barra laterale: marchio, sezioni con icona ed etichetta, «Aggiungi» (pannello, CR-001) e profilo. */
+export function Sidebar({ alias, view, onView, onAdd }: {
+  alias?: string;
+  view: View;
+  onView: (v: View) => void;
+  onAdd: (opener: HTMLElement) => void;
+}) {
   const initial = (alias ?? "").trim().split(/\s+/).pop()?.charAt(0).toUpperCase() || "?";
   const item = (v: View, label: string, icon: React.ReactNode, extra = "") => (
     <button key={v} type="button" className={`nav-item ${extra}`} aria-current={view === v ? "page" : undefined}
@@ -61,7 +66,11 @@ export function Sidebar({ alias, view, onView }: { alias?: string; view: View; o
       <div className="brand" aria-label="Passo" role="img"><Mark /></div>
       <div className="nav-main">
         {MAIN.map((v) => item(v.id, v.label, <Icon view={v.id} />))}
-        {item("import", "Aggiungi", <span className="nav-add"><Icon view="import" /></span>, "add")}
+        <button type="button" className="nav-item add" aria-haspopup="dialog" data-testid="nav-add"
+          aria-label="Aggiungi compiti, verifiche o materiali" onClick={(e) => onAdd(e.currentTarget)}>
+          <span className="nav-add"><Icon view="import" /></span>
+          <span className="nav-label" aria-hidden="true">Aggiungi</span>
+        </button>
       </div>
       {item("profile", "Profilo", <span className="avatar" aria-hidden="true">{initial}</span>, "profile-item")}
     </nav>

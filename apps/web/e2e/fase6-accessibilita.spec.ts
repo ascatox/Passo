@@ -2,7 +2,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
-import { email, PASSWORD, resetHousehold, setFault, shotsDir, token } from "./helpers";
+import { email, openDetailed, PASSWORD, resetHousehold, setFault, shotsDir, token } from "./helpers";
 
 // Fase 6 · B21 (RN01): le stesse verifiche su tutte le schermate, in orizzontale e in verticale.
 // - axe WCAG 2.1 A e AA senza violazioni;
@@ -189,8 +189,7 @@ for (const vp of VIEWPORTS) {
     await check(page, vp.name, "accesso");
     await page.getByLabel("Password").fill(PASSWORD);
     await page.getByRole("button", { name: "Accedi" }).click();
-    await page.getByRole("button", { name: "Aggiungi", exact: true }).click();
-    await page.getByRole("button", { name: "Apri esempio" }).waitFor();
+    await openDetailed(page);
     await setupPlan(request);
 
     // Importa: esempio A assistito con le bozze accanto all'originale.

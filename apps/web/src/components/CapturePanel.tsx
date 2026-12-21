@@ -1,0 +1,494 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { api, ApiError } from "../api/client";
+import type { CaptureItem, CaptureView, DraftKind, Due } from "../api/types";
+import {
+  confirmLabel, deferredNote, detail, headline, isNew, moveRange, outcomeText, reasonText, toClarify, whenLabel,
+} from "../lib/capture";
+import { newKey } from "../lib/ids";
+import { KIND_LABEL } from "../lib/italian";
+import { Announcer } from "./Announcer";
+
+/** Esempi sintetici dell'ambiente di prova (azione secondaria): le frasi che il replay conosce. */
+const EXAMPLES = [
+  "Domani ho matematica esercizi 315, 321 e 326 pagina 801, mercoledì verifica di fisica sulla dinamica e venerdì " +
+    "interrogazione di storia su Augusto.",
+  "Fisica. Martedì 15 dicembre verifica sui tre principi della dinamica. Ripassare le pagine 125–148. Per gli " +
+    "esercizi 31 e 32 vi comunicherò la scadenza.",
+  "La prof ha spostato la verifica di chimica a giovedì.",
+];
+
+const KEY = "passo.capture";
+const CLOCK_KEY = "passo.captureClock"; // solo prova ed e2e: istante di riferimento per le date relative
+
+interface Stored { captureId: string | null; text: string }
+
+function load(userId: string): Stored {
+  try {
+    return { captureId: null, text: "", ...JSON.parse(sessionStorage.getItem(`${KEY}.${userId}`) ?? "{}") };
+  } catch {
+    return { captureId: null, text: "" };
+  }
+}
+
+function store(userId: string, s: Stored) {
+  sessionStorage.setItem(`${KEY}.${userId}`, JSON.stringify(s));
+}
+
+const FOCUSABLE = "button:not([disabled]), [href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex='-1'])";
+
+/**
+ * «+ Aggiungi» (CR-001): un solo campo, un riepilogo compatto, una conferma. Si apre sopra la schermata corrente
+ * (Oggi, Agenda, Studio, Materiali) senza smontarla: lo studio in corso resta com'era. Testo e proposta restano nel
+ * dispositivo e sul server: chiudere e riaprire non perde nulla.
+ */
+export function CapturePanel({ userId, onClose, onApplied, onDetailed, onAgenda, onToday }: {
+  userId: string;
+  onClose: () => void;
+  onApplied: () => void;
+  onDetailed: () => void;
+  onAgenda: () => void;
+  onToday: () => void;
+}) {
+  const initial = useRef(load(userId));
+  const [text, setText] = useState(initial.current.text);
+  const [captureId, setCaptureId] = useState<string | null>(initial.current.captureId);
+  const [view, setView] = useState<CaptureView | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [announce, setAnnounce] = useState("");
+  const [editing, setEditing] = useState<string | null>(null);
+  const confirmKey = useRef<{ revision: number; key: string } | null>(null);
+  const dialog = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => store(userId, { captureId, text }), [userId, captureId, text]);
+
+  const show = useCallback((v: CaptureView, say?: string) => {
+    setView(v);
+    setCaptureId(v.id);
+    setSelected(new Set(v.selectedIds));
+    if (say) setAnnounce(say);
+  }, []);
+
+  // Ripresa dopo chiusura o ricarica.
+  useEffect(() => {
+    if (!captureId) return;
+    api<CaptureView>(`/v1/captures/${captureId}`).then((v) => {
+      if (v.state === "CANCELLED") {
+        setCaptureId(null);
+        return;
+      }
+      show(v);
+    }).catch(() => setCaptureId(null));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    field.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
+      } else if (e.key === "Tab" && dialog.current) {
+        const els = Array.from(dialog.current.querySelectorAll<HTMLElement>(FOCUSABLE));
+        if (!els.length) return;
+        const first = els[0];
+        const last = els[els.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  async function run(fn: () => Promise<void>) {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await fn();
+    } catch (err) {
+      if (err instanceof ApiError && (err.problem.code === "CAPTURE_STALE" || err.problem.code === "CAPTURE_CLOSED")
+        && captureId) {
+        const v = await api<CaptureView>(`/v1/captures/${captureId}`).catch(() => null);
+        if (v) show(v);
+        setError(err.problem.code === "CAPTURE_STALE"
+          ? "La proposta è cambiata in un'altra scheda: controlla e conferma di nuovo."
+          : "Questa proposta è già chiusa.");
+      } else if (err instanceof ApiError && err.status === 404) {
+        setCaptureId(null);
+        setView(null);
+        setError("Questa proposta non è più disponibile. Il testo è ancora qui: puoi inviarlo di nuovo.");
+      } else {
+        setError("Connessione non riuscita. Il testo è ancora qui: riprova tra poco.");
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const send = () => run(async () => {
+    const t = text.trim();
+    if (!t) {
+      setError("Scrivi prima cosa devi fare.");
+      field.current?.focus();
+      return;
+    }
+    setAnnounce("Sto leggendo il messaggio.");
+    let v: CaptureView;
+    if (view && view.state === "REVIEW") {
+      v = await api<CaptureView>(`/v1/captures/${view.id}/messages`, {
+        method: "POST", body: { revision: view.revision, text: t },
+      });
+    } else {
+      const clock = sessionStorage.getItem(CLOCK_KEY);
+      v = await api<CaptureView>("/v1/captures", { method: "POST", body: clock ? { text: t, referenceAt: clock } : { text: t } });
+    }
+    const last = v.messages[v.messages.length - 1];
+    if (last?.status === "DONE") setText(""); // il testo si svuota solo se è stato letto
+    show(v, last?.status === "DONE" ? headline(v) || "Proposta aggiornata." : "Non sono riuscito a leggere il messaggio.");
+  });
+
+  const retry = () => run(async () => {
+    if (!view) return;
+    const v = await api<CaptureView>(`/v1/captures/${view.id}/retry`, { method: "POST", body: { revision: view.revision } });
+    if (v.messages[v.messages.length - 1]?.status === "DONE") setText("");
+    show(v, headline(v));
+  });
+
+  const saveNote = () => run(async () => {
+    let id = view?.id;
+    if (!id) {
+      const t = text.trim();
+      if (!t) return;
+      const clock = sessionStorage.getItem(CLOCK_KEY);
+      id = (await api<CaptureView>("/v1/captures", { method: "POST", body: clock ? { text: t, referenceAt: clock } : { text: t } })).id;
+    }
+    const v = await api<CaptureView>(`/v1/captures/${id}/note`, { method: "POST" });
+    setText("");
+    show(v, "Salvato come appunto.");
+  });
+
+  const answer = (choice: string) => run(async () => {
+    if (!view?.question) return;
+    const v = await api<CaptureView>(`/v1/captures/${view.id}/answer`, {
+      method: "POST", body: { revision: view.revision, questionId: view.question.id, choice },
+    });
+    show(v, v.question ? v.question.text : "Risposta registrata.");
+  });
+
+  const patch = (it: CaptureItem, body: Record<string, unknown>) => run(async () => {
+    if (!view) return;
+    const v = await api<CaptureView>(`/v1/captures/${view.id}/items/${it.id}`, {
+      method: "PATCH", body: { revision: view.revision, ...body },
+    });
+    setEditing(null);
+    show(v, "Riga corretta.");
+  });
+
+  const confirm = () => run(async () => {
+    if (!view) return;
+    if (confirmKey.current?.revision !== view.revision) confirmKey.current = { revision: view.revision, key: newKey() };
+    const v = await api<CaptureView>(`/v1/captures/${view.id}/confirm`, {
+      method: "POST", idempotencyKey: confirmKey.current.key,
+      body: { revision: view.revision, selectedIds: view.items.filter((i) => selected.has(i.id)).map((i) => i.id) },
+    });
+    show(v, v.outcome ? outcomeText(v.outcome) : "Fatto.");
+    onApplied();
+  });
+
+  const cancel = () => run(async () => {
+    if (view && view.state === "REVIEW") await api<CaptureView>(`/v1/captures/${view.id}/cancel`, { method: "POST" });
+    reset();
+    setAnnounce("Proposta annullata. L'agenda non è cambiata.");
+  });
+
+  function reset() {
+    setView(null);
+    setCaptureId(null);
+    setSelected(new Set());
+    setEditing(null);
+    setError(null);
+    confirmKey.current = null;
+    requestAnimationFrame(() => field.current?.focus());
+  }
+
+  const toggle = (id: string) => setSelected((s) => {
+    const n = new Set(s);
+    if (n.has(id)) n.delete(id);
+    else n.add(id);
+    return n;
+  });
+
+  const last = view?.messages[view.messages.length - 1];
+  const failed = last && (last.status === "FAILED" || last.status === "UNHANDLED") ? last : null;
+  const review = view?.state === "REVIEW";
+  const label = view && review ? confirmLabel(view, selected) : null;
+
+  return (
+    <div className="capture-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="capture-panel" role="dialog" aria-modal="true" aria-labelledby="capture-title" ref={dialog}
+        data-testid="capture-panel">
+        <div className="capture-head">
+          <h2 id="capture-title">Aggiungi</h2>
+          <button type="button" className="secondary small" onClick={onClose}>Chiudi</button>
+        </div>
+        <Announcer message={announce} />
+
+        {view?.state === "APPLIED" && view.outcome && (
+          <div className="capture-done" data-testid="capture-outcome">
+            <p className="capture-big" role="status">{outcomeText(view.outcome)}</p>
+            <div className="actions">
+              <button type="button" className="primary" onClick={() => { reset(); onToday(); }}>Organizza il mio studio</button>
+              <button type="button" className="secondary" onClick={() => { reset(); onAgenda(); }}>Apri agenda</button>
+              <button type="button" className="link-button" onClick={reset}>Aggiungi altro</button>
+            </div>
+          </div>
+        )}
+
+        {view?.state === "NOTE" && (
+          <div className="capture-done">
+            <p className="capture-big" role="status">Salvato come appunto.</p>
+            <p className="hint">Lo trovi in Agenda, sotto Appunti. Non entra nel piano di studio.</p>
+            <div className="actions">
+              <button type="button" className="secondary" onClick={reset}>Aggiungi altro</button>
+            </div>
+          </div>
+        )}
+
+        {review && view && (
+          <section aria-label="Riepilogo" className="capture-review">
+            {view.items.length > 0 && <p className="capture-big" data-testid="capture-headline">{headline(view)}</p>}
+            {view.question && (
+              <div className="capture-question" role="group" aria-labelledby="capture-q" data-testid="capture-question">
+                <p id="capture-q"><strong>{view.question.text}</strong></p>
+                <div className="actions">
+                  {view.question.choices.map((c) => (
+                    <button key={c.id} type="button" className="secondary" disabled={busy} onClick={() => answer(c.id)}>
+                      {c.label}{c.detail && <span className="choice-detail"> · {c.detail}</span>}
+                    </button>
+                  ))}
+                  <button type="button" className="link-button" disabled={busy} onClick={() => answer("LATER")}>
+                    Lo chiarisco dopo
+                  </button>
+                </div>
+                {view.questionsLeft > 0 && <p className="hint">Poi {view.questionsLeft === 1 ? "un'altra domanda" : `altre ${view.questionsLeft} domande`}.</p>}
+              </div>
+            )}
+            <Rows view={view} selected={selected} onToggle={toggle} editing={editing} onEdit={setEditing}
+              onPatch={patch} busy={busy} />
+            {view.notices.map((n) => <p key={n} className="notice">{n}</p>)}
+            {failed && (
+              <div className="issue" role="alert" data-testid="capture-failed">
+                {failed.status === "UNHANDLED"
+                  ? <p>Nell&apos;ambiente di prova capisco solo le frasi di esempio. Il testo non è perso: puoi salvarlo come appunto o usare l&apos;inserimento dettagliato.</p>
+                  : <p>Non sono riuscito a leggere il messaggio{failed.errorCode === "TIMEOUT" ? " in tempo" : ""}. Il testo non è perso.</p>}
+                <div className="actions">
+                  {failed.status === "FAILED" && <button type="button" className="secondary" disabled={busy} onClick={retry}>Riprova</button>}
+                  <button type="button" className="secondary" disabled={busy} onClick={saveNote}>Salva come appunto</button>
+                  <button type="button" className="link-button" onClick={onDetailed}>Inserimento dettagliato</button>
+                </div>
+              </div>
+            )}
+            {view.messages.length > 0 && (
+              <details className="capture-original">
+                <summary>Testo originale</summary>
+                <ol>{view.messages.map((m) => <li key={m.seq}>{m.text}</li>)}</ol>
+              </details>
+            )}
+          </section>
+        )}
+
+        {(!view || review) && (
+          <div className="capture-input">
+            <label htmlFor="capture-text" className="capture-label">
+              {view?.items.length ? "Continua a scrivere o correggi" : "Cosa devi fare per scuola?"}
+            </label>
+            <textarea id="capture-text" ref={field} rows={view?.items.length ? 2 : 4} value={text}
+              aria-describedby="capture-help" onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void send(); } }} />
+            <p id="capture-help" className="hint">
+              {view?.items.length ? "Per esempio: «anzi, storia è giovedì»." : "Scrivi, incolla o detta con il microfono della tastiera, anche più materie insieme."}
+            </p>
+            <div className="actions">
+              <button type="button" className={label ? "secondary" : "primary"} disabled={busy} onClick={send}>
+                {busy ? "Un momento…" : "Invia"}
+              </button>
+              {!view && <button type="button" className="link-button" onClick={onDetailed}>Inserimento dettagliato</button>}
+            </div>
+            {!view && (
+              <details className="capture-examples">
+                <summary>Esempi di prova</summary>
+                <p className="hint">Nell&apos;ambiente di prova l&apos;interpretazione è simulata: funziona con queste frasi.</p>
+                <ul>
+                  {EXAMPLES.map((ex) => (
+                    <li key={ex}><button type="button" className="link-button" onClick={() => { setText(ex); field.current?.focus(); }}>{ex}</button></li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </div>
+        )}
+
+        {error && <p className="error" role="alert">{error}</p>}
+
+        {review && view && view.items.length > 0 && (
+          <div className="capture-confirm">
+            {label && deferredNote(view) && <p className="hint" data-testid="capture-deferred-note">{deferredNote(view)}</p>}
+            <div className="actions">
+              {label
+                ? <button type="button" className="primary" disabled={busy} onClick={confirm} data-testid="capture-confirm">{label}</button>
+                : <button type="button" className="primary" onClick={() => { reset(); onClose(); }}>Chiudi</button>}
+              <button type="button" className="secondary" disabled={busy} onClick={cancel}>Annulla</button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Rows({ view, selected, onToggle, editing, onEdit, onPatch, busy }: {
+  view: CaptureView;
+  selected: Set<string>;
+  onToggle: (id: string) => void;
+  editing: string | null;
+  onEdit: (id: string | null) => void;
+  onPatch: (it: CaptureItem, body: Record<string, unknown>) => void;
+  busy: boolean;
+}) {
+  const ready = view.items.filter((i) => i.state === "READY" && isNew(i));
+  const moves = view.items.filter((i) => i.action === "MOVE" && i.state !== "DUPLICATE");
+  const clarify = view.items.filter(toClarify);
+  const dupes = view.items.filter((i) => i.state === "DUPLICATE");
+  const many = [ready, moves, clarify, dupes].filter((x) => x.length).length > 1;
+  const row = (it: CaptureItem, selectable: boolean) => (
+    <li key={it.id} className={`capture-row state-${it.state.toLowerCase()}`} data-testid="capture-row">
+      <div className="capture-line">
+        {selectable
+          ? <input type="checkbox" id={`sel-${it.id}`} checked={selected.has(it.id)} onChange={() => onToggle(it.id)} />
+          : <span className="capture-dot" aria-hidden="true" />}
+        <label htmlFor={selectable ? `sel-${it.id}` : undefined} className="capture-what">
+          <span className="capture-when">{it.action === "MOVE" ? moveRange(it.target?.due ?? null, it.due) : whenLabel(it.due)}</span>
+          <span className="capture-subject">{it.subject ?? "Materia da chiarire"}</span>
+          <span className="capture-title">{it.title ?? "Attività da chiarire"}{detail(it) && <span className="capture-detail"> · {detail(it)}</span>}</span>
+        </label>
+        {it.state !== "DUPLICATE" && (
+          <button type="button" className="link-button" aria-expanded={editing === it.id}
+            aria-label={`Correggi ${it.subject ?? ""} ${it.title ?? ""}`.trim()}
+            onClick={() => onEdit(editing === it.id ? null : it.id)}>Correggi</button>
+        )}
+      </div>
+      {it.action === "COMPLETE" && <p className="hint">Completa un&apos;attività che era in Da chiarire.</p>}
+      {it.action === "MOVE" && <p className="hint">Prima: {whenLabel(it.target?.due ?? null)} · Dopo: {whenLabel(it.due)}. Il piano non cambia da solo.</p>}
+      {toClarify(it) && it.reasons.length > 0 && <p className="hint">{reasonText(it)}</p>}
+      {it.duplicateOf && <p className="hint">{it.duplicateOf}</p>}
+      {editing === it.id && <RowEditor it={it} busy={busy} onSave={(b) => onPatch(it, b)} onCancel={() => onEdit(null)} />}
+    </li>
+  );
+  return (
+    <>
+      {ready.length > 0 && (
+        <section className="capture-section">
+          {many && <h3>Pronte</h3>}
+          <ul className="capture-rows">{ready.map((it) => row(it, true))}</ul>
+        </section>
+      )}
+      {moves.length > 0 && (
+        <section className="capture-section">
+          <h3>Modifiche all&apos;agenda</h3>
+          <ul className="capture-rows">{moves.map((it) => row(it, it.state === "READY"))}</ul>
+        </section>
+      )}
+      {clarify.length > 0 && (
+        <section className="capture-section">
+          <h3>Da chiarire</h3>
+          <ul className="capture-rows">{clarify.map((it) => row(it, false))}</ul>
+        </section>
+      )}
+      {dupes.length > 0 && (
+        <section className="capture-section">
+          <h3>Già presenti</h3>
+          <ul className="capture-rows">{dupes.map((it) => row(it, false))}</ul>
+        </section>
+      )}
+    </>
+  );
+}
+
+function RowEditor({ it, busy, onSave, onCancel }: {
+  it: CaptureItem;
+  busy: boolean;
+  onSave: (body: Record<string, unknown>) => void;
+  onCancel: () => void;
+}) {
+  const [dueKind, setDueKind] = useState<Due["kind"]>(it.due?.kind ?? "KNOWN");
+  const [date, setDate] = useState(it.due?.kind === "KNOWN" ? it.due.date : "");
+  const [subject, setSubject] = useState(it.subject ?? "");
+  const [title, setTitle] = useState(it.title ?? "");
+  const [kind, setKind] = useState<DraftKind | "">(it.kind ?? "");
+  const move = it.action === "MOVE";
+  function save() {
+    const body: Record<string, unknown> = {};
+    const due: Due | null = dueKind === "KNOWN" ? (date ? { kind: "KNOWN", date } : null) : { kind: dueKind };
+    if (JSON.stringify(due) !== JSON.stringify(it.due ? { kind: it.due.kind, ...(it.due.kind === "KNOWN" ? { date: it.due.date } : {}) } : null) && due) body.due = due;
+    if (!move) {
+      if (subject.trim() && subject.trim() !== it.subject) body.subject = subject.trim();
+      if (title.trim() && title.trim() !== it.title) body.title = title.trim();
+      if (kind && kind !== it.kind) body.kind = kind;
+    }
+    if (Object.keys(body).length) onSave(body);
+    else onCancel();
+  }
+  const id = `ed-${it.id}`;
+  return (
+    <div className="capture-editor" role="group" aria-label="Correggi la riga">
+      <div className="row">
+        <div className="field">
+          <label htmlFor={`${id}-due`}>Scadenza</label>
+          <select id={`${id}-due`} value={dueKind} onChange={(e) => setDueKind(e.target.value as Due["kind"])}>
+            <option value="KNOWN">Data</option>
+            {!move && <option value="UNKNOWN">Da comunicare</option>}
+            {!move && <option value="NONE">Senza scadenza</option>}
+          </select>
+        </div>
+        {dueKind === "KNOWN" && (
+          <div className="field">
+            <label htmlFor={`${id}-date`}>Giorno</label>
+            <input id={`${id}-date`} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          </div>
+        )}
+      </div>
+      {!move && (
+        <div className="row">
+          <div className="field">
+            <label htmlFor={`${id}-subject`}>Materia</label>
+            <input id={`${id}-subject`} value={subject} maxLength={80} onChange={(e) => setSubject(e.target.value)} />
+          </div>
+          <div className="field">
+            <label htmlFor={`${id}-kind`}>Tipo</label>
+            <select id={`${id}-kind`} value={kind} onChange={(e) => setKind(e.target.value as DraftKind)}>
+              <option value="" disabled>Scegli</option>
+              {(Object.keys(KIND_LABEL) as DraftKind[]).map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
+            </select>
+          </div>
+          <div className="field grow">
+            <label htmlFor={`${id}-title`}>Attività</label>
+            <input id={`${id}-title`} value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />
+          </div>
+        </div>
+      )}
+      <div className="actions">
+        <button type="button" className="secondary small" disabled={busy} onClick={save}>Salva correzione</button>
+        <button type="button" className="link-button" onClick={onCancel}>Lascia com&apos;era</button>
+      </div>
+    </div>
+  );
+}

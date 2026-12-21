@@ -140,10 +140,11 @@ function TodayOverview({ plan, studyBlock, resume, busy, onStart }: {
 }
 
 /** Oggi (B12, RF04–RF06): proposta, riordino, conferma esplicita, «Ho finito» e ripianificazione. */
-export function TodayScreen({ profileId, alias, onStudy }: {
+export function TodayScreen({ profileId, alias, onStudy, onAdd }: {
   profileId: string;
   alias?: string;
   onStudy: (ctx: StartContext | null) => void;
+  onAdd: (opener: HTMLElement) => void;
 }) {
   const [day, setDay] = useState(() => sessionStorage.getItem(DAY_KEY) ?? todayIso());
   const [data, setData] = useState<PlanDay | null>(null);
@@ -305,9 +306,13 @@ export function TodayScreen({ profileId, alias, onStudy }: {
           <h1 id="page-title" tabIndex={-1}>Oggi</h1>
           <p className="subtitle">{longDate(day)}</p>
         </div>
-        <div className="field inline day-picker">
-          <label htmlFor="plan-day">Giorno</label>
-          <input id="plan-day" type="date" value={day} onChange={(e) => chooseDay(e.target.value)} />
+        <div className="page-tools">
+          <button type="button" className="primary add-button" aria-haspopup="dialog" data-testid="today-add"
+            onClick={(e) => onAdd(e.currentTarget)}>+ Aggiungi</button>
+          <div className="field inline day-picker">
+            <label htmlFor="plan-day">Giorno</label>
+            <input id="plan-day" type="date" value={day} onChange={(e) => chooseDay(e.target.value)} />
+          </div>
         </div>
       </div>
       <Announcer message={announce} />

@@ -10,7 +10,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import api, errors, extraction, hint
+from . import api, capture, errors, extraction, hint
 
 SNAPSHOT = Path(__file__).resolve().parents[2] / "snapshots" / "contracts.schema.json"
 
@@ -23,6 +23,8 @@ MODELS = {
     "SourcePayload": api.SourcePayload,
     "HintRequest": hint.HintRequest,
     "HintEnvelope": hint.HintEnvelope,
+    "CaptureRequest": capture.CaptureRequest,
+    "CaptureEnvelope": capture.CaptureEnvelope,
     "Problem": errors.Problem,
 }
 

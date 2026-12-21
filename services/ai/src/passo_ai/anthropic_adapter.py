@@ -24,6 +24,13 @@ from typing import Any
 
 import anthropic
 
+from passo_contracts.capture import (
+    CAPTURE_SCHEMA_VERSION,
+    CaptureEnvelope,
+    CaptureMeta,
+    CaptureOutput,
+    CaptureRequest,
+)
 from passo_contracts.errors import ErrorCode
 from passo_contracts.extraction import (
     SCHEMA_VERSION,
@@ -164,7 +171,7 @@ class AnthropicAdapter:
     mode = ExtractMode.LIVE
 
     def __init__(self, client: anthropic.AsyncAnthropic, config: ModelConfig, cap: SpendCap,
-                 allowed_sha256: set[str]) -> None:
+                 allowed_sha256: set[str], *, capture_enabled: bool = False) -> None:
         if not allowed_sha256:
             raise ValueError("catalogo vuoto: nessun file ammesso")
         self.client = client
@@ -175,6 +182,10 @@ class AnthropicAdapter:
         self.calls = 0
         self.hint_calls = 0
         self.formulary_calls = 0
+        self.capture_calls = 0
+        # CR-001: il testo libero dello studente va al fornitore solo se autorizzato a parte (PASSO_AI_CAPTURE_LIVE=1)
+        self.capture_enabled = capture_enabled
+        self._capture_schema = _schema(CaptureOutput)
         self._extract_schema = _extraction_schema()
         self._hint_schema = _schema(HintOutput)
         self._formulary_schema = _schema(FormularyOutput)
@@ -319,3 +330,32 @@ class AnthropicAdapter:
         meta = FormularyMeta(schema_version=FORMULARY_SCHEMA_VERSION, mode=self.mode, latency_ms=latency_ms,
                              usage=usage, model=model, prompt_version=prompts.FORMULARY_VERSION)
         return FormularyEnvelope(output=output, meta=meta)
+
+    async def capture(self, req: CaptureRequest) -> CaptureEnvelope:
+        """Interpretazione del messaggio (CR-001). Spenta finché non è autorizzata: testo libero di una persona,
+        a differenza dei file del catalogo sintetico. Il core risolve date, riferimenti e duplicati."""
+        with self._lock:
+            self.capture_calls += 1
+        if not self.capture_enabled or "capture" not in self.config.operations:
+            log.info("acquisizione dal vivo non autorizzata: nessuna chiamata")
+            raise AdapterError(ErrorCode.CAPTURE_UNHANDLED)
+        op = self.config.operations["capture"]
+        body = {
+            "messaggio": req.text,
+            "inviato_il": req.sent_at.isoformat(),
+            "fuso": req.timezone,
+            "agenda": [c.model_dump(mode="json") for c in req.context],
+            "proposta": [r.model_dump(mode="json") for r in req.rows],
+        }
+        text = json.dumps(body, ensure_ascii=False)
+        est = estimate_input_tokens(text_chars=len(prompts.CAPTURE_SYSTEM) + len(text))
+        payload, usage, latency_ms, model = await self._call(op, prompts.CAPTURE_SYSTEM,
+                                                             [{"type": "text", "text": text}],
+                                                             self._capture_schema, est)
+        try:
+            output = CaptureOutput.model_validate(payload)
+        except ValueError:
+            raise AdapterError(ErrorCode.INVALID_RESPONSE) from None
+        meta = CaptureMeta(schema_version=CAPTURE_SCHEMA_VERSION, mode=self.mode, latency_ms=latency_ms,
+                           usage=usage, model=model, prompt_version=prompts.CAPTURE_VERSION)
+        return CaptureEnvelope(output=output, meta=meta)

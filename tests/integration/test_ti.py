@@ -58,7 +58,15 @@ def build_household(stack: Stack, actor: str) -> dict[str, str]:
     formula = stack.api.post(f"/v1/sessions/{session['id']}/formulary", headers=h,
                              json={"requestId": str(uuid.uuid4())}).json()
     assert formula["entries"], formula
-    return {"session_id": session["id"], "summary_id": summary["id"], "upload_id": upload["id"],
+    # CR-001: una proposta aperta (replay) e un messaggio con il canarino, non interpretato (TI08).
+    cap = stack.api.post("/v1/captures", headers=h, json={
+        "text": "Domani ho matematica esercizi 315, 321 e 326 pagina 801, mercoledì verifica di fisica sulla "
+                "dinamica e venerdì interrogazione di storia su Augusto.",
+        "referenceAt": "2026-12-14T14:30:00+01:00"}).json()
+    assert len(cap["items"]) == 3, cap
+    stack.api.post("/v1/captures", headers=h, json={"text": f"compiti {CANARY}"})
+    return {"capture_id": cap["id"], "item_id": "p1", "question_id": "q1",
+            "session_id": session["id"], "summary_id": summary["id"], "upload_id": upload["id"],
             "request_id": help_["requestId"], "entry_id": formula["entries"][0]["id"],
             "plan_id": plan["id"], "seq": "1", "source_id": exam["sourceId"], "import_id": view["id"], "draft_id": hw["id"],
             "commitment_id": first["commitment"]["id"], "other_id": second["commitment"]["id"],
@@ -87,7 +95,9 @@ def snapshot(stack: Stack) -> list:
                   (SELECT count(*) FROM lab.ai_usage),
                   (SELECT json_agg(t ORDER BY t.id) FROM (SELECT id, pin_hash, pin_failures FROM app.student_profile) t),
                   (SELECT json_agg(t ORDER BY t.id) FROM (SELECT id, status, version FROM app.formulary_entry) t),
-                  (SELECT count(*) FROM app.formulary)"""
+                  (SELECT count(*) FROM app.formulary),
+                  (SELECT json_agg(t ORDER BY t.id) FROM (SELECT id, state, revision, items FROM ingest.capture) t),
+                  (SELECT count(*) FROM ingest.capture_message)"""
     return list(owner_query(stack.owner_dsn, q)[0])
 
 
@@ -145,6 +155,16 @@ CALLS: list[tuple[str, str, dict | None, dict[str, str]]] = [
     ("POST", "/v1/sessions/{session_id}/formulary", {"requestId": "{request_id}"}, {}),
     ("GET", "/v1/sessions/{session_id}/formulary", None, {}),
     ("PATCH", "/v1/formulary/entries/{entry_id}", {"status": "APPROVED"}, {"If-Match": "1"}),
+    ("GET", "/v1/captures/{capture_id}", None, {}),
+    ("POST", "/v1/captures/{capture_id}/messages", {"revision": 2, "text": "Anzi, storia è giovedì"}, {}),
+    ("POST", "/v1/captures/{capture_id}/retry", {"revision": 2}, {}),
+    ("PATCH", "/v1/captures/{capture_id}/items/{item_id}", {"revision": 2, "title": "x"}, {}),
+    ("POST", "/v1/captures/{capture_id}/answer", {"revision": 2, "questionId": "{question_id}", "choice": "LATER"},
+     {}),
+    ("POST", "/v1/captures/{capture_id}/confirm", {"revision": 2, "selectedIds": ["p1"]}, {}),
+    ("POST", "/v1/captures/{capture_id}/cancel", None, {}),
+    ("POST", "/v1/captures/{capture_id}/note", None, {}),
+    ("DELETE", "/v1/captures/{capture_id}", None, {}),
 ]
 # Percorsi con un token firmato dal core al posto della sessione (TI05): provati in test_sources.py.
 TOKEN_SCOPED = {"/v1/files/{token}", "/v1/uploads/{token}"}
@@ -186,7 +206,8 @@ def test_ti01_ti02_ti05_cross_household_access_is_404_and_changes_nothing(stack:
     assert snapshot(stack) == before
 
     # Liste: la famiglia 2 non vede nulla della famiglia 1.
-    for path in ("/v1/drafts", "/v1/commitments", "/v1/conflicts", "/v1/trials", "/v1/sources"):
+    for path in ("/v1/drafts", "/v1/commitments", "/v1/conflicts", "/v1/trials", "/v1/sources",
+                 "/v1/captures?state=NOTE", "/v1/captures?state=APPLIED"):
         assert stack.api.get(path, headers=h_bianchi).json() == [], path
     # TI03: una sessione non si avvia su un profilo di un'altra famiglia.
     r = stack.api.post("/v1/sessions", headers={**h_bianchi, "Idempotency-Key": new_key()},
