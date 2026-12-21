@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import type { APIRequestContext, Page } from "@playwright/test";
+import { type APIRequestContext, expect, type Page } from "@playwright/test";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..", "..", "..");
@@ -51,7 +51,8 @@ export async function fresh(page: Page, actor = "profilo-a"): Promise<void> {
 export async function openDetailed(page: Page): Promise<void> {
   await page.getByTestId("nav-add").click();
   await page.getByRole("dialog", { name: "Aggiungi" }).getByRole("button", { name: "Inserimento dettagliato" }).click();
-  await page.getByRole("button", { name: "Apri esempio" }).waitFor();
+  // Visibile non basta: il pulsante resta disattivato finché il catalogo degli esempi non è arrivato.
+  await expect(page.getByRole("button", { name: "Apri esempio" })).toBeEnabled();
 }
 
 export async function token(request: APIRequestContext, actor = "profilo-a"): Promise<Record<string, string>> {

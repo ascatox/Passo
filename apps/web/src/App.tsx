@@ -187,7 +187,9 @@ export function App() {
     </p>
   );
 
-  if (!me) {
+  // Senza sessione (anche nell'istante in cui si esce, prima che «me» sia azzerato) niente barra laterale:
+  // la schermata di accesso deve restare la stessa istanza, o i campi appena compilati si svuotano.
+  if (!session || !me) {
     return (
       <>
         <a className="skip" href="#page-title">Vai al contenuto</a>

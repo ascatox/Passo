@@ -3,6 +3,7 @@ import { api, ApiError } from "../api/client";
 import type { AvailabilitySlot, AvailabilityView, StudentProfile, TextSize } from "../api/types";
 import { WEEKDAYS } from "../lib/italian";
 import { PinSettings } from "./PinSettings";
+import { type ThemePref, setThemePref, themePref } from "../lib/theme";
 
 const TEXT_SIZES: [TextSize, string][] = [["NORMAL", "Normale"], ["LARGE", "Grande"], ["XLARGE", "Molto grande"]];
 
@@ -208,7 +209,34 @@ export function ProfileScreen({ profile, onSaved }: { profile: StudentProfile; o
         {availMsg && <p className={availMsg.ok ? "notice" : "error"} role="status">{availMsg.text}</p>}
       </section>
 
+      <AppearanceSettings />
       <PinSettings profile={profile} onSaved={onSaved} />
     </main>
+  );
+}
+
+const THEMES: [ThemePref, string][] = [["auto", "Automatico (come l'iPad)"], ["light", "Chiaro"], ["dark", "Scuro"]];
+
+/** Aspetto (tema): vale per questo dispositivo e si applica subito, senza salvare. */
+function AppearanceSettings() {
+  const [theme, setTheme] = useState<ThemePref>(() => themePref());
+  return (
+    <section className="card" aria-labelledby="appearance-title">
+      <h2 id="appearance-title">Aspetto</h2>
+      <fieldset className="field">
+        <legend>Tema</legend>
+        {THEMES.map(([value, label]) => (
+          <label key={value} className="radio">
+            <input type="radio" name="p-theme" value={value} checked={theme === value}
+              onChange={() => {
+                setTheme(value);
+                setThemePref(value);
+              }} />
+            {label}
+          </label>
+        ))}
+      </fieldset>
+      <p className="hint">Vale solo su questo dispositivo e si applica subito.</p>
+    </section>
   );
 }
