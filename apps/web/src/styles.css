@@ -489,3 +489,8 @@ main.agenda .page-head { display: flex; flex-wrap: wrap; align-items: center; ju
   .capture-what { grid-template-columns: 1fr; }
 }
 .capture-detail { color: var(--muted); font-size: 0.92rem; }
+
+/* Piano UX I2: scheda della situazione in Oggi (nessun compito, solo bozze, compiti confermati, sessione aperta). */
+main.today > .now-card { margin: 0 0 1.25rem; }
+.now-card .start-cta { align-self: flex-start; min-height: 52px; padding: 0 1.75rem; font-size: 1.1rem; }
+.now-card.calm .hint { margin: 0; }

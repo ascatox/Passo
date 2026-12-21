@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../api/client";
-import type { PlanBlock, PlanCandidate, PlanDay, PlanItemInput, PlanView, SessionView } from "../api/types";
+import type { Agenda, PlanBlock, PlanCandidate, PlanDay, PlanItemInput, PlanView, SessionView } from "../api/types";
 import { newKey } from "../lib/ids";
 import { dueSentence, KIND_LABEL, longDate } from "../lib/italian";
 import {
@@ -143,9 +143,64 @@ function TodayOverview({ plan, studyBlock, resume, busy, onStart }: {
   );
 }
 
+/** Piano UX I2: senza piano, Oggi dice in quale delle tre situazioni si è e offre una sola azione. */
+function StartCard({ data, drafts, openSession, busy, onAdd, onAgenda, onResume }: {
+  data: PlanDay;
+  drafts: number;
+  openSession: SessionView | null;
+  busy: boolean;
+  onAdd: (opener: HTMLElement) => void;
+  onAgenda: () => void;
+  onResume: () => void;
+}) {
+  if (openSession) {
+    return (
+      <section className="now-card" aria-labelledby="start-title" data-testid="today-state" data-state="session">
+        <p className="now-kicker">Stavi facendo</p>
+        <h2 className="now-subject" id="start-title">{openSession.blockLabel ?? "Un esercizio"}</h2>
+        <button type="button" className="now-start" disabled={busy} onClick={onResume}>Riprendi</button>
+      </section>
+    );
+  }
+  if (data.candidates.length > 0) {
+    const n = data.candidates.length;
+    return (
+      <section className="now-card calm" aria-labelledby="start-title" data-testid="today-state" data-state="tasks">
+        <p className="now-kicker">Per oggi</p>
+        <h2 className="now-subject" id="start-title">{n === 1 ? "Hai 1 compito da organizzare." : `Hai ${n} compiti da organizzare.`}</h2>
+        <button type="button" className="primary start-cta" onClick={() => document.getElementById("form-title")?.focus()}>
+          Vai al piano
+        </button>
+      </section>
+    );
+  }
+  if (drafts > 0) {
+    return (
+      <section className="now-card calm" aria-labelledby="start-title" data-testid="today-state" data-state="drafts">
+        <p className="now-kicker">Per oggi</p>
+        <h2 className="now-subject" id="start-title">
+          {drafts === 1 ? "1 bozza aspetta che la controlli." : `${drafts} bozze aspettano che le controlli.`}
+        </h2>
+        <p className="hint">Finché non le confermi non entrano nel piano.</p>
+        <button type="button" className="primary start-cta" onClick={onAgenda}>Controlla le bozze ({drafts})</button>
+      </section>
+    );
+  }
+  return (
+    <section className="now-card calm" aria-labelledby="start-title" data-testid="today-state" data-state="empty">
+      <p className="now-kicker">Per iniziare</p>
+      <h2 className="now-subject" id="start-title">Ancora nessun compito.</h2>
+      <p className="hint">Scrivi cosa devi fare per scuola, anche più materie insieme: Passo prepara le attività.</p>
+      <button type="button" className="primary start-cta" aria-haspopup="dialog" data-testid="start-add"
+        onClick={(e) => onAdd(e.currentTarget)}>Aggiungi i compiti</button>
+    </section>
+  );
+}
+
 /** Oggi (B12, RF04–RF06): proposta, riordino, conferma esplicita, «Ho finito» e ripianificazione. */
-export function TodayScreen({ userId, profileId, alias, onStudy, onAdd }: {
+export function TodayScreen({ userId, profileId, alias, onStudy, onAdd, onAgenda }: {
   userId: string;
+  onAgenda: () => void;
   profileId: string;
   alias?: string;
   onStudy: (ctx: StartContext | null) => void;
@@ -163,6 +218,8 @@ export function TodayScreen({ userId, profileId, alias, onStudy, onAdd }: {
   const [doneAt, setDoneAt] = useState("");
   const [replanAt, setReplanAt] = useState(() => nowHHMM());
   const [openSession, setOpenSession] = useState<SessionView | null>(null);
+  const [drafts, setDrafts] = useState(0);
+  const [failed, setFailed] = useState(false);
   // I1: scelte del piano in preparazione conservate per utente, profilo e giorno (lib/planDraft.ts).
   const [dirty, setDirty] = useState(false);
   const [restored, setRestored] = useState<string | null>(null);
@@ -175,13 +232,16 @@ export function TodayScreen({ userId, profileId, alias, onStudy, onAdd }: {
   const load = useCallback(async () => {
     try {
       // In parallelo: una richiesta in più in fila lascerebbe i pulsanti disattivati più a lungo dopo ogni azione.
-      const [d, open] = await Promise.all([
+      const [d, open, agenda] = await Promise.all([
         api<PlanDay>(`/v1/profiles/${profileId}/plans/${day}`),
         api<SessionView[]>(`/v1/profiles/${profileId}/sessions?open=true`).catch(() => [] as SessionView[]),
+        api<Agenda>("/v1/agenda").catch(() => null),
       ]);
       if (d.day !== currentDay.current) return; // risposta di un giorno già cambiato: arriva tardi, si ignora
       setData(d);
+      setFailed(false);
       setOpenSession(open[0] ?? null);
+      if (agenda) setDrafts(agenda.toClarify.length + agenda.toConfirm.length);
       const known = new Map<string, PlanItemInput>(
         [...(d.active?.items ?? []), ...(d.proposal?.items ?? [])].map((i) => [i.commitmentId, i]));
       const fallback = (c: PlanCandidate) => defaultChoice(c, known.get(c.commitmentId));
@@ -202,7 +262,10 @@ export function TodayScreen({ userId, profileId, alias, onStudy, onAdd }: {
         setChoices((prev) => Object.fromEntries(d.candidates.map((c) => [c.commitmentId, prev[c.commitmentId] ?? fallback(c)])));
       }
     } catch (err) {
-      if (day === currentDay.current) setMessage(errorText(err));
+      if (day === currentDay.current) {
+        setMessage(errorText(err));
+        setFailed(true);
+      }
     }
   }, [userId, profileId, day]);
 
@@ -348,7 +411,8 @@ export function TodayScreen({ userId, profileId, alias, onStudy, onAdd }: {
   const studySeq = !active || (openSession && !resumeHere) ? null : resumeHere ? openSession!.blockSeq
     : active.blocks.find((b) => b.type === "WORK" && (b.state === "PENDING" || b.state === "IN_PROGRESS"))?.seq ?? null;
   const studyBlock = studySeq === null ? null : active?.blocks.find((b) => b.seq === studySeq) ?? null;
-  const showForm = !!data && !proposal && (!active || editing);
+  // Senza compiti confermati non c'è un modulo vuoto da compilare: c'è la scheda della situazione (I2).
+  const showForm = !!data && !proposal && (!active || editing) && (data.candidates.length > 0 || pinned.length > 0);
   const orderIds = proposal && proposal.kind === "DAY"
     ? itemOrder(proposal.blocks, proposal.items.map((i) => i.commitmentId)) : [];
 
@@ -371,6 +435,17 @@ export function TodayScreen({ userId, profileId, alias, onStudy, onAdd }: {
       </div>
       <Announcer message={announce} />
       {message && <p className="notice" role="alert">{message}</p>}
+
+      {!data && !failed && <p className="hint" role="status" data-testid="today-loading">Carico la giornata…</p>}
+      {!data && failed && (
+        <button type="button" className="secondary" data-testid="today-retry" onClick={() => { setMessage(null); void load(); }}>
+          Riprova
+        </button>
+      )}
+      {data && !active && !proposal && (
+        <StartCard data={data} drafts={drafts} openSession={openSession} busy={busy} onAdd={onAdd} onAgenda={onAgenda}
+          onResume={() => onStudy(null)} />
+      )}
 
       {active && !proposal && <TodayOverview plan={active} studyBlock={studyBlock} resume={resumeHere} busy={busy}
         onStart={(b) => onStudy(resumeHere ? null : { planId: active.id, blockSeq: b.seq, label: b.label ?? "Attività",

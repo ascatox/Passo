@@ -7,8 +7,8 @@ iterazione aggiunge qui prove, limiti e la prossima.
 |---|---|---|
 | CR-001, prima consegna (parte di I2, anticipata su richiesta del 21/12) | consegnata | [Rapporto_CR-001.md](Rapporto_CR-001.md) |
 | I1 · Posso interrompermi senza perdere le scelte | consegnata (21/12) | sezione I1 qui sotto |
-| I2 · Dalla prima apertura ai primi compiti | prossima; da completare: i tre stati di Oggi (nessun compito, solo bozze, compiti confermati) e UX04 | — |
-| I3 · Accetto un piano senza compilare un modulo | da fare | — |
+| I2 · Dalla prima apertura ai primi compiti | consegnata (21/12) | sezione I2 qui sotto e CR-001 |
+| I3 · Accetto un piano senza compilare un modulo | prossima | — |
 | I4 · Inizia apre il lavoro giusto | da fare | — |
 | I5 · Se salto un compito so come recuperarlo | da fare | — |
 | I6 · Acquisizione da fonti diverse (CR-001, seconda consegna) | da fare: allegati, dettatura, AT04 con screenshot, AT06, AT07, AT14 | — |
@@ -56,4 +56,40 @@ valori proposti (Fisica 25). UX01 fallisce sulla versione precedente di `TodaySc
 per questa iterazione. La versione nel test UX02 è simulata intercettando la risposta; il cambio reale di versione è
 provato in pytest. Non provato su Safari fisico né WebKit locale.
 
-Prossima iterazione: **I2** (i tre stati di Oggi e UX04).
+Prossima iterazione: I2 (fatta, sotto).
+
+## I2 · Dalla prima apertura ai primi compiti (21/12/2026)
+
+La parte CR-001 (pannello, campo unico, riepilogo, AT01–03, AT13, AT09, AT12, AT11, AT16, ricarica, nessun piano
+attivato) è nella prima consegna CR-001. Qui il resto: Oggi senza piano distingue le situazioni.
+
+**Problema riprodotto.** Con agenda vuota Oggi mostrava «Prepara il piano» con «Nessuna attività da pianificare.
+Conferma prima qualcosa in Agenda.», cioè invitava a confermare qualcosa che non c'era; con solo bozze diceva la
+stessa cosa senza dire quante; durante il caricamento o dopo un errore la pagina restava vuota come un'agenda vuota.
+
+**Cosa cambia** (`components/TodayScreen.tsx`, scheda `StartCard`, una sola azione principale):
+
+| Situazione | Testo | Azione |
+|---|---|---|
+| Nessun compito e nessuna bozza | «Ancora nessun compito.» | «Aggiungi i compiti» apre il pannello con il campo a fuoco |
+| Solo bozze | «2 bozze aspettano che le controlli.» | «Controlla le bozze (2)» apre Agenda |
+| Compiti confermati | «Hai 3 compiti da organizzare.» | «Vai al piano» porta al modulo (I3 lo sostituirà con un piano pronto) |
+| Sessione aperta senza piano attivo | «Stavi facendo …» | «Riprendi» |
+
+Le bozze si contano da `GET /v1/agenda` (da chiarire + da confermare), nessuna API nuova. Il modulo del piano non
+compare più senza compiti. Durante il caricamento c'è «Carico la giornata…»; dopo un errore l'avviso e «Riprova», mai la
+scheda «Ancora nessun compito». Nessun comando per funzioni future.
+
+**Prove** (Chromium 1024×768, stack locale, dati sintetici).
+
+| Prova | Esito | Evidenza |
+|---|---|---|
+| UX04: primo accesso, un tocco su «Aggiungi i compiti», campo a fuoco; Esc riporta il focus; axe | ✓ | `e2e/ux-i2-oggi.spec.ts`, `ux04-oggi-vuoto.png` |
+| Solo bozze → Agenda; una confermata → «Vai al piano» mette a fuoco il modulo; axe | ✓ | stesso file, `ux-i2-bozze.png`, `ux-i2-compiti.png` |
+| Errore di rete sul piano: avviso, niente stato vuoto, «Riprova» recupera | ✓ | stesso file |
+| Regressione: vitest 47, Playwright Chromium 40 + 1 saltato | ✓ | locale |
+
+**Limiti.** Lo stato «sessione aperta» si vede solo senza piano attivo (con un piano attivo resta la scheda «Ora tocca
+a»). Il conteggio delle bozze è della famiglia, non del solo profilo, come in Agenda.
+
+Prossima iterazione: **I3** (accettare un piano senza compilare un modulo).
