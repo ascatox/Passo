@@ -50,10 +50,22 @@ const REASON: Record<string, string> = {
   PAST_DATE: "La data è già passata",
   DATE_MISMATCH: "Giorno e data non coincidono",
   SIMILAR: "Forse è già in agenda",
+  DATE_CONFLICT: "Due date diverse per la stessa verifica",
 };
 
 export function reasonText(it: CaptureItem): string {
   return it.reasons.map((r) => REASON[r] ?? r).join(" · ");
+}
+
+/** Modifica a un impegno già in agenda (spostamento o pagine collegate): mai selezionata da sola. */
+export function isChange(it: CaptureItem): boolean {
+  return it.action === "MOVE" || it.action === "LINK";
+}
+
+/** «pp. 125–148» */
+export function pagesText(p: { from: number; to: number } | null | undefined): string {
+  if (!p) return "nessuna pagina";
+  return p.from === p.to ? `pag. ${p.from}` : `pp. ${p.from}–${p.to}`;
 }
 
 export function isNew(it: CaptureItem): boolean {
@@ -76,11 +88,18 @@ export function confirmLabel(view: CaptureView, selected: Set<string>): string |
   const chosen = view.items.filter((i) => selected.has(i.id) && i.state === "READY");
   const adds = chosen.filter(isNew);
   const moves = chosen.filter((i) => i.action === "MOVE");
-  if (adds.length && moves.length) return `Aggiungi ${adds.length} e sposta ${moves.length}`;
+  const links = chosen.filter((i) => i.action === "LINK");
+  const parts: string[] = [];
+  if (adds.length) parts.push(`Aggiungi ${adds.length}`);
+  if (moves.length) parts.push(`sposta ${moves.length}`);
+  if (links.length) parts.push(`collega ${links.length}`);
+  if (parts.length > 1) return parts.join(" e ").replace(/^./, (c) => c.toUpperCase());
   if (adds.length === 1) return `Aggiungi ${nounFor(adds[0])}`;
   if (adds.length > 1) return `Conferma e aggiungi ${adds.length} attività`;
   if (moves.length === 1) return "Conferma spostamento";
   if (moves.length > 1) return `Sposta ${moves.length} impegni`;
+  if (links.length === 1) return "Collega le pagine";
+  if (links.length > 1) return `Collega ${links.length} gruppi di pagine`;
   if (view.items.some(toClarify)) return "Conserva per dopo";
   return null;
 }
@@ -89,9 +108,11 @@ export function confirmLabel(view: CaptureView, selected: Set<string>): string |
 export function headline(view: CaptureView): string {
   const ready = view.items.filter((i) => i.state === "READY" && isNew(i)).length;
   const moves = view.items.filter((i) => i.state === "READY" && i.action === "MOVE").length;
-  const total = view.items.filter((i) => i.state !== "DUPLICATE" && i.action !== "MOVE").length;
+  const links = view.items.filter((i) => i.state === "READY" && i.action === "LINK").length;
+  const total = view.items.filter((i) => i.state !== "DUPLICATE" && !isChange(i)).length;
   if (!view.items.length) return "";
   if (view.items.every((i) => i.state === "DUPLICATE")) return "È già tutto in agenda.";
+  if (links && !moves && !total) return "Sono pagine di studio, non compiti: le collego alla verifica?";
   if (moves && !total) return moves === 1 ? "Ecco lo spostamento. Lo confermo?" : "Ecco gli spostamenti.";
   if (ready === total && ready > 0) {
     return ready === 1 ? "Ho trovato un'attività. La aggiungo all'agenda?"
@@ -114,6 +135,7 @@ export function outcomeText(o: CaptureOutcome): string {
   const added = o.created + o.completed;
   if (added) out.push(added === 1 ? "1 attività aggiunta" : `${added} attività aggiunte`);
   if (o.moved) out.push(o.moved === 1 ? "1 impegno spostato" : `${o.moved} impegni spostati`);
+  if (o.linked) out.push(o.linked === 1 ? "pagine collegate a 1 verifica" : `pagine collegate a ${o.linked} verifiche`);
   if (o.duplicates) out.push(o.duplicates === 1 ? "1 già presente" : `${o.duplicates} già presenti`);
   if (o.deferred) out.push(`${o.deferred} da chiarire`);
   return out.join(" · ") || "Nessuna modifica all'agenda";

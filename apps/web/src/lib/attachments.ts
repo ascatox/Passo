@@ -122,7 +122,7 @@ export function isRejection(x: Attachment | Rejection): x is Rejection {
 }
 
 /** Dettatura del browser, dove c'è (Safari su iPad, Chrome). */
-export interface Dictation { start(): void; stop(): void; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null; onend: (() => void) | null; onerror: (() => void) | null; lang: string; continuous: boolean; interimResults: boolean }
+export interface Dictation { start(): void; stop(): void; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null; onend: (() => void) | null; onerror: ((e: { error?: string }) => void) | null; lang: string; continuous: boolean; interimResults: boolean }
 
 export function dictationSupported(): (new () => Dictation) | null {
   const w = window as unknown as { SpeechRecognition?: new () => Dictation; webkitSpeechRecognition?: new () => Dictation };

@@ -185,7 +185,7 @@
                 }
               ],
               "default": null,
-              "description": "CORRECT, COMPLETE, MOVE: come viene indicato"
+              "description": "CORRECT, COMPLETE, MOVE, LINK: come viene indicato"
             },
             "op": {
               "$ref": "#/$defs/OpKind"
@@ -277,7 +277,7 @@
                 }
               ],
               "default": null,
-              "description": "COMPLETE e MOVE: elemento dell'agenda, se il riferimento è certo",
+              "description": "COMPLETE, MOVE e LINK: elemento dell'agenda, se il riferimento è certo",
               "title": "Target"
             },
             "title": {
@@ -363,7 +363,8 @@
             "CREATE",
             "CORRECT",
             "COMPLETE",
-            "MOVE"
+            "MOVE",
+            "LINK"
           ],
           "title": "OpKind",
           "type": "string"

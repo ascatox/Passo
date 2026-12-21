@@ -55,3 +55,18 @@ describe("pannello Aggiungi", () => {
       .toBe("3 attività aggiunte · 1 impegno spostato · 2 già presenti · 1 da chiarire");
   });
 });
+
+describe("I6 · collegamento di pagine e conflitti", () => {
+  it("il pulsante dice anche i collegamenti", () => {
+    const link = item({ id: "p2", action: "LINK", kind: "EXAM", pages: { from: 125, to: 148 }, selected: true });
+    const v = view([item({ id: "p1" }), link]);
+    expect(confirmLabel(v, new Set(["p1", "p2"]))).toBe("Aggiungi 1 e collega 1");
+    expect(confirmLabel(v, new Set(["p2"]))).toBe("Collega le pagine");
+    expect(headline(view([{ ...link, selected: false }]))).toBe("Sono pagine di studio, non compiti: le collego alla verifica?");
+  });
+
+  it("l'esito dice le pagine collegate", () => {
+    expect(outcomeText({ created: 0, completed: 0, moved: 0, linked: 1, duplicates: 0, deferred: 0, commitmentIds: [] }))
+      .toBe("pagine collegate a 1 verifica");
+  });
+});

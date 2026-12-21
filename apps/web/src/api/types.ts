@@ -582,7 +582,7 @@ export interface FormularyView {
 // --- Acquisizione in linguaggio naturale (CR-001) ---------------------------------
 
 export type CaptureState = "REVIEW" | "APPLIED" | "CANCELLED" | "NOTE";
-export type CaptureAction = "CREATE" | "COMPLETE" | "MOVE";
+export type CaptureAction = "CREATE" | "COMPLETE" | "MOVE" | "LINK";
 export type CaptureItemState = "READY" | "NEEDS_CLARIFICATION" | "QUESTION" | "DUPLICATE";
 
 export interface CaptureTarget {
@@ -593,6 +593,8 @@ export interface CaptureTarget {
   subject: string | null;
   title: string | null;
   due: Due | null;
+  /** LINK: pagine già indicate sulla verifica, prima del collegamento. */
+  pages?: PageRange | null;
 }
 
 export interface CaptureItem {
@@ -621,7 +623,7 @@ export interface CaptureQuestion {
   id: string;
   itemId: string | null;
   kind: "MOVE_TARGET" | "MOVE_CREATE" | "CORRECTION_TARGET" | "COMPLETE_TARGET" | "PAST_DATE" | "DATE_MISMATCH" |
-    "SIMILAR";
+    "SIMILAR" | "LINK_TARGET" | "DATE_CONFLICT";
   text: string;
   choices: CaptureChoice[];
 }
@@ -648,6 +650,8 @@ export interface CaptureOutcome {
   created: number;
   completed: number;
   moved: number;
+  /** Verifiche a cui sono state collegate pagine di studio. */
+  linked?: number;
   duplicates: number;
   deferred: number;
   commitmentIds: string[];

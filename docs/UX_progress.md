@@ -12,7 +12,7 @@ iterazione aggiunge qui prove, limiti e la prossima.
 | CR-002 I3.2–I3.5 · Acquisizione reale (P0, anticipata il 21/12) | consegnata (21/12, PR 23) | sezioni CR-002 qui sotto |
 | I4 · Inizia apre il lavoro giusto | consegnata (21/12) | sezione I4 qui sotto |
 | I5 · Se salto un compito so come recuperarlo | consegnata (21/12) | sezione I5 qui sotto |
-| I6 · Acquisizione da fonti diverse (CR-001, seconda consegna) | prossima: allegati, dettatura, AT04 con screenshot, AT06, AT07, AT14 | — |
+| I6 · Acquisizione da fonti diverse (CR-001, seconda consegna) | consegnata (21/12) | sezione I6 qui sotto |
 
 ## CR-001 · prima consegna (21/12/2026)
 
@@ -354,3 +354,40 @@ usa l'ora del campo «Ripianifica dalle» (all'apertura l'ora attuale arrotondat
 torna mai da solo nel piano di un altro giorno: lo propone il lavoro residuo, come prima.
 
 Prossima iterazione: **I6** (CR-001 seconda consegna).
+
+## I6 · Acquisizione da fonti diverse (21/12/2026)
+
+Riconciliata con CR-002: allegati (foto, screenshot, PDF, appunti), dettatura e doppioni sono già in I3.4/I3.5. I6
+aggiunge i casi che mancavano.
+
+**Cosa cambia.**
+- AT07 · pagine di studio. Se la fonte contiene pagine da studiare per una verifica già in agenda, il modello propone
+  l'operazione `LINK` (prompt `capture@4`): Passo mostra in «Modifiche all'agenda» «Collega pp. 125–148 a Chimica ·
+  verifica, giovedì 17 dicembre» con prima/dopo. È un'azione esplicita: non è mai preselezionata, non crea attività e
+  il file non viene conservato. Con più verifiche possibili Passo chiede quale (`LINK_TARGET`); senza verifica in
+  agenda non crea nulla e lo dice («Sembrano pagine di studio, non compiti…»). La conferma aggiorna solo le pagine
+  della verifica, con controllo di versione.
+- AT06 · due date per la stessa verifica (nell'agenda o nella stessa proposta): la riga resta bloccata finché non si
+  sceglie «tieni la data in agenda», «usa la nuova» (diventa uno spostamento esplicito) o «sono due verifiche»; le
+  righe certe dello stesso messaggio si salvano comunque.
+- AT14 · dettatura: il testo dettato resta modificabile prima dell'invio e può partire insieme a un allegato; se il
+  microfono non è permesso Passo lo dice e il campo resta utilizzabile.
+- Esito: «pagine collegate a 1 verifica».
+
+**Prove.**
+
+| Prova | Esito | Evidenza |
+|---|---|---|
+| AT07 anteprima, Annulla senza scritture, conferma aggiorna solo le pagine | ✓ | `test_at07_study_pages_link_preview_then_cancel_or_confirm` |
+| AT07 pagine senza verifica: nessuna attività | ✓ | `test_at07_pages_without_exam_create_nothing` |
+| AT06 data diversa dall'agenda; compito certo salvato comunque | ✓ | `test_at06_two_dates_same_exam_conflict_certain_task_saved` |
+| AT06 due fonti nello stesso messaggio | ✓ | `test_at06_two_sources_in_one_message_ask_which_date` |
+| AT14 dettatura correggibile + testo e allegato in un invio; permesso negato; AT07 nel pannello (non selezionato, Annulla) | ✓ | `e2e/ux-i6-fonti.spec.ts` (fornitore e dettatura simulati), `i6-collega-pagine.png` |
+| AT04, AT05, AT09, AT12, AT15 | ✓ | già coperte da I3.4/I3.5 e CR-001 |
+| Regressione: pytest completo, vitest 62, Playwright Chromium 67 (1 saltata) | ✓ | locale; B12 T03 fallita una volta per tempo scaduto, passa da sola |
+
+**Limiti.** Dettatura e fotocamera non provate su un dispositivo vero (solo simulate). Il collegamento usa le pagine
+lette dal modello: la qualità su foto reali non è stata misurata (nessuna chiamata a pagamento senza autorizzazione).
+
+Piano UX I1–I6 completato.
+

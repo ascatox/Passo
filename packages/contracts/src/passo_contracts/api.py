@@ -1128,6 +1128,7 @@ class CaptureAction(StrEnum):
     CREATE = "CREATE"
     COMPLETE = "COMPLETE"
     MOVE = "MOVE"
+    LINK = "LINK"
 
 
 class CaptureItemState(StrEnum):
@@ -1147,6 +1148,7 @@ class CaptureTarget(ApiModel):
     subject: str | None = None
     title: str | None = None
     due: Due | None = None
+    pages: PageRange | None = Field(default=None, description="LINK: pagine già indicate sulla verifica, prima")
 
 
 class CaptureItem(ApiModel):
@@ -1179,7 +1181,8 @@ class CaptureQuestion(ApiModel):
     id: str
     item_id: str | None = None
     kind: Literal["MOVE_TARGET", "MOVE_CREATE", "CORRECTION_TARGET", "COMPLETE_TARGET", "PAST_DATE",
-                  "DATE_MISMATCH", "SIMILAR"]
+                  "DATE_MISMATCH", "SIMILAR", "LINK_TARGET",
+                  "DATE_CONFLICT"]
     text: str
     choices: list[CaptureChoice]
 
@@ -1207,6 +1210,7 @@ class CaptureOutcome(ApiModel):
     created: int
     completed: int
     moved: int
+    linked: int = Field(default=0, description="Verifiche a cui sono state collegate pagine di studio")
     duplicates: int
     deferred: int
     commitment_ids: list[UUID]

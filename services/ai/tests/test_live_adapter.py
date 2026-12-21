@@ -296,7 +296,7 @@ def test_capture_live_validates_typed_ops(tmp_path):
     a, client, _ = adapter(tmp_path, message(ops))
     a.capture_enabled = True
     res = run(a.capture(capture_req()))
-    assert res.output.ops[0].when.days == 1 and res.meta.prompt_version == "capture@3"
+    assert res.output.ops[0].when.days == 1 and res.meta.prompt_version == "capture@4"
     sent = (client.beta.messages.calls or client.messages.calls)[0]
     assert "domani interrogazione di inglese" in sent["messages"][0]["content"][-1]["text"]
     bad = {"ops": [{**ops["ops"][0], "op": "DELETE"}]}  # le cancellazioni non esistono nel contratto
