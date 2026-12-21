@@ -46,6 +46,8 @@ services:
         value: passo-core
       - key: PASSO_ENV
         value: staging
+      - key: PASSO_DEMO               # CR-002: lo staging resta la demo con esempi sintetici
+        value: "1"
       - key: PASSO_CORE_HOST
         value: 0.0.0.0
       - key: PASSO_AI_HOST_PRIVATE

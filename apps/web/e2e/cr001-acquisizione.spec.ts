@@ -26,7 +26,7 @@ const panel = (page: Page) => page.getByRole("dialog", { name: "Aggiungi" });
 
 async function write(page: Page, text: string): Promise<void> {
   await panel(page).getByRole("textbox").fill(text);
-  await panel(page).getByRole("button", { name: "Invia" }).click();
+  await panel(page).getByRole("button", { name: /^(Invia|Organizza i compiti)$/ }).click();
 }
 
 async function rowsText(page: Page): Promise<string[]> {
@@ -66,7 +66,7 @@ test("AT01: tre compiti in un messaggio, da Oggi, con una sola conferma", async 
   await page.screenshot({ path: `${shotsDir}/cr001-caso-a-riepilogo.png` });
   await panel(page).getByRole("button", { name: "Aggiungi 3 attività" }).click();
   await expect(panel(page).getByTestId("capture-outcome")).toContainText("3 attività aggiunte");
-  await expect(panel(page).getByRole("button", { name: "Organizza il mio studio" })).toBeVisible();
+  await expect(panel(page).getByRole("button", { name: "Organizza il pomeriggio" })).toBeVisible();
   await panel(page).getByRole("button", { name: "Apri agenda" }).click();
   await page.reload();
   await expect(page.getByRole("heading", { level: 1, name: "Agenda" })).toBeVisible();
@@ -99,7 +99,7 @@ test("AT02 e AT13: una scadenza mancante resta da chiarire, poi si completa senz
   await expect(panel(page).getByTestId("capture-outcome")).toContainText("1 attività aggiunta");
   await panel(page).getByRole("button", { name: "Apri agenda" }).click();
   await expect(page.getByText("Niente in sospeso.")).toBeVisible();
-  await expect(page.getByText("Esercizi 31 e 32")).toHaveCount(1);
+  await expect(page.getByTestId("agenda-item").filter({ hasText: "Esercizi 31 e 32" })).toHaveCount(1);
 });
 
 test("AT03: «Anzi, storia è giovedì» cambia solo quella riga", async ({ page }) => {
@@ -196,7 +196,7 @@ test("Schermate: iPad in verticale e testo al 200%", async ({ page }) => {
   await page.screenshot({ path: `${shotsDir}/cr001-ipad-200.png`, fullPage: true });
 });
 
-test("Inserimento dettagliato: il vecchio percorso resta raggiungibile dal pannello", async ({ page }) => {
+test("Demo: l'import guidato da esempi resta raggiungibile dal pannello", async ({ page }) => {
   await start(page);
   await openDetailed(page);
   await expect(page.getByLabel("Assistita")).toBeVisible();

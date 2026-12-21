@@ -12,8 +12,8 @@ describe("date in italiano", () => {
     expect(dayBefore("2027-01-01")).toBe("2026-12-31");
     expect(dayBefore("2028-03-01")).toBe("2028-02-29");
   });
-  it("distingue data da chiarire e nessuna scadenza", () => {
-    expect(dueSentence({ kind: "UNKNOWN" })).toBe("data da chiarire");
+  it("distingue data da comunicare e nessuna scadenza", () => {
+    expect(dueSentence({ kind: "UNKNOWN" })).toBe("data da comunicare");
     expect(dueSentence({ kind: "NONE" })).toBe("nessuna scadenza");
   });
 });

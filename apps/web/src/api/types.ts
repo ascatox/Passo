@@ -172,11 +172,36 @@ export interface Commitment {
   pages: PageRange | null;
   exercises: string[] | null;
   createdAt: string;
-  status: "ACTIVE" | "MERGED";
+  status: "ACTIVE" | "MERGED" | "DELETED";
   version: number;
   profileId: string | null;
   sourceId: string | null;
   sourceDeleted?: boolean;
+  variant?: ActivityVariant | null;
+  topic?: string | null;
+  estimateMinutes?: number | null;
+  notes?: string | null;
+}
+
+/** CR-002: verifica scritta o interrogazione (EXAM), progetto o ricerca (HOMEWORK). */
+export type ActivityVariant = "WRITTEN" | "ORAL" | "PROJECT";
+
+/** Corpo di POST e PUT /v1/commitments: inserimento manuale. */
+export interface ActivityFields {
+  kind: DraftKind;
+  variant: ActivityVariant | null;
+  subject: string;
+  title: string;
+  due: Due;
+  pages: PageRange | null;
+  exercises: string[] | null;
+  topic: string | null;
+  estimateMinutes: number | null;
+  notes: string | null;
+}
+
+export interface Features {
+  demo: boolean;
 }
 
 export interface Preparation {

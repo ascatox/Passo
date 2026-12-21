@@ -68,6 +68,14 @@ class Settings:
     # CR-001 · acquisizione in linguaggio naturale: chiamata sincrona a passo-ai con il solo testo del messaggio.
     capture_timeout_s: float = field(default_factory=lambda: float(os.environ.get("PASSO_CAPTURE_TIMEOUT_S", "25")))
 
+    # CR-002 · ambiente demo: esempi sintetici e allegati di prova visibili nel pannello «Aggiungi». Fuori dalla demo
+    # il percorso ordinario non mostra esempi, replay né cataloghi. Predefinito: solo in locale e nei test.
+    demo_flag: str = field(default_factory=lambda: os.environ.get("PASSO_DEMO", ""))
+
+    @property
+    def demo(self) -> bool:
+        return self.demo_flag == "1" if self.demo_flag else self.is_local
+
     @property
     def is_local(self) -> bool:
         return self.env in LOCAL_ENVS

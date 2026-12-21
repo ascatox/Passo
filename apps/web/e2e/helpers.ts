@@ -47,10 +47,12 @@ export async function fresh(page: Page, actor = "profilo-a"): Promise<void> {
   await openDetailed(page);
 }
 
-/** CR-001: «Aggiungi» apre il pannello; il vecchio Importa è «Inserimento dettagliato», sempre disponibile. */
+/** CR-002: l'import guidato da esempi sintetici resta solo nella demo, dentro «Demo: esempi» del pannello. */
 export async function openDetailed(page: Page): Promise<void> {
   await page.getByTestId("nav-add").click();
-  await page.getByRole("dialog", { name: "Aggiungi" }).getByRole("button", { name: "Inserimento dettagliato" }).click();
+  const dialog = page.getByRole("dialog", { name: "Aggiungi" });
+  await dialog.getByText("Demo: esempi").click();
+  await dialog.getByRole("button", { name: "Esempi guidati da foto" }).click();
   // Visibile non basta: il pulsante resta disattivato finché il catalogo degli esempi non è arrivato.
   await expect(page.getByRole("button", { name: "Apri esempio" })).toBeEnabled();
 }

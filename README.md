@@ -11,7 +11,8 @@
 
 <p align="center">
   <a href="#prova-passo-in-locale">Avvio rapido</a> ·
-  <a href="#la-prima-prova">Demo guidata</a> ·
+  <a href="#aggiungere-i-propri-compiti">Aggiungere i compiti</a> ·
+  <a href="#la-prima-prova-con-gli-esempi-demo">Demo guidata</a> ·
   <a href="#architettura">Architettura</a> ·
   <a href="#documentazione">Documentazione</a>
 </p>
@@ -56,9 +57,19 @@ make seed
 
 Apri [localhost:5173](http://localhost:5173) e accedi con **`profilo-a@passo.test`** e password **`passo-locale-2026`**.
 
-### La prima prova
+### Aggiungere i propri compiti
 
-1. Apri **Aggiungi**, scegli **Assistita** e apri **Esempio A**.
+Apri **+ Aggiungi** e scegli **Inserisci manualmente**: materia, tipo (compito, verifica scritta, interrogazione,
+studio, progetto o ricerca, altro), cosa fare e quando (Domani, Dopodomani, una data, *Data da comunicare* o *Senza
+scadenza*). Pagine, esercizi, argomento, durata stimata e note sono in **Altri dettagli**. L'attività entra subito in
+**Agenda**, dove si modifica, si duplica o si elimina, e nel piano di **Oggi**. Non servono AI né esempi.
+
+### La prima prova con gli esempi (demo)
+
+Nella demo (`PASSO_DEMO=1`, attiva da sola in locale) il pannello mostra anche **Demo: esempi** con le frasi e l'import
+guidato dagli esempi sintetici. Fuori dalla demo questi esempi non compaiono.
+
+1. Apri **Aggiungi**, poi **Demo: esempi** › **Esempi guidati da foto**, scegli **Assistita** e apri **Esempio A**.
 2. Confronta le due bozze con l’originale. Correggi il titolo della verifica in *Dinamica da ripassare*.
 3. Conferma solo la verifica e lascia gli esercizi da chiarire. Termina la prova e apri **Agenda**.
 4. Importa di nuovo lo stesso esempio. Controlla che il titolo corretto sia rimasto e che la verifica compaia una volta sola.

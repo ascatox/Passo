@@ -9,8 +9,10 @@ iterazione aggiunge qui prove, limiti e la prossima.
 | I1 · Posso interrompermi senza perdere le scelte | consegnata (21/12) | sezione I1 qui sotto |
 | I2 · Dalla prima apertura ai primi compiti | consegnata (21/12) | sezione I2 qui sotto e CR-001 |
 | I3 · Accetto un piano senza compilare un modulo | consegnata (21/12) | sezione I3 qui sotto |
-| I4 · Inizia apre il lavoro giusto | prossima | — |
-| I5 · Se salto un compito so come recuperarlo | da fare | — |
+| CR-002 I3.2 · Inserimento manuale reale (P0, anticipata il 21/12) | consegnata (21/12) | sezione CR-002 qui sotto |
+| CR-002 I3.3–I3.5 · testo con fornitore reale, foto e PDF, consolidamento | prossime | — |
+| I4 · Inizia apre il lavoro giusto | pronta in locale, dopo CR-002 | — |
+| I5 · Se salto un compito so come recuperarlo | pronta in locale, dopo CR-002 | — |
 | I6 · Acquisizione da fonti diverse (CR-001, seconda consegna) | da fare: allegati, dettatura, AT04 con screenshot, AT06, AT07, AT14 | — |
 
 ## CR-001 · prima consegna (21/12/2026)
@@ -129,3 +131,51 @@ a sinistra (non c'è una barra in basso). Le priorità si cambiano dal modulo di
 trascinando i compiti nella scheda.
 
 Prossima iterazione: **I4** (Inizia apre il lavoro giusto).
+
+## CR-002 I3.2 · Inserimento manuale reale (21/12/2026)
+
+CR-002 (P0) anticipa l'acquisizione reale rispetto a I4–I6: prima un percorso manuale che non dipende da AI, catalogo
+sintetico o chiamate esterne.
+
+**Problema riprodotto.** Senza le frasi del replay il pannello «Aggiungi» non portava a nulla di utile: il testo
+diventava un appunto e l'unica alternativa era «Inserimento dettagliato», cioè l'import con Esempio A/B e la scelta
+Manuale/Assistita. Un impegno confermato non si poteva modificare né eliminare.
+
+**Cosa cambia.**
+- API: `POST /v1/commitments` (Idempotency-Key) crea un'attività da zero, `GET`/`PUT` (If-Match) la legge e modifica,
+  `DELETE` (If-Match) la elimina. `GET /v1/features` dice al client se è la demo (`PASSO_DEMO`, predefinito solo in
+  locale e nei test).
+- Migrazione `0010_activities`: scadenza `UNKNOWN` («Data da comunicare») anche per gli impegni, tipo preciso
+  (`variant`: verifica scritta, interrogazione, progetto o ricerca), argomento, durata stimata, note, stato `DELETED`.
+  Il ritorno indietro si rifiuta se esistono attività eliminate o con data da comunicare.
+- Planner: una data da comunicare resta in agenda ma non entra nel piano; la durata stimata diventa la durata proposta.
+  Le verifiche hanno la loro preparazione come prima; cambiare data o tipo la ricalcola o la toglie.
+- Pannello: «Organizza i compiti» e, ben visibile, «Inserisci manualmente»: materia (con suggerimenti), sei tipi,
+  «Cosa devi fare?», quando (Domani, Dopodomani, Lunedì se domani è sabato o domenica, Scegli data, Data da
+  comunicare, Senza scadenza) e «Altri dettagli» (pagine, esercizi, argomento, minuti, note). Dopo il salvataggio: «Ho
+  aggiunto … alla tua agenda» con Organizza il pomeriggio, Apri agenda, Aggiungi altro. Chiudendo il pannello i valori
+  restano (IMP15).
+- Agenda: per ogni attività Modifica, Duplica ed Elimina con conferma sul posto; focus restituito all'attività.
+- Esempi, replay e import guidato restano solo nella demo, dentro «Demo: esempi».
+
+**Prove.**
+
+| Prova | Ambiente | Esito | Evidenza |
+|---|---|---|---|
+| IMP01–IMP03 compito, verifica scritta, interrogazione da zero | pytest + Chromium 1024×768 | ✓ | `test_activities.py`, `cr002-manuale.spec.ts`, `cr002-*.png` |
+| IMP04 modifica della data, preparazione che segue, versione vecchia 412 | pytest + Chromium | ✓ | idem |
+| IMP05 eliminazione dopo conferma, fuori da agenda e planner | pytest + Chromium | ✓ | idem, `cr002-elimina.png` |
+| IMP11 data da comunicare distinta da senza scadenza | pytest + Chromium | ✓ | idem |
+| IMP15 chiudo e riapro il pannello durante l'inserimento | Chromium | ✓ | `cr002-manuale.spec.ts` |
+| IMP16 isolamento tra famiglie | pytest | ✓ | `test_imp16_isolation`, rotte in `test_ti.py` |
+| IMP18 dopo uscita e nuovo accesso | pytest + Chromium | ✓ | idem |
+| IMP19 WebKit iPad | CI (WebKit non è installato qui) | da verificare in CI | stesso spec |
+| IMP20 senza cartella sintetica e senza servizio AI | pytest | ✓ | `test_imp18_imp20…` |
+| Regressione: pytest completo, vitest 54, Playwright Chromium 48 + 1 saltato | locale | ✓ | — |
+
+**Limiti.** «Materiali allegati» non è ancora nel modulo manuale: arriva con foto e PDF (I3.4). «Lunedì» compare solo
+quando domani è sabato o domenica, perché Passo non sa se la scuola fa il sabato. Il testo libero fuori dalla demo
+non viene ancora interpretato (fornitore reale in I3.3): il pannello porta all'inserimento manuale senza perdere il
+testo. Prove su schermi diversi in emulazione, non su iPad fisico.
+
+Prossima iterazione: **CR-002 I3.3** (interpretazione reale del testo).

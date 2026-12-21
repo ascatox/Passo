@@ -55,6 +55,6 @@ export function dayBefore(iso: string): string {
 
 export function dueSentence(due: { kind: string; date?: string }): string {
   if (due.kind === "KNOWN" && due.date) return longDate(due.date);
-  if (due.kind === "UNKNOWN") return "data da chiarire";
+  if (due.kind === "UNKNOWN") return "data da comunicare";
   return "nessuna scadenza";
 }

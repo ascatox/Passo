@@ -61,6 +61,8 @@ def commitment_of(row: dict) -> Commitment:
         exercises=row["exercises"], created_at=row["created_at"], status=row["status"], version=row["version"],
         profile_id=row["profile_id"], source_id=row["source_id"],
         source_deleted=row.get("source_deleted_at") is not None,
+        variant=row.get("variant"), topic=row.get("topic"), estimate_minutes=row.get("estimate_min"),
+        notes=row.get("notes"),
     )
 
 

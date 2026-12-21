@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../api/client";
-import type { CaptureItem, CaptureView, DraftKind, Due } from "../api/types";
+import type { CaptureItem, CaptureView, Commitment, DraftKind, Due, Features } from "../api/types";
+import { shortName } from "../lib/activity";
 import {
   confirmLabel, deferredNote, detail, headline, isNew, moveRange, outcomeText, reasonText, toClarify, whenLabel,
 } from "../lib/capture";
 import { newKey } from "../lib/ids";
 import { KIND_LABEL } from "../lib/italian";
+import { ActivityForm } from "./ActivityForm";
 import { Announcer } from "./Announcer";
 
-/** Esempi sintetici dell'ambiente di prova (azione secondaria): le frasi che il replay conosce. */
+/** Esempi sintetici, solo nell'ambiente demo (CR-002): le frasi che il replay conosce. */
 const EXAMPLES = [
   "Domani ho matematica esercizi 315, 321 e 326 pagina 801, mercoledì verifica di fisica sulla dinamica e venerdì " +
     "interrogazione di storia su Augusto.",
@@ -20,7 +22,7 @@ const EXAMPLES = [
 const KEY = "passo.capture";
 const CLOCK_KEY = "passo.captureClock"; // solo prova ed e2e: istante di riferimento per le date relative
 
-interface Stored { captureId: string | null; text: string }
+interface Stored { captureId: string | null; text: string; mode?: "text" | "manual" }
 
 function load(userId: string): Stored {
   try {
@@ -28,6 +30,17 @@ function load(userId: string): Stored {
   } catch {
     return { captureId: null, text: "" };
   }
+}
+
+let featuresCache: Promise<Features> | null = null;
+
+/** Esempi e prove solo nella demo; se il server non risponde, nessun esempio. */
+function features(): Promise<Features> {
+  featuresCache ??= api<Features>("/v1/features").catch(() => {
+    featuresCache = null;
+    return { demo: false };
+  });
+  return featuresCache;
 }
 
 function store(userId: string, s: Stored) {
@@ -58,11 +71,32 @@ export function CapturePanel({ userId, onClose, onApplied, onDetailed, onAgenda,
   const [error, setError] = useState<string | null>(null);
   const [announce, setAnnounce] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
+  const [mode, setMode] = useState<"text" | "manual">(initial.current.mode ?? "text");
+  const [added, setAdded] = useState<Commitment | null>(null);
+  const [demo, setDemo] = useState(false);
   const confirmKey = useRef<{ revision: number; key: string } | null>(null);
   const dialog = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
 
-  useEffect(() => store(userId, { captureId, text }), [userId, captureId, text]);
+  useEffect(() => store(userId, { captureId, text, mode }), [userId, captureId, text, mode]);
+
+  useEffect(() => {
+    let live = true;
+    void features().then((f) => { if (live) setDemo(f.demo); });
+    return () => { live = false; };
+  }, []);
+
+  function manual() {
+    setMode("manual");
+    setAdded(null);
+    setError(null);
+  }
+
+  function backToText() {
+    setMode("text");
+    setAdded(null);
+    requestAnimationFrame(() => field.current?.focus());
+  }
 
   const show = useCallback((v: CaptureView, say?: string) => {
     setView(v);
@@ -242,18 +276,42 @@ export function CapturePanel({ userId, onClose, onApplied, onDetailed, onAgenda,
         </div>
         <Announcer message={announce} />
 
-        {view?.state === "APPLIED" && view.outcome && (
+        {mode === "manual" && added && (
+          <div className="capture-done" data-testid="activity-added">
+            <p className="capture-big" role="status">Ho aggiunto «{shortName(added)}» alla tua agenda.</p>
+            <div className="actions">
+              <button type="button" className="primary" onClick={() => { setAdded(null); onToday(); }}>Organizza il pomeriggio</button>
+              <button type="button" className="secondary" onClick={() => { setAdded(null); onAgenda(); }}>Apri agenda</button>
+              <button type="button" className="link-button" onClick={() => setAdded(null)}>Aggiungi altro</button>
+            </div>
+          </div>
+        )}
+
+        {mode === "manual" && !added && (
+          <section aria-label="Inserisci manualmente" className="capture-manual">
+            <p className="hint">Scrivi materia, tipo, cosa fare e quando. Il resto è facoltativo.</p>
+            <ActivityForm storageKey={`passo.manual.${userId}`} cancelLabel="Scrivi liberamente"
+              onCancel={backToText}
+              onSaved={(c) => {
+                setAdded(c);
+                setAnnounce(`Ho aggiunto ${shortName(c)} alla tua agenda.`);
+                onApplied();
+              }} />
+          </section>
+        )}
+
+        {mode === "text" && view?.state === "APPLIED" && view.outcome && (
           <div className="capture-done" data-testid="capture-outcome">
             <p className="capture-big" role="status">{outcomeText(view.outcome)}</p>
             <div className="actions">
-              <button type="button" className="primary" onClick={() => { reset(); onToday(); }}>Organizza il mio studio</button>
+              <button type="button" className="primary" onClick={() => { reset(); onToday(); }}>Organizza il pomeriggio</button>
               <button type="button" className="secondary" onClick={() => { reset(); onAgenda(); }}>Apri agenda</button>
               <button type="button" className="link-button" onClick={reset}>Aggiungi altro</button>
             </div>
           </div>
         )}
 
-        {view?.state === "NOTE" && (
+        {mode === "text" && view?.state === "NOTE" && (
           <div className="capture-done">
             <p className="capture-big" role="status">Salvato come appunto.</p>
             <p className="hint">Lo trovi in Agenda, sotto Appunti. Non entra nel piano di studio.</p>
@@ -263,7 +321,7 @@ export function CapturePanel({ userId, onClose, onApplied, onDetailed, onAgenda,
           </div>
         )}
 
-        {review && view && (
+        {mode === "text" && review && view && (
           <section aria-label="Riepilogo" className="capture-review">
             {view.items.length > 0 && <p className="capture-big" data-testid="capture-headline">{headline(view)}</p>}
             {view.question && (
@@ -288,12 +346,14 @@ export function CapturePanel({ userId, onClose, onApplied, onDetailed, onAgenda,
             {failed && (
               <div className="issue" role="alert" data-testid="capture-failed">
                 {failed.status === "UNHANDLED"
-                  ? <p>Nell&apos;ambiente di prova capisco solo le frasi di esempio. Il testo non è perso: puoi salvarlo come appunto o usare l&apos;inserimento dettagliato.</p>
+                  ? <p>{demo
+                    ? "Nella demo capisco solo le frasi di esempio."
+                    : "Non sono riuscito a capire il testo."} Il testo non è perso: puoi inserire l&apos;attività a mano o salvarlo come appunto.</p>
                   : <p>Non sono riuscito a leggere il messaggio{failed.errorCode === "TIMEOUT" ? " in tempo" : ""}. Il testo non è perso.</p>}
                 <div className="actions">
                   {failed.status === "FAILED" && <button type="button" className="secondary" disabled={busy} onClick={retry}>Riprova</button>}
+                  <button type="button" className="secondary" onClick={manual}>Inserisci manualmente</button>
                   <button type="button" className="secondary" disabled={busy} onClick={saveNote}>Salva come appunto</button>
-                  <button type="button" className="link-button" onClick={onDetailed}>Inserimento dettagliato</button>
                 </div>
               </div>
             )}
@@ -306,7 +366,7 @@ export function CapturePanel({ userId, onClose, onApplied, onDetailed, onAgenda,
           </section>
         )}
 
-        {(!view || review) && (
+        {mode === "text" && (!view || review) && (
           <div className="capture-input">
             <label htmlFor="capture-text" className="capture-label">
               {view?.items.length ? "Continua a scrivere o correggi" : "Cosa devi fare per scuola?"}
@@ -315,26 +375,27 @@ export function CapturePanel({ userId, onClose, onApplied, onDetailed, onAgenda,
               aria-describedby="capture-help" onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void send(); } }} />
             <p id="capture-help" className="hint">
-              {view?.items.length ? "Per esempio: «anzi, storia è giovedì»." : "Scrivi, incolla o detta con il microfono della tastiera, anche più materie insieme."}
+              {view?.items.length ? "Per esempio: «anzi, storia è giovedì»." : "Scrivi o incolla anche più materie insieme. Per dettare usa il microfono della tastiera."}
             </p>
             <div className="actions">
               {/* Elemento nuovo quando cambia ruolo: uno scambio di classe animato passa per colori senza contrasto
                   (axe in WebKit lo vedeva a metà transizione). */}
               <button key={label ? "more" : "send"} type="button" className={label ? "secondary" : "primary"} disabled={busy}
                 onClick={send}>
-                {busy ? "Un momento…" : "Invia"}
+                {busy ? "Un momento…" : view ? "Invia" : "Organizza i compiti"}
               </button>
-              {!view && <button type="button" className="link-button" onClick={onDetailed}>Inserimento dettagliato</button>}
+              {!view && <button type="button" className="secondary" onClick={manual} data-testid="capture-manual">Inserisci manualmente</button>}
             </div>
-            {!view && (
-              <details className="capture-examples">
-                <summary>Esempi di prova</summary>
-                <p className="hint">Nell&apos;ambiente di prova l&apos;interpretazione è simulata: funziona con queste frasi.</p>
+            {!view && demo && (
+              <details className="capture-examples" data-testid="capture-demo">
+                <summary>Demo: esempi</summary>
+                <p className="hint">Nella demo l&apos;interpretazione è simulata: funziona con queste frasi.</p>
                 <ul>
                   {EXAMPLES.map((ex) => (
                     <li key={ex}><button type="button" className="link-button" onClick={() => { setText(ex); field.current?.focus(); }}>{ex}</button></li>
                   ))}
                 </ul>
+                <button type="button" className="link-button" onClick={onDetailed}>Esempi guidati da foto</button>
               </details>
             )}
           </div>
@@ -342,7 +403,7 @@ export function CapturePanel({ userId, onClose, onApplied, onDetailed, onAgenda,
 
         {error && <p className="error" role="alert">{error}</p>}
 
-        {review && view && view.items.length > 0 && (
+        {mode === "text" && review && view && view.items.length > 0 && (
           <div className="capture-confirm">
             {label && deferredNote(view) && <p className="hint" data-testid="capture-deferred-note">{deferredNote(view)}</p>}
             <div className="actions">

@@ -7,7 +7,7 @@ from enum import StrEnum
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from .errors import ApiModel, ErrorCode, StrictModel
 from .extraction import Basis, DraftKind, Due, Evidence, ExtractMeta, IssueCode, PageRange
@@ -114,6 +114,15 @@ class DraftPatch(DraftFields):
 class CommitmentStatus(StrEnum):
     ACTIVE = "ACTIVE"
     MERGED = "MERGED"
+    DELETED = "DELETED"
+
+
+class ActivityVariant(StrEnum):
+    """Precisa il tipo: verifica scritta o interrogazione (EXAM), progetto o ricerca (HOMEWORK)."""
+
+    WRITTEN = "WRITTEN"
+    ORAL = "ORAL"
+    PROJECT = "PROJECT"
 
 
 class Commitment(ApiModel):
@@ -131,6 +140,57 @@ class Commitment(ApiModel):
     profile_id: UUID | None = None
     source_id: UUID | None = None
     source_deleted: bool = Field(default=False, description="La fonte è stata eliminata: l'impegno confermato resta")
+    variant: ActivityVariant | None = None
+    topic: str | None = None
+    estimate_minutes: int | None = None
+    notes: str | None = None
+
+
+Text1000 = Annotated[str, Field(min_length=1, max_length=1000, pattern=r"\S")]
+Required80 = Annotated[str, Field(min_length=1, max_length=80, pattern=r"\S")]
+Required200 = Annotated[str, Field(min_length=1, max_length=200, pattern=r"\S")]
+Optional200 = Annotated[str, Field(min_length=1, max_length=200, pattern=r"\S")]
+
+
+class ActivityFields(ApiModel):
+    """Inserimento manuale (CR-002 I3.2): materia, tipo, descrizione e scadenza; il resto è facoltativo.
+    La scadenza può essere una data, «da comunicare» (UNKNOWN) o «senza scadenza» (NONE)."""
+
+    kind: DraftKind
+    variant: ActivityVariant | None = None
+    subject: Required80
+    title: Required200 = Field(description="Descrizione dell'attività")
+    due: Due
+    pages: PageRange | None = None
+    exercises: ExerciseList | None = None
+    topic: Optional200 | None = None
+    estimate_minutes: int | None = Field(default=None, ge=5, le=600)
+    notes: Text1000 | None = None
+
+    @model_validator(mode="after")
+    def _variant(self) -> ActivityFields:
+        ok = {None: True, ActivityVariant.WRITTEN: self.kind == DraftKind.EXAM,
+              ActivityVariant.ORAL: self.kind == DraftKind.EXAM,
+              ActivityVariant.PROJECT: self.kind == DraftKind.HOMEWORK}[self.variant]
+        if not ok:
+            raise ValueError("variant non compatibile con kind")
+        if self.pages is not None and self.pages.to < self.pages.from_:
+            raise ValueError("intervallo di pagine invertito")
+        return self
+
+
+class ActivityCreate(ActivityFields):
+    pass
+
+
+class ActivityUpdate(ActivityFields):
+    """Sostituisce tutti i campi dell'attività (If-Match con la versione letta)."""
+
+
+class Features(ApiModel):
+    """Cosa mostra il client (CR-002): esempi e allegati di prova solo nella demo."""
+
+    demo: bool
 
 
 class ConfirmResult(ApiModel):

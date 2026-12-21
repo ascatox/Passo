@@ -14,6 +14,8 @@ from fastapi import Body, Depends, FastAPI, Header, Query, Request, Response
 from fastapi.responses import JSONResponse, PlainTextResponse
 
 from passo_contracts.api import (
+    ActivityCreate,
+    ActivityUpdate,
     Agenda,
     AgendaItem,
     AvailabilityPut,
@@ -41,6 +43,7 @@ from passo_contracts.api import (
     EffectiveAvailability,
     Exercise,
     ExerciseSummary,
+    Features,
     FormularyAsk,
     FormularyEntry,
     FormularyEntryPatch,
@@ -88,6 +91,7 @@ from passo_contracts.api import (
 from passo_contracts.errors import ErrorCode, Problem
 
 from . import (
+    activities,
     agenda,
     auth,
     capture,
@@ -574,6 +578,47 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
     def list_commitments(p: Auth) -> JSONResponse:
         with db.household_tx(p) as (cur, _):
             return _json([c.model_dump(mode="json", by_alias=True) for c in agenda.list_commitments(cur)])
+
+    # --- attività inserite a mano (CR-002 I3.2) ------------------------------------
+
+    @app.get("/v1/features", response_model=Features, tags=["agenda"])
+    def features() -> JSONResponse:
+        return _json(Features(demo=settings.demo))
+
+    @app.post("/v1/commitments", response_model=Commitment, status_code=201, tags=["agenda"], responses=ERRORS)
+    def create_activity(p: Auth, body: ActivityCreate, key: IdemKey = None) -> JSONResponse:
+        """Nuova attività inserita a mano, subito in agenda (e nel planner se ha una data o nessuna scadenza).
+        Stessa chiave e stesso corpo: la stessa attività, mai un doppione."""
+        key = idempotency.require_key(key)
+        payload = body.model_dump(mode="json", by_alias=True)
+        with db.household_tx(p) as (cur, ctx):
+            status, content, _ = idempotency.run(
+                cur, ctx.household_id, "commitments.create", key, payload,
+                lambda: (201, activities.create(cur, ctx.household_id, body).model_dump(mode="json", by_alias=True)))
+        return _json(content, status, _etag(content["version"]))
+
+    @app.get("/v1/commitments/{commitment_id}", response_model=Commitment, tags=["agenda"], responses=ERRORS)
+    def get_activity(p: Auth, commitment_id: UUID) -> JSONResponse:
+        with db.household_tx(p) as (cur, _):
+            c = activities.get(cur, commitment_id)
+        return _json(c, headers=_etag(c.version))
+
+    @app.put("/v1/commitments/{commitment_id}", response_model=Commitment, tags=["agenda"], responses=ERRORS)
+    def update_activity(p: Auth, commitment_id: UUID, body: ActivityUpdate, if_match: IfMatch = None) -> JSONResponse:
+        """Modifica di un'attività in agenda (If-Match obbligatorio): la preparazione segue la nuova data."""
+        version = drafts.parse_if_match(if_match, required=True)
+        with db.household_tx(p) as (cur, ctx):
+            c = activities.update(cur, ctx.household_id, commitment_id, body, version)
+        return _json(c, headers=_etag(c.version))
+
+    @app.delete("/v1/commitments/{commitment_id}", status_code=204, tags=["agenda"], responses=ERRORS,
+                response_class=Response)
+    def delete_activity(p: Auth, commitment_id: UUID, if_match: IfMatch = None) -> Response:
+        """Elimina un'attività dopo la conferma nel client: esce da agenda e prossimi piani."""
+        version = drafts.parse_if_match(if_match, required=True)
+        with db.household_tx(p) as (cur, _):
+            activities.delete(cur, commitment_id, version)
+        return Response(status_code=204)
 
     # --- agenda e conflitti (B10, T09) ----------------------------------------------
 

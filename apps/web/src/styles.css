@@ -511,3 +511,25 @@ main.today .now-subject { overflow-wrap: anywhere; }
   .now-card .subject-badge { display: none; }
   main.today .now-subject { font-size: 1.5rem; }
 }
+
+/* CR-002 I3.2 · inserimento manuale: tipi e date come pulsanti grandi, dettagli facoltativi richiudibili. */
+.activity-form { display: flex; flex-direction: column; gap: 0.25rem; }
+.choice-group { border: none; padding: 0; margin: 0 0 1rem; min-width: 0; }
+.choice-group legend { font-weight: 600; padding: 0; margin-bottom: 0.35rem; }
+.chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.chip {
+  display: inline-flex; align-items: center; gap: 0.4rem; min-height: 44px; padding: 0.35rem 0.9rem;
+  border: 2px solid var(--action-line); border-radius: 999px; background: var(--surface); color: var(--action-dark);
+  font-weight: 600; cursor: pointer; font-size: 0.98rem;
+}
+.chip input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.chip:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+.chip.chosen { background: var(--action); border-color: var(--action); color: var(--on-action); }
+.activity-more { border-top: 1px solid var(--line-soft); padding-top: 0.75rem; }
+.activity-more .row .field { flex: 1 1 8rem; }
+.activity-edit, .confirm-delete {
+  margin-top: 0.75rem; padding: 0.75rem 1rem; border-radius: var(--radius-sm); background: var(--ground);
+}
+.confirm-delete { background: var(--warm-soft); color: var(--ink); }
+.item-actions { gap: 0.25rem 1.25rem; }
+.link-button.danger-text { color: var(--danger); }

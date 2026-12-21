@@ -175,7 +175,7 @@ export function App() {
         setMe({ ...me, profiles: me.profiles.map((x) => (x.id === p.id ? p : x)) });
         applyTextSize(p);
       }} />;
-    } else content = <ImportScreen key={session.userId} actor={session.userId} />; // «Inserimento dettagliato»
+    } else content = <ImportScreen key={session.userId} actor={session.userId} />; // demo: «Esempi guidati da foto»
   }
 
   const header = (
