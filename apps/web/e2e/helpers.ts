@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import type { APIRequestContext, Page } from "@playwright/test";
+import { type APIRequestContext, expect, type Page } from "@playwright/test";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..", "..", "..");
@@ -46,7 +46,8 @@ export async function fresh(page: Page, actor = "profilo-a"): Promise<void> {
   await login(page, actor);
   // Dopo l'accesso si apre Oggi: la vista Importa è «Aggiungi» nella barra laterale.
   await page.getByRole("button", { name: "Aggiungi", exact: true }).click();
-  await page.getByRole("button", { name: "Apri esempio" }).waitFor();
+  // Visibile non basta: il pulsante resta disattivato finché il catalogo degli esempi non è arrivato.
+  await expect(page.getByRole("button", { name: "Apri esempio" })).toBeEnabled();
 }
 
 export async function token(request: APIRequestContext, actor = "profilo-a"): Promise<Record<string, string>> {
