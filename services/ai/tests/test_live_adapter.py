@@ -296,9 +296,9 @@ def test_capture_live_validates_typed_ops(tmp_path):
     a, client, _ = adapter(tmp_path, message(ops))
     a.capture_enabled = True
     res = run(a.capture(capture_req()))
-    assert res.output.ops[0].when.days == 1 and res.meta.prompt_version == "capture@1"
+    assert res.output.ops[0].when.days == 1 and res.meta.prompt_version == "capture@3"
     sent = (client.beta.messages.calls or client.messages.calls)[0]
-    assert "domani interrogazione di inglese" in sent["messages"][0]["content"][0]["text"]
+    assert "domani interrogazione di inglese" in sent["messages"][0]["content"][-1]["text"]
     bad = {"ops": [{**ops["ops"][0], "op": "DELETE"}]}  # le cancellazioni non esistono nel contratto
     (tmp_path / "b").mkdir()
     b, _, _ = adapter(tmp_path / "b", message(bad))
@@ -306,3 +306,66 @@ def test_capture_live_validates_typed_ops(tmp_path):
     with pytest.raises(AdapterError) as err:
         run(b.capture(capture_req()))
     assert err.value.code is ErrorCode.INVALID_RESPONSE
+
+
+def test_capture_same_request_called_once(tmp_path):
+    """CR-002: doppio invio o nuovo tentativo con la stessa richiesta: una sola chiamata al fornitore, costo una volta."""
+    ops = {"ops": []}
+    a, client, cap = adapter(tmp_path, message(ops))
+    assert a.capture_mode == "OFF"
+    a.capture_enabled = True
+    assert a.capture_mode == "LIVE"
+    first = run(a.capture(capture_req()))
+    spent = cap.spent_eur()
+    again = run(a.capture(capture_req()))
+    assert len(client.beta.messages.calls or client.messages.calls) == 1
+    assert cap.spent_eur() == spent and again.meta.usage.cost_eur == 0.0
+    assert again.output == first.output
+
+
+# --- CR-002 I3.4 · foto, screenshot e PDF (fornitore simulato) ------------------------------------------------
+
+
+def attach_req() -> CaptureRequest:
+    from passo_contracts.capture import CaptureAttachment
+    return CaptureRequest(
+        request_id=uuid4(), text="", sent_at=datetime.fromisoformat("2026-12-14T14:30:00+01:00"),
+        attachments=[CaptureAttachment(id="a1", mime="image/png", pages=1, content_b64="iVBORw0KGgo="),
+                     CaptureAttachment(id="a2", mime="application/pdf", pages=2, content_b64="JVBERi0="),
+                     CaptureAttachment(id="a3", mime="application/pdf", pages=1, text="[pagina 1]\nver. fisica")])
+
+
+def test_capture_attachments_sent_as_blocks_with_names(tmp_path):
+    out = {"ops": [], "readings": [{"attachment": "a1", "readable": True, "text": "mate es 4"},
+                                   {"attachment": "a2", "readable": False, "text": ""}]}
+    a, client, _ = adapter(tmp_path, message(out))
+    a.capture_enabled = True
+    res = run(a.capture(attach_req()))
+    assert [r.attachment for r in res.output.readings] == ["a1", "a2"]
+    sent = (client.beta.messages.calls or client.messages.calls)[0]
+    content = sent["messages"][0]["content"]
+    kinds = [b["type"] for b in content]
+    assert kinds == ["text", "image", "text", "document", "text", "text", "text"]
+    assert content[0]["text"] == "Allegato a1:" and content[5]["text"] == "[pagina 1]\nver. fisica"
+    assert sent["max_tokens"] >= 6000
+
+
+def test_capture_reading_of_unknown_attachment_is_invalid(tmp_path):
+    out = {"ops": [], "readings": [{"attachment": "a9", "readable": True, "text": "x"}]}
+    a, _, _ = adapter(tmp_path, message(out))
+    a.capture_enabled = True
+    with pytest.raises(AdapterError) as err:
+        run(a.capture(attach_req()))
+    assert err.value.code is ErrorCode.INVALID_RESPONSE
+
+
+def test_replay_never_reads_attachments():
+    """Il replay conosce solo frasi sintetiche: una frase nota con una foto allegata non diventa una lettura finta."""
+    from passo_ai.replay import ReplayAdapter, Scenario
+    synthetic = Path(__file__).resolve().parents[3] / "synthetic"
+    replay = ReplayAdapter(synthetic, Scenario(None, False))
+    known = json.loads((synthetic / "capture" / "capture.replay.json").read_text(encoding="utf-8"))["cases"][0]["text"]
+    req = attach_req().model_copy(update={"text": known})
+    with pytest.raises(AdapterError) as err:
+        run(replay.capture(req))
+    assert err.value.code is ErrorCode.CAPTURE_UNHANDLED

@@ -67,6 +67,12 @@ eval: ## Valutazione su 20 casi e indizi con il replay (B23): verifica l'harness
 eval-live: ## Solo dopo D2: chiamate reali con tetto: make eval-live MODEL=claude-haiku-5-5 [PROVIDER=openrouter]
 	uv run python -m passo_eval --adapter live $(if $(MODEL),--model $(MODEL)) $(if $(PROVIDER),--provider $(PROVIDER))
 
+eval-capture: ## CR-002: frasi nuove sull'interpretazione del testo in replay (devono restare non gestite), nessuna spesa
+	uv run python -m passo_eval.capture
+
+eval-capture-live: ## Solo con autorizzazione: PASSO_AI_CAPTURE_LIVE=1 make eval-capture-live [MODEL=...] [PROVIDER=openrouter]
+	uv run python -m passo_eval.capture --adapter live $(if $(MODEL),--model $(MODEL)) $(if $(PROVIDER),--provider $(PROVIDER))
+
 STAGING_ENV ?= .env.staging
 STAGING_RUN = docker run --rm --env-file $(STAGING_ENV) passo/migrate:local
 

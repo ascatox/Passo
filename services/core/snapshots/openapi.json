@@ -1,6 +1,285 @@
 {
   "components": {
     "schemas": {
+      "ActivityCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "allowDuplicate": {
+            "default": false,
+            "description": "true dopo che lo studente ha confermato di volere una seconda attività uguale",
+            "title": "Allowduplicate",
+            "type": "boolean"
+          },
+          "due": {
+            "discriminator": {
+              "mapping": {
+                "KNOWN": "#/components/schemas/DueKnown",
+                "NONE": "#/components/schemas/DueNone",
+                "UNKNOWN": "#/components/schemas/DueUnknown"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DueKnown"
+              },
+              {
+                "$ref": "#/components/schemas/DueUnknown"
+              },
+              {
+                "$ref": "#/components/schemas/DueNone"
+              }
+            ],
+            "title": "Due"
+          },
+          "estimateMinutes": {
+            "anyOf": [
+              {
+                "maximum": 600.0,
+                "minimum": 5.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimateminutes"
+          },
+          "exercises": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 40,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exercises"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/DraftKind"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "minLength": 1,
+                "pattern": "\\S",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "pages": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PageRange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "subject": {
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Subject",
+            "type": "string"
+          },
+          "title": {
+            "description": "Descrizione dell'attività",
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Title",
+            "type": "string"
+          },
+          "topic": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "pattern": "\\S",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topic"
+          },
+          "variant": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivityVariant"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "subject",
+          "title",
+          "due"
+        ],
+        "title": "ActivityCreate",
+        "type": "object"
+      },
+      "ActivityUpdate": {
+        "additionalProperties": false,
+        "description": "Sostituisce tutti i campi dell'attività (If-Match con la versione letta).",
+        "properties": {
+          "due": {
+            "discriminator": {
+              "mapping": {
+                "KNOWN": "#/components/schemas/DueKnown",
+                "NONE": "#/components/schemas/DueNone",
+                "UNKNOWN": "#/components/schemas/DueUnknown"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DueKnown"
+              },
+              {
+                "$ref": "#/components/schemas/DueUnknown"
+              },
+              {
+                "$ref": "#/components/schemas/DueNone"
+              }
+            ],
+            "title": "Due"
+          },
+          "estimateMinutes": {
+            "anyOf": [
+              {
+                "maximum": 600.0,
+                "minimum": 5.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimateminutes"
+          },
+          "exercises": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 40,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exercises"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/DraftKind"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "minLength": 1,
+                "pattern": "\\S",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "pages": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PageRange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "subject": {
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Subject",
+            "type": "string"
+          },
+          "title": {
+            "description": "Descrizione dell'attività",
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Title",
+            "type": "string"
+          },
+          "topic": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "pattern": "\\S",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topic"
+          },
+          "variant": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivityVariant"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "subject",
+          "title",
+          "due"
+        ],
+        "title": "ActivityUpdate",
+        "type": "object"
+      },
+      "ActivityVariant": {
+        "description": "Precisa il tipo: verifica scritta o interrogazione (EXAM), progetto o ricerca (HOMEWORK).",
+        "enum": [
+          "WRITTEN",
+          "ORAL",
+          "PROJECT"
+        ],
+        "title": "ActivityVariant",
+        "type": "string"
+      },
       "Agenda": {
         "additionalProperties": false,
         "properties": {
@@ -416,6 +695,85 @@
         "title": "CaptureAnswer",
         "type": "object"
       },
+      "CaptureAttachmentIn": {
+        "additionalProperties": false,
+        "description": "Foto, screenshot o PDF (al massimo 5 MB). Il tipo vero si ricava dal contenuto, non da questo campo.",
+        "properties": {
+          "dataB64": {
+            "maxLength": 7000000,
+            "minLength": 4,
+            "title": "Datab64",
+            "type": "string"
+          },
+          "mime": {
+            "enum": [
+              "image/png",
+              "image/jpeg",
+              "application/pdf"
+            ],
+            "title": "Mime",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mime",
+          "dataB64"
+        ],
+        "title": "CaptureAttachmentIn",
+        "type": "object"
+      },
+      "CaptureAttachmentInfo": {
+        "additionalProperties": false,
+        "description": "Solo cosa è stato allegato e se si è letto: i file non vengono conservati (CR-002 I3.4).",
+        "properties": {
+          "errorCode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorCode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "enum": [
+              "IMAGE",
+              "PDF"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "pages": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pages"
+          },
+          "status": {
+            "description": "SENT inviato, READ letto, UNREADABLE illeggibile per il fornitore, REJECTED scartato dal core",
+            "enum": [
+              "SENT",
+              "READ",
+              "UNREADABLE",
+              "REJECTED"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "status"
+        ],
+        "title": "CaptureAttachmentInfo",
+        "type": "object"
+      },
       "CaptureChoice": {
         "additionalProperties": false,
         "properties": {
@@ -474,6 +832,14 @@
       "CaptureCreate": {
         "additionalProperties": false,
         "properties": {
+          "attachments": {
+            "items": {
+              "$ref": "#/components/schemas/CaptureAttachmentIn"
+            },
+            "maxItems": 6,
+            "title": "Attachments",
+            "type": "array"
+          },
           "referenceAt": {
             "anyOf": [
               {
@@ -488,16 +854,20 @@
             "title": "Referenceat"
           },
           "text": {
-            "maxLength": 4000,
-            "minLength": 1,
-            "pattern": "\\S",
-            "title": "Text",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "minLength": 1,
+                "pattern": "\\S",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
           }
         },
-        "required": [
-          "text"
-        ],
         "title": "CaptureCreate",
         "type": "object"
       },
@@ -784,6 +1154,13 @@
       "CaptureMessage": {
         "additionalProperties": false,
         "properties": {
+          "attachments": {
+            "items": {
+              "$ref": "#/components/schemas/CaptureAttachmentInfo"
+            },
+            "title": "Attachments",
+            "type": "array"
+          },
           "errorCode": {
             "anyOf": [
               {
@@ -815,6 +1192,7 @@
             "type": "string"
           },
           "text": {
+            "description": "Vuoto se il messaggio è fatto solo di allegati",
             "title": "Text",
             "type": "string"
           }
@@ -831,22 +1209,36 @@
       "CaptureMessageIn": {
         "additionalProperties": false,
         "properties": {
+          "attachments": {
+            "items": {
+              "$ref": "#/components/schemas/CaptureAttachmentIn"
+            },
+            "maxItems": 6,
+            "title": "Attachments",
+            "type": "array"
+          },
           "revision": {
             "minimum": 1.0,
             "title": "Revision",
             "type": "integer"
           },
           "text": {
-            "maxLength": 4000,
-            "minLength": 1,
-            "pattern": "\\S",
-            "title": "Text",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "minLength": 1,
+                "pattern": "\\S",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
           }
         },
         "required": [
-          "revision",
-          "text"
+          "revision"
         ],
         "title": "CaptureMessageIn",
         "type": "object"
@@ -1281,6 +1673,17 @@
             ],
             "title": "Due"
           },
+          "estimateMinutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimateminutes"
+          },
           "exercises": {
             "anyOf": [
               {
@@ -1302,6 +1705,17 @@
           },
           "kind": {
             "$ref": "#/components/schemas/DraftKind"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
           },
           "pages": {
             "anyOf": [
@@ -1355,6 +1769,27 @@
             "title": "Title",
             "type": "string"
           },
+          "topic": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topic"
+          },
+          "variant": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivityVariant"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "version": {
             "default": 1,
             "title": "Version",
@@ -1378,7 +1813,8 @@
       "CommitmentStatus": {
         "enum": [
           "ACTIVE",
-          "MERGED"
+          "MERGED",
+          "DELETED"
         ],
         "title": "CommitmentStatus",
         "type": "string"
@@ -2214,6 +2650,7 @@
           "CAPTURE_STALE",
           "CAPTURE_CLOSED",
           "CAPTURE_UNHANDLED",
+          "ACTIVITY_DUPLICATE",
           "TRIAL_OPEN_ITEMS",
           "TRIAL_CLOSED",
           "IDEMPOTENCY_KEY_REQUIRED",
@@ -2348,6 +2785,32 @@
           "steps"
         ],
         "title": "ExerciseSummary",
+        "type": "object"
+      },
+      "Features": {
+        "additionalProperties": false,
+        "description": "Cosa mostra il client (CR-002): esempi e allegati di prova solo nella demo.",
+        "properties": {
+          "capture": {
+            "description": "Interpretazione del testo: fornitore reale, replay della demo o spenta (solo inserimento manuale)",
+            "enum": [
+              "LIVE",
+              "REPLAY",
+              "OFF"
+            ],
+            "title": "Capture",
+            "type": "string"
+          },
+          "demo": {
+            "title": "Demo",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "demo",
+          "capture"
+        ],
+        "title": "Features",
         "type": "object"
       },
       "FieldSource": {
@@ -3353,11 +3816,24 @@
           "kind": {
             "$ref": "#/components/schemas/DraftKind"
           },
+          "preparationDaysLeft": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Verifiche: giorni di preparazione che restano, oggi compreso (0 = giorno della prova)",
+            "title": "Preparationdaysleft"
+          },
           "subject": {
             "title": "Subject",
             "type": "string"
           },
           "suggestedMinutes": {
+            "description": "Minuti proposti per questo giorno (per le verifiche: la quota del ripasso distribuito sui giorni precedenti)",
             "title": "Suggestedminutes",
             "type": "integer"
           },
@@ -6044,7 +6520,7 @@
         ]
       },
       "post": {
-        "description": "Primo messaggio: testo libero. Restituisce la proposta (righe, una domanda, avvisi). Nessuna scrittura in\nagenda. Se l'interpretazione non riesce il messaggio resta salvato (FAILED o UNHANDLED) per riprovare o\nsalvarlo come appunto.",
+        "description": "Primo messaggio: testo libero e/o foto, screenshot e PDF (i file non si conservano). Restituisce la\nproposta (righe, una domanda, avvisi). Nessuna scrittura in agenda. Se l'interpretazione non riesce il\nmessaggio resta salvato (FAILED o UNHANDLED) per riprovare o salvarlo come appunto.",
         "operationId": "create_capture_v1_captures_post",
         "parameters": [
           {
@@ -7281,6 +7757,196 @@
         ]
       }
     },
+    "/v1/captures/{capture_id}/items/{item_id}/remove": {
+      "post": {
+        "description": "Toglie una riga dalla proposta (aumenta la revisione). L'agenda non cambia.",
+        "operationId": "capture_remove_item_v1_captures__capture_id__items__item_id__remove_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "capture_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Capture Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaptureRevision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptureView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict"
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Gone"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Failed"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Content Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unprocessable Content"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Required"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Capture Remove Item",
+        "tags": [
+          "acquisizione"
+        ]
+      }
+    },
     "/v1/captures/{capture_id}/messages": {
       "post": {
         "description": "Messaggio successivo: correzioni («anzi storia è giovedì») o altre attività. Aumenta la revisione.",
@@ -8297,6 +8963,734 @@
           }
         },
         "summary": "List Commitments",
+        "tags": [
+          "agenda"
+        ]
+      },
+      "post": {
+        "description": "Nuova attività inserita a mano, subito in agenda (e nel planner se ha una data o nessuna scadenza).\nStessa chiave e stesso corpo: la stessa attività, mai un doppione.",
+        "operationId": "create_activity_v1_commitments_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActivityCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Commitment"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict"
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Gone"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Failed"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Content Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unprocessable Content"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Required"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Create Activity",
+        "tags": [
+          "agenda"
+        ]
+      }
+    },
+    "/v1/commitments/{commitment_id}": {
+      "delete": {
+        "description": "Elimina un'attività dopo la conferma nel client: esce da agenda e prossimi piani.",
+        "operationId": "delete_activity_v1_commitments__commitment_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "commitment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Commitment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict"
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Gone"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Failed"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Content Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unprocessable Content"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Required"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Delete Activity",
+        "tags": [
+          "agenda"
+        ]
+      },
+      "get": {
+        "operationId": "get_activity_v1_commitments__commitment_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "commitment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Commitment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Commitment"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict"
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Gone"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Failed"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Content Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unprocessable Content"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Required"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Get Activity",
+        "tags": [
+          "agenda"
+        ]
+      },
+      "put": {
+        "description": "Modifica di un'attività in agenda (If-Match obbligatorio): la preparazione segue la nuova data.",
+        "operationId": "update_activity_v1_commitments__commitment_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "commitment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Commitment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActivityUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Commitment"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict"
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Gone"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Failed"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Content Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unprocessable Content"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Required"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Update Activity",
         "tags": [
           "agenda"
         ]
@@ -10750,6 +12144,27 @@
         "summary": "Discard Draft",
         "tags": [
           "bozze"
+        ]
+      }
+    },
+    "/v1/features": {
+      "get": {
+        "operationId": "features_v1_features_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Features"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Features",
+        "tags": [
+          "agenda"
         ]
       }
     },

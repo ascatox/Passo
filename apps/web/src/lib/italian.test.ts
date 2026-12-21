@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayBefore, dueSentence, longDate } from "./italian";
+import { dayBefore, dueSentence, longDate, prepSentence } from "./italian";
 
 describe("date in italiano", () => {
   it("scrive il giorno della settimana senza fuso orario", () => {
@@ -12,8 +12,17 @@ describe("date in italiano", () => {
     expect(dayBefore("2027-01-01")).toBe("2026-12-31");
     expect(dayBefore("2028-03-01")).toBe("2028-02-29");
   });
-  it("distingue data da chiarire e nessuna scadenza", () => {
-    expect(dueSentence({ kind: "UNKNOWN" })).toBe("data da chiarire");
+  it("distingue data da comunicare e nessuna scadenza", () => {
+    expect(dueSentence({ kind: "UNKNOWN" })).toBe("data da comunicare");
     expect(dueSentence({ kind: "NONE" })).toBe("nessuna scadenza");
+  });
+});
+
+describe("ripasso distribuito", () => {
+  it("dice quanti giorni restano", () => {
+    expect(prepSentence(4)).toBe("ripasso diviso su 4 giorni, oggi compreso");
+    expect(prepSentence(1)).toBe("ultimo giorno di ripasso");
+    expect(prepSentence(0)).toBe("oggi c'è la verifica: solo un ripasso veloce");
+    expect(prepSentence(null)).toBeNull();
   });
 });

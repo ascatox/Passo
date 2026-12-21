@@ -40,7 +40,8 @@ test("Tema · Automatico segue il sistema, Scuro resta dopo il ricaricamento, co
   await expect(panel).toBeVisible();
   expect(await axe(page)).toEqual([]);
   await page.screenshot({ path: `${shotsDir}/tema-scuro-aggiungi.png`, fullPage: true });
-  await panel.getByRole("button", { name: "Inserimento dettagliato" }).click();
+  await panel.getByText("Demo: esempi").click();
+  await panel.getByRole("button", { name: "Esempi guidati da foto" }).click();
   await page.getByLabel("Assistita").check();
   await expect(page.getByRole("button", { name: "Apri esempio" })).toBeEnabled();
   await page.getByRole("button", { name: "Apri esempio" }).click();

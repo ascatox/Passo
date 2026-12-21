@@ -14,6 +14,8 @@ from fastapi import Body, Depends, FastAPI, Header, Query, Request, Response
 from fastapi.responses import JSONResponse, PlainTextResponse
 
 from passo_contracts.api import (
+    ActivityCreate,
+    ActivityUpdate,
     Agenda,
     AgendaItem,
     AvailabilityPut,
@@ -41,6 +43,7 @@ from passo_contracts.api import (
     EffectiveAvailability,
     Exercise,
     ExerciseSummary,
+    Features,
     FormularyAsk,
     FormularyEntry,
     FormularyEntryPatch,
@@ -88,6 +91,7 @@ from passo_contracts.api import (
 from passo_contracts.errors import ErrorCode, Problem
 
 from . import (
+    activities,
     agenda,
     auth,
     capture,
@@ -496,10 +500,10 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
 
     @app.post("/v1/captures", response_model=CaptureView, status_code=201, tags=["acquisizione"], responses=ERRORS)
     def create_capture(p: Auth, body: CaptureCreate) -> JSONResponse:
-        """Primo messaggio: testo libero. Restituisce la proposta (righe, una domanda, avvisi). Nessuna scrittura in
-        agenda. Se l'interpretazione non riesce il messaggio resta salvato (FAILED o UNHANDLED) per riprovare o
-        salvarlo come appunto."""
-        return _json(capture.create(db, settings, ai, p, body.text, body.reference_at), 201)
+        """Primo messaggio: testo libero e/o foto, screenshot e PDF (i file non si conservano). Restituisce la
+        proposta (righe, una domanda, avvisi). Nessuna scrittura in agenda. Se l'interpretazione non riesce il
+        messaggio resta salvato (FAILED o UNHANDLED) per riprovare o salvarlo come appunto."""
+        return _json(capture.create(db, settings, ai, p, body.text, body.reference_at, body.attachments), 201)
 
     @app.get("/v1/captures", response_model=list[CaptureView], tags=["acquisizione"], responses=ERRORS)
     def list_captures(p: Auth, state: Literal["NOTE", "APPLIED"] = "NOTE",
@@ -517,7 +521,8 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
               responses=ERRORS)
     def capture_message(p: Auth, capture_id: UUID, body: CaptureMessageIn) -> JSONResponse:
         """Messaggio successivo: correzioni («anzi storia è giovedì») o altre attività. Aumenta la revisione."""
-        return _json(capture.add_message(db, settings, ai, p, capture_id, body.revision, body.text))
+        return _json(capture.add_message(db, settings, ai, p, capture_id, body.revision, body.text,
+                                                 body.attachments))
 
     @app.post("/v1/captures/{capture_id}/retry", response_model=CaptureView, tags=["acquisizione"], responses=ERRORS)
     def capture_retry(p: Auth, capture_id: UUID, body: CaptureRevision) -> JSONResponse:
@@ -529,6 +534,13 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
     def capture_patch_item(p: Auth, capture_id: UUID, item_id: str, body: CaptureItemPatch) -> JSONResponse:
         with db.household_tx(p) as (cur, _):
             return _json(capture.patch_item(cur, capture_id, item_id, body))
+
+    @app.post("/v1/captures/{capture_id}/items/{item_id}/remove", response_model=CaptureView, tags=["acquisizione"],
+              responses=ERRORS)
+    def capture_remove_item(p: Auth, capture_id: UUID, item_id: str, body: CaptureRevision) -> JSONResponse:
+        """Toglie una riga dalla proposta (aumenta la revisione). L'agenda non cambia."""
+        with db.household_tx(p) as (cur, _):
+            return _json(capture.remove_item(cur, capture_id, item_id, body.revision))
 
     @app.post("/v1/captures/{capture_id}/answer", response_model=CaptureView, tags=["acquisizione"],
               responses=ERRORS)
@@ -574,6 +586,47 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
     def list_commitments(p: Auth) -> JSONResponse:
         with db.household_tx(p) as (cur, _):
             return _json([c.model_dump(mode="json", by_alias=True) for c in agenda.list_commitments(cur)])
+
+    # --- attività inserite a mano (CR-002 I3.2) ------------------------------------
+
+    @app.get("/v1/features", response_model=Features, tags=["agenda"])
+    def features() -> JSONResponse:
+        return _json(Features(demo=settings.demo, capture=capture.capture_mode(settings, ai)))
+
+    @app.post("/v1/commitments", response_model=Commitment, status_code=201, tags=["agenda"], responses=ERRORS)
+    def create_activity(p: Auth, body: ActivityCreate, key: IdemKey = None) -> JSONResponse:
+        """Nuova attività inserita a mano, subito in agenda (e nel planner se ha una data o nessuna scadenza).
+        Stessa chiave e stesso corpo: la stessa attività, mai un doppione."""
+        key = idempotency.require_key(key)
+        payload = body.model_dump(mode="json", by_alias=True)
+        with db.household_tx(p) as (cur, ctx):
+            status, content, _ = idempotency.run(
+                cur, ctx.household_id, "commitments.create", key, payload,
+                lambda: (201, activities.create(cur, ctx.household_id, body).model_dump(mode="json", by_alias=True)))
+        return _json(content, status, _etag(content["version"]))
+
+    @app.get("/v1/commitments/{commitment_id}", response_model=Commitment, tags=["agenda"], responses=ERRORS)
+    def get_activity(p: Auth, commitment_id: UUID) -> JSONResponse:
+        with db.household_tx(p) as (cur, _):
+            c = activities.get(cur, commitment_id)
+        return _json(c, headers=_etag(c.version))
+
+    @app.put("/v1/commitments/{commitment_id}", response_model=Commitment, tags=["agenda"], responses=ERRORS)
+    def update_activity(p: Auth, commitment_id: UUID, body: ActivityUpdate, if_match: IfMatch = None) -> JSONResponse:
+        """Modifica di un'attività in agenda (If-Match obbligatorio): la preparazione segue la nuova data."""
+        version = drafts.parse_if_match(if_match, required=True)
+        with db.household_tx(p) as (cur, ctx):
+            c = activities.update(cur, ctx.household_id, commitment_id, body, version)
+        return _json(c, headers=_etag(c.version))
+
+    @app.delete("/v1/commitments/{commitment_id}", status_code=204, tags=["agenda"], responses=ERRORS,
+                response_class=Response)
+    def delete_activity(p: Auth, commitment_id: UUID, if_match: IfMatch = None) -> Response:
+        """Elimina un'attività dopo la conferma nel client: esce da agenda e prossimi piani."""
+        version = drafts.parse_if_match(if_match, required=True)
+        with db.household_tx(p) as (cur, _):
+            activities.delete(cur, commitment_id, version)
+        return Response(status_code=204)
 
     # --- agenda e conflitti (B10, T09) ----------------------------------------------
 

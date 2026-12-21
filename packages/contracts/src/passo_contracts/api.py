@@ -7,7 +7,7 @@ from enum import StrEnum
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from .errors import ApiModel, ErrorCode, StrictModel
 from .extraction import Basis, DraftKind, Due, Evidence, ExtractMeta, IssueCode, PageRange
@@ -114,6 +114,15 @@ class DraftPatch(DraftFields):
 class CommitmentStatus(StrEnum):
     ACTIVE = "ACTIVE"
     MERGED = "MERGED"
+    DELETED = "DELETED"
+
+
+class ActivityVariant(StrEnum):
+    """Precisa il tipo: verifica scritta o interrogazione (EXAM), progetto o ricerca (HOMEWORK)."""
+
+    WRITTEN = "WRITTEN"
+    ORAL = "ORAL"
+    PROJECT = "PROJECT"
 
 
 class Commitment(ApiModel):
@@ -131,6 +140,60 @@ class Commitment(ApiModel):
     profile_id: UUID | None = None
     source_id: UUID | None = None
     source_deleted: bool = Field(default=False, description="La fonte è stata eliminata: l'impegno confermato resta")
+    variant: ActivityVariant | None = None
+    topic: str | None = None
+    estimate_minutes: int | None = None
+    notes: str | None = None
+
+
+Text1000 = Annotated[str, Field(min_length=1, max_length=1000, pattern=r"\S")]
+Required80 = Annotated[str, Field(min_length=1, max_length=80, pattern=r"\S")]
+Required200 = Annotated[str, Field(min_length=1, max_length=200, pattern=r"\S")]
+Optional200 = Annotated[str, Field(min_length=1, max_length=200, pattern=r"\S")]
+
+
+class ActivityFields(ApiModel):
+    """Inserimento manuale (CR-002 I3.2): materia, tipo, descrizione e scadenza; il resto è facoltativo.
+    La scadenza può essere una data, «da comunicare» (UNKNOWN) o «senza scadenza» (NONE)."""
+
+    kind: DraftKind
+    variant: ActivityVariant | None = None
+    subject: Required80
+    title: Required200 = Field(description="Descrizione dell'attività")
+    due: Due
+    pages: PageRange | None = None
+    exercises: ExerciseList | None = None
+    topic: Optional200 | None = None
+    estimate_minutes: int | None = Field(default=None, ge=5, le=600)
+    notes: Text1000 | None = None
+
+    @model_validator(mode="after")
+    def _variant(self) -> ActivityFields:
+        ok = {None: True, ActivityVariant.WRITTEN: self.kind == DraftKind.EXAM,
+              ActivityVariant.ORAL: self.kind == DraftKind.EXAM,
+              ActivityVariant.PROJECT: self.kind == DraftKind.HOMEWORK}[self.variant]
+        if not ok:
+            raise ValueError("variant non compatibile con kind")
+        if self.pages is not None and self.pages.to < self.pages.from_:
+            raise ValueError("intervallo di pagine invertito")
+        return self
+
+
+class ActivityCreate(ActivityFields):
+    allow_duplicate: bool = Field(
+        default=False, description="true dopo che lo studente ha confermato di volere una seconda attività uguale")
+
+
+class ActivityUpdate(ActivityFields):
+    """Sostituisce tutti i campi dell'attività (If-Match con la versione letta)."""
+
+
+class Features(ApiModel):
+    """Cosa mostra il client (CR-002): esempi e allegati di prova solo nella demo."""
+
+    demo: bool
+    capture: Literal["LIVE", "REPLAY", "OFF"] = Field(
+        description="Interpretazione del testo: fornitore reale, replay della demo o spenta (solo inserimento manuale)")
 
 
 class ConfirmResult(ApiModel):
@@ -572,7 +635,11 @@ class PlanCandidate(ApiModel):
     title: str
     due: Due
     deadline: date | None = Field(description="Entro quando va fatto: preparazione o giorno prima della consegna")
-    suggested_minutes: int
+    suggested_minutes: int = Field(description="Minuti proposti per questo giorno (per le verifiche: la quota del "
+                                               "ripasso distribuito sui giorni precedenti)")
+    preparation_days_left: int | None = Field(
+        default=None,
+        description="Verifiche: giorni di preparazione che restano, oggi compreso (0 = giorno della prova)")
     version: int = Field(1, description="Versione dell'impegno: una scelta salvata vale solo per questa")
 
 
@@ -1113,12 +1180,23 @@ class CaptureQuestion(ApiModel):
     choices: list[CaptureChoice]
 
 
+class CaptureAttachmentInfo(ApiModel):
+    """Solo cosa è stato allegato e se si è letto: i file non vengono conservati (CR-002 I3.4)."""
+
+    kind: Literal["IMAGE", "PDF"]
+    pages: int | None = None
+    status: Literal["SENT", "READ", "UNREADABLE", "REJECTED"] = Field(
+        description="SENT inviato, READ letto, UNREADABLE illeggibile per il fornitore, REJECTED scartato dal core")
+    error_code: ErrorCode | None = None
+
+
 class CaptureMessage(ApiModel):
     seq: int
-    text: str
+    text: str = Field(description="Vuoto se il messaggio è fatto solo di allegati")
     sent_at: datetime
     status: Literal["PENDING", "DONE", "UNHANDLED", "FAILED", "SUPERSEDED"]
     error_code: ErrorCode | None = None
+    attachments: list[CaptureAttachmentInfo] = Field(default_factory=list)
 
 
 class CaptureOutcome(ApiModel):
@@ -1149,15 +1227,31 @@ class CaptureView(ApiModel):
 Message4000 = Annotated[str, Field(min_length=1, max_length=4000, pattern=r"\S")]
 
 
-class CaptureCreate(ApiModel):
-    text: Message4000
+class CaptureAttachmentIn(ApiModel):
+    """Foto, screenshot o PDF (al massimo 5 MB). Il tipo vero si ricava dal contenuto, non da questo campo."""
+
+    mime: Literal["image/png", "image/jpeg", "application/pdf"]
+    data_b64: Annotated[str, Field(min_length=4, max_length=7_000_000)]
+
+
+class _WithAttachments(ApiModel):
+    text: Message4000 | None = None
+    attachments: list[CaptureAttachmentIn] = Field(default_factory=list, max_length=6)
+
+    @model_validator(mode="after")
+    def _something(self) -> _WithAttachments:
+        if self.text is None and not self.attachments:
+            raise ValueError("scrivi qualcosa o allega un file")
+        return self
+
+
+class CaptureCreate(_WithAttachments):
     reference_at: datetime | None = Field(
         default=None, description="Solo ambiente di prova: istante di riferimento per le date relative")
 
 
-class CaptureMessageIn(ApiModel):
+class CaptureMessageIn(_WithAttachments):
     revision: int = Field(ge=1)
-    text: Message4000
 
 
 class CaptureItemPatch(ApiModel):

@@ -172,11 +172,38 @@ export interface Commitment {
   pages: PageRange | null;
   exercises: string[] | null;
   createdAt: string;
-  status: "ACTIVE" | "MERGED";
+  status: "ACTIVE" | "MERGED" | "DELETED";
   version: number;
   profileId: string | null;
   sourceId: string | null;
   sourceDeleted?: boolean;
+  variant?: ActivityVariant | null;
+  topic?: string | null;
+  estimateMinutes?: number | null;
+  notes?: string | null;
+}
+
+/** CR-002: verifica scritta o interrogazione (EXAM), progetto o ricerca (HOMEWORK). */
+export type ActivityVariant = "WRITTEN" | "ORAL" | "PROJECT";
+
+/** Corpo di POST e PUT /v1/commitments: inserimento manuale. */
+export interface ActivityFields {
+  kind: DraftKind;
+  variant: ActivityVariant | null;
+  subject: string;
+  title: string;
+  due: Due;
+  pages: PageRange | null;
+  exercises: string[] | null;
+  topic: string | null;
+  estimateMinutes: number | null;
+  notes: string | null;
+}
+
+export interface Features {
+  demo: boolean;
+  /** Interpretazione del testo: fornitore reale, replay della demo o spenta (solo inserimento manuale). */
+  capture: "LIVE" | "REPLAY" | "OFF";
 }
 
 export interface Preparation {
@@ -318,6 +345,8 @@ export interface PlanCandidate {
   due: Due;
   deadline: string | null;
   suggestedMinutes: number;
+  /** Verifiche: giorni di preparazione che restano, oggi compreso (0 = giorno della prova). */
+  preparationDaysLeft?: number | null;
   version: number; // versione dell'impegno (I1: una scelta salvata vale solo per questa)
 }
 
@@ -596,12 +625,22 @@ export interface CaptureQuestion {
   choices: CaptureChoice[];
 }
 
+/** Solo cosa è stato allegato e se si è letto: i file non vengono conservati (CR-002 I3.4). */
+export interface CaptureAttachmentInfo {
+  kind: "IMAGE" | "PDF";
+  pages: number | null;
+  status: "SENT" | "READ" | "UNREADABLE" | "REJECTED";
+  errorCode: ErrorCode | null;
+}
+
 export interface CaptureMessage {
   seq: number;
+  /** Vuoto se il messaggio è fatto solo di allegati. */
   text: string;
   sentAt: string;
   status: "PENDING" | "DONE" | "UNHANDLED" | "FAILED" | "SUPERSEDED";
   errorCode: ErrorCode | null;
+  attachments: CaptureAttachmentInfo[];
 }
 
 export interface CaptureOutcome {

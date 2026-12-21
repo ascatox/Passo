@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError } from "../api/client";
-import type { Agenda, AgendaItem, CaptureView, ConflictView, DraftView, SameAsResult } from "../api/types";
+import type { Agenda, AgendaItem, CaptureView, Commitment, ConflictView, DraftView, SameAsResult } from "../api/types";
+import { activityLabel, draftOf, shortName } from "../lib/activity";
 import { outcomeText } from "../lib/capture";
 import { newKey } from "../lib/ids";
-import { dayBefore, dueSentence, KIND_LABEL, longDate } from "../lib/italian";
+import { dayBefore, dueSentence, longDate } from "../lib/italian";
+import { ActivityForm } from "./ActivityForm";
 import { Announcer } from "./Announcer";
 import { DraftCard } from "./DraftCard";
 
@@ -50,6 +52,8 @@ export function AgendaScreen({ onAdd }: { onAdd: (opener: HTMLElement) => void }
   const [editingPrep, setEditingPrep] = useState<string | null>(null);
   const [prepDate, setPrepDate] = useState("");
   const [prepError, setPrepError] = useState<string | null>(null);
+  // CR-002 I3.2: una sola azione aperta per volta su un impegno (modifica, duplica o conferma dell'eliminazione).
+  const [action, setAction] = useState<{ id: string; kind: "edit" | "copy" | "delete" } | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -133,6 +137,17 @@ export function AgendaScreen({ onAdd }: { onAdd: (opener: HTMLElement) => void }
     }
   }
 
+  function focusItem(id: string) {
+    requestAnimationFrame(() => document.getElementById(`act-${id}`)?.focus());
+  }
+
+  const remove = (c: Commitment) => act(async () => {
+    await api(`/v1/commitments/${c.id}`, { method: "DELETE", ifMatch: c.version });
+    setAction(null);
+    requestAnimationFrame(() => document.getElementById("ag-items")?.focus());
+    return `Eliminata: ${shortName(c)}.`;
+  });
+
   const byId = new Map((agenda?.items ?? []).map((i) => [i.commitment.id, i]));
   const shown = new Set<string>();
   const openDrafts = agenda ? [...agenda.toClarify, ...agenda.toConfirm] : [];
@@ -159,7 +174,7 @@ export function AgendaScreen({ onAdd }: { onAdd: (opener: HTMLElement) => void }
       {agenda && <>
 
       <section aria-labelledby="ag-items">
-        <h2 id="ag-items">In agenda</h2>
+        <h2 id="ag-items" tabIndex={-1}>In agenda</h2>
         {agenda.items.length === 0 && <p>Nessun impegno confermato. Le bozze entrano in agenda solo dopo la conferma.</p>}
         <ol className="agenda-items">
           {agenda.items.map((item) => {
@@ -169,11 +184,17 @@ export function AgendaScreen({ onAdd }: { onAdd: (opener: HTMLElement) => void }
             pairs.forEach((o) => shown.add(`${c.id}|${o.commitment.id}`));
             return (
               <li key={c.id} className="agenda-item" data-testid="agenda-item">
-                <h3>{KIND_LABEL[c.kind]} · {c.subject}</h3>
+                <h3 id={`act-${c.id}`} tabIndex={-1}>{activityLabel(c)} · {c.subject}</h3>
                 <p className="agenda-title">{c.title}</p>
                 <p><span className="label">Quando:</span> <strong data-testid="due">{shortDue(item)}</strong>
                   {item.sourceLabel && <span className="hint"> · da {item.sourceLabel}</span>}
                   {c.sourceDeleted && <span className="hint" data-testid="source-deleted"> · fonte eliminata</span>}</p>
+                {(c.topic || c.estimateMinutes || c.notes) && (
+                  <p className="hint">
+                    {[c.topic && `Argomento: ${c.topic}`, c.estimateMinutes && `circa ${c.estimateMinutes} minuti`,
+                      c.notes].filter(Boolean).join(" · ")}
+                  </p>
+                )}
                 {item.preparation && c.due.kind === "KNOWN" && (
                   <div className="prep">
                     {editingPrep === c.id ? (
@@ -209,7 +230,7 @@ export function AgendaScreen({ onAdd }: { onAdd: (opener: HTMLElement) => void }
                 {pairs.map((o) => (
                   <div key={o.commitment.id} className="similar" role="group" aria-label="Possibile doppione"
                     data-testid="similar">
-                    <p>Simile a: {KIND_LABEL[o.commitment.kind].toLowerCase()} di {o.commitment.subject},{" "}
+                    <p>Simile a: {activityLabel(o.commitment).toLowerCase()} di {o.commitment.subject},{" "}
                       {shortDue(o)}{o.sourceLabel && <> (da {o.sourceLabel})</>}. È la stessa?</p>
                     <div className="actions">
                       <button type="button" className="secondary" disabled={busy} onClick={() => void sameAs(item, o)}>
@@ -221,6 +242,39 @@ export function AgendaScreen({ onAdd }: { onAdd: (opener: HTMLElement) => void }
                     </div>
                   </div>
                 ))}
+                {action?.id !== c.id && (
+                  <div className="actions item-actions">
+                    <button type="button" className="link-button" onClick={() => setAction({ id: c.id, kind: "edit" })}>
+                      Modifica<span className="sr-only"> {shortName(c)}</span></button>
+                    <button type="button" className="link-button" onClick={() => setAction({ id: c.id, kind: "copy" })}>
+                      Duplica<span className="sr-only"> {shortName(c)}</span></button>
+                    <button type="button" className="link-button danger-text" onClick={() => setAction({ id: c.id, kind: "delete" })}>
+                      Elimina<span className="sr-only"> {shortName(c)}</span></button>
+                  </div>
+                )}
+                {action?.id === c.id && action.kind === "delete" && (
+                  <div className="confirm-delete" role="group" aria-labelledby={`del-${c.id}`} data-testid="confirm-delete">
+                    <p id={`del-${c.id}`}><strong>Eliminare «{shortName(c)}»?</strong> Esce dall&apos;agenda e dai prossimi piani.</p>
+                    <div className="actions">
+                      <button type="button" className="danger" disabled={busy} autoFocus onClick={() => void remove(c)}>Elimina</button>
+                      <button type="button" className="secondary" onClick={() => { setAction(null); focusItem(c.id); }}>Annulla</button>
+                    </div>
+                  </div>
+                )}
+                {action?.id === c.id && action.kind !== "delete" && (
+                  <div className="activity-edit" role="group"
+                    aria-label={action.kind === "edit" ? `Modifica ${shortName(c)}` : `Copia di ${shortName(c)}`}>
+                    {action.kind === "copy" && <p className="hint">Copia: cambia quello che serve, poi aggiungila.</p>}
+                    <ActivityForm key={action.kind} editing={action.kind === "edit" ? c : undefined}
+                      initial={action.kind === "copy" ? draftOf(c) : undefined}
+                      onCancel={() => { setAction(null); focusItem(c.id); }}
+                      onSaved={(saved, created) => {
+                        setAction(null);
+                        setAnnounce(created ? `Aggiunta: ${shortName(saved)}.` : `Salvata: ${shortName(saved)}.`);
+                        void load().then(() => focusItem(saved.id));
+                      }} />
+                  </div>
+                )}
               </li>
             );
           })}

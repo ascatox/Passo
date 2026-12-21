@@ -6,8 +6,9 @@ potrebbe superare il tetto non parte. Output vincolato allo schema JSON dei cont
 stesse regole del replay: una risposta che non passa diventa INVALID_RESPONSE, mai un dato parziale.
 
 Dati inviati al fornitore (§4.3): i byte del file del catalogo, data di ricezione e numero di pagine per
-l'estrazione; passaggio, estratti e stringhe vietate per l'indizio. Mai id di famiglia o utente, note,
-riepiloghi. Nei log solo codici, mai testo del documento o della risposta (S1-10).
+l'estrazione; passaggio, estratti e stringhe vietate per l'indizio; per l'acquisizione (solo con
+PASSO_AI_CAPTURE_LIVE=1) il messaggio, le foto e i PDF allegati e l'agenda con riferimenti opachi. Mai id di famiglia
+o utente, note, riepiloghi. Nei log solo codici, mai testo del documento o della risposta (S1-10).
 """
 
 from __future__ import annotations
@@ -18,7 +19,8 @@ import json
 import logging
 import threading
 import time
-from dataclasses import dataclass
+from collections import OrderedDict
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -65,6 +67,11 @@ from .budget import BudgetExceeded, Price, SpendCap, estimate_input_tokens
 from .replay import AdapterError
 
 log = logging.getLogger("passo.ai.anthropic")
+
+CAPTURE_CACHE_S = 600  # richieste identiche entro 10 minuti: una sola chiamata
+CAPTURE_CACHE_MAX = 256
+ATTACHMENT_TIMEOUT_S = 45
+ATTACHMENT_MAX_TOKENS = 6000
 
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
 
@@ -185,10 +192,17 @@ class AnthropicAdapter:
         self.capture_calls = 0
         # CR-001: il testo libero dello studente va al fornitore solo se autorizzato a parte (PASSO_AI_CAPTURE_LIVE=1)
         self.capture_enabled = capture_enabled
+        # CR-002: stessa richiesta (stesso testo, contesto e istante) entro 10 minuti = stessa risposta, senza una
+        # seconda chiamata a pagamento (doppio invio, nuovo tentativo dopo una risposta persa).
+        self._capture_cache: OrderedDict[str, tuple[float, CaptureEnvelope]] = OrderedDict()
         self._capture_schema = _schema(CaptureOutput)
         self._extract_schema = _extraction_schema()
         self._hint_schema = _schema(HintOutput)
         self._formulary_schema = _schema(FormularyOutput)
+
+    @property
+    def capture_mode(self) -> str:
+        return "LIVE" if self.capture_enabled and "capture" in self.config.operations else "OFF"
 
     # --- costo -----------------------------------------------------------------------------------------
     def _worst_case_eur(self, op: Operation, input_tokens: int) -> float:
@@ -340,6 +354,9 @@ class AnthropicAdapter:
             log.info("acquisizione dal vivo non autorizzata: nessuna chiamata")
             raise AdapterError(ErrorCode.CAPTURE_UNHANDLED)
         op = self.config.operations["capture"]
+        if req.attachments:  # foto e PDF: più tempo e più spazio per le trascrizioni in readings
+            op = replace(op, timeout_s=max(op.timeout_s, ATTACHMENT_TIMEOUT_S),
+                         max_tokens=max(op.max_tokens, ATTACHMENT_MAX_TOKENS))
         body = {
             "messaggio": req.text,
             "inviato_il": req.sent_at.isoformat(),
@@ -348,14 +365,61 @@ class AnthropicAdapter:
             "proposta": [r.model_dump(mode="json") for r in req.rows],
         }
         text = json.dumps(body, ensure_ascii=False)
-        est = estimate_input_tokens(text_chars=len(prompts.CAPTURE_SYSTEM) + len(text))
-        payload, usage, latency_ms, model = await self._call(op, prompts.CAPTURE_SYSTEM,
-                                                             [{"type": "text", "text": text}],
+        digest = hashlib.sha256(f"{op.model}|{prompts.CAPTURE_VERSION}|{req.origin}|{text}".encode())
+        for a in req.attachments:
+            digest.update(f"|{a.id}|{a.mime}|{a.content_b64 or ''}|{a.text or ''}".encode())
+        key = digest.hexdigest()
+        cached = self._cached_capture(key)
+        if cached is not None:
+            log.info("acquisizione: richiesta identica recente, nessuna nuova chiamata")
+            return cached
+        content, images, pdf_pages, chars = [], 0, 0, len(prompts.CAPTURE_SYSTEM) + len(text)
+        for a in req.attachments:
+            # Ogni allegato è preceduto dal suo nome: il modello lo cita in readings. Il contenuto resta un dato.
+            content.append({"type": "text", "text": f"Allegato {a.id}:"})
+            if a.text is not None:
+                content.append({"type": "text", "text": a.text})
+                chars += len(a.text)
+            elif a.mime == "application/pdf":
+                content.append({"type": "document", "source": {"type": "base64", "media_type": a.mime,
+                                                               "data": a.content_b64}})
+                pdf_pages += a.pages
+            else:
+                content.append({"type": "image", "source": {"type": "base64", "media_type": a.mime,
+                                                            "data": a.content_b64}})
+                images += 1
+        content.append({"type": "text", "text": text})
+        est = estimate_input_tokens(text_chars=chars, images=images, pdf_pages=pdf_pages)
+        payload, usage, latency_ms, model = await self._call(op, prompts.CAPTURE_SYSTEM, content,
                                                              self._capture_schema, est)
         try:
             output = CaptureOutput.model_validate(payload)
         except ValueError:
             raise AdapterError(ErrorCode.INVALID_RESPONSE) from None
+        sent = {a.id for a in req.attachments}
+        if any(r.attachment not in sent for r in output.readings):
+            log.warning("acquisizione: lettura di un allegato inesistente")
+            raise AdapterError(ErrorCode.INVALID_RESPONSE)
         meta = CaptureMeta(schema_version=CAPTURE_SCHEMA_VERSION, mode=self.mode, latency_ms=latency_ms,
                            usage=usage, model=model, prompt_version=prompts.CAPTURE_VERSION)
-        return CaptureEnvelope(output=output, meta=meta)
+        envelope = CaptureEnvelope(output=output, meta=meta)
+        self._remember_capture(key, envelope)
+        return envelope
+
+    def _cached_capture(self, key: str) -> CaptureEnvelope | None:
+        now = time.monotonic()
+        with self._lock:
+            for k in [k for k, (at, _) in self._capture_cache.items() if now - at > CAPTURE_CACHE_S]:
+                del self._capture_cache[k]
+            hit = self._capture_cache.get(key)
+        if hit is None:
+            return None
+        env = hit[1]
+        free = env.meta.model_copy(update={"usage": Usage(cost_known=True, cost_eur=0.0), "latency_ms": 0})
+        return env.model_copy(update={"meta": free})
+
+    def _remember_capture(self, key: str, envelope: CaptureEnvelope) -> None:
+        with self._lock:
+            self._capture_cache[key] = (time.monotonic(), envelope)
+            while len(self._capture_cache) > CAPTURE_CACHE_MAX:
+                self._capture_cache.popitem(last=False)

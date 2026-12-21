@@ -262,3 +262,36 @@ def test_ux_i3_preview_writes_nothing_and_matches_the_proposal(stack: Stack) -> 
 
     b = stack.login("profilo-b")
     assert stack.api.post(f"{BASE}/preview", json=body, headers=b).status_code == 404  # altra famiglia
+
+
+def test_imp17_exam_preparation_spread_over_previous_days(stack: Stack) -> None:
+    """CR-002 IMP17: una verifica di venerdì genera ripasso nei giorni prima, non tutto in un giorno.
+    Senza stima un blocco al giorno da lunedì a mercoledì e due giovedì (ripasso finale); con una stima il tempo
+    che resta, tolto quello già messo nei piani accettati, si divide per i giorni rimasti."""
+    h = stack.login()
+    availability(stack, h, [{"weekday": d, "start": "15:00", "end": "17:00", "kind": "AVAILABLE"} for d in range(1, 6)])
+    exam = commitment(stack, h, "EXAM", "Fisica", {"kind": "KNOWN", "date": "2026-12-18"})
+    plans = f"/v1/profiles/{PROFILE_A}/plans"
+
+    def cand(day: str, cid: str) -> dict:
+        return next(c for c in stack.api.get(f"{plans}/{day}", headers=h).json()["candidates"]
+                    if c["commitmentId"] == cid)
+
+    block = stack.api.get("/v1/me", headers=h).json()["profiles"][0]["blockMinutes"]
+    week = {d: cand(d, exam) for d in ("2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18")}
+    assert [c["suggestedMinutes"] for c in week.values()] == [block, block, block, 2 * block, block]
+    assert [c["preparationDaysLeft"] for c in week.values()] == [4, 3, 2, 1, 0]
+    assert all(c["deadline"] == "2026-12-17" for c in week.values())
+
+    # Con una stima di 120 minuti: 30 al giorno; dopo un piano accettato lunedì con 30 minuti, ancora 30 al giorno.
+    r = stack.api.get(f"/v1/commitments/{exam}", headers=h)
+    upd = stack.api.put(f"/v1/commitments/{exam}", headers={**h, "If-Match": r.headers["ETag"]},
+                        json={"kind": "EXAM", "variant": "WRITTEN", "subject": "Fisica", "title": "Fisica di prova",
+                              "due": {"kind": "KNOWN", "date": "2026-12-18"}, "estimateMinutes": 120})
+    assert upd.status_code == 200, upd.text
+    assert cand("2026-12-14", exam)["suggestedMinutes"] == 30
+    proposal = post(stack, h, f"{plans}/2026-12-14/proposals", {"items": [{"commitmentId": exam, "minutes": 30}]})
+    assert proposal.status_code == 201, proposal.text
+    assert post(stack, h, f"/v1/plans/{proposal.json()['id']}/accept").status_code == 200
+    assert cand("2026-12-15", exam)["suggestedMinutes"] == 30  # (120 − 30) / 3
+    assert cand("2026-12-17", exam)["suggestedMinutes"] == 90  # ultimo giorno: tutto quel che resta

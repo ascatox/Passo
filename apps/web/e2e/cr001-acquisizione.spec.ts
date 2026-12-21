@@ -26,7 +26,7 @@ const panel = (page: Page) => page.getByRole("dialog", { name: "Aggiungi" });
 
 async function write(page: Page, text: string): Promise<void> {
   await panel(page).getByRole("textbox").fill(text);
-  await panel(page).getByRole("button", { name: "Invia" }).click();
+  await panel(page).getByRole("button", { name: /^(Invia|Organizza i compiti)$/ }).click();
 }
 
 async function rowsText(page: Page): Promise<string[]> {
@@ -56,17 +56,17 @@ test("AT01: tre compiti in un messaggio, da Oggi, con una sola conferma", async 
   await write(page, CASO_A);
   await expect(panel(page).getByTestId("capture-headline")).toHaveText("Ho trovato tre attività. Le aggiungo all'agenda?");
   expect(await rowsText(page)).toEqual([
-    "Mar 15 dic Matematica Esercizi 315, 321 e 326 · pag. 801 Correggi",
-    "Mer 16 dic Fisica Verifica sulla dinamica Correggi",
-    "Ven 18 dic Storia Interrogazione su Augusto Correggi",
+    "Mar 15 dic Matematica Esercizi 315, 321 e 326 · pag. 801 Correggi Togli",
+    "Mer 16 dic Fisica Verifica sulla dinamica Correggi Togli",
+    "Ven 18 dic Storia Interrogazione su Augusto Correggi Togli",
   ]);
   // Zero campi da compilare dopo il messaggio: solo le caselle delle righe e il campo per continuare.
   await expect(panel(page).locator("input:not([type=checkbox]), select")).toHaveCount(0);
   expect(await axe(page)).toEqual([]);
   await page.screenshot({ path: `${shotsDir}/cr001-caso-a-riepilogo.png` });
-  await panel(page).getByRole("button", { name: "Aggiungi 3 attività" }).click();
+  await panel(page).getByRole("button", { name: "Conferma e aggiungi 3 attività" }).click();
   await expect(panel(page).getByTestId("capture-outcome")).toContainText("3 attività aggiunte");
-  await expect(panel(page).getByRole("button", { name: "Organizza il mio studio" })).toBeVisible();
+  await expect(panel(page).getByRole("button", { name: "Organizza il pomeriggio" })).toBeVisible();
   await panel(page).getByRole("button", { name: "Apri agenda" }).click();
   await page.reload();
   await expect(page.getByRole("heading", { level: 1, name: "Agenda" })).toBeVisible();
@@ -84,8 +84,8 @@ test("AT02 e AT13: una scadenza mancante resta da chiarire, poi si completa senz
   await expect(panel(page).getByTestId("capture-question")).toHaveCount(0); // nessuna domanda bloccante
   await expect(panel(page).getByTestId("capture-deferred-note")).toHaveText("Gli esercizi resteranno in Da chiarire.");
   expect(await rowsText(page)).toEqual([
-    "Mar 15 dic Fisica Verifica sui tre principi della dinamica · pp. 125–148 Correggi",
-    "Data da comunicare Fisica Esercizi 31 e 32 Correggi La data deve ancora essere comunicata",
+    "Mar 15 dic Fisica Verifica sui tre principi della dinamica · pp. 125–148 Correggi Togli",
+    "Data da comunicare Fisica Esercizi 31 e 32 Correggi Togli La data deve ancora essere comunicata",
   ]);
   await page.screenshot({ path: `${shotsDir}/cr001-caso-b.png` });
   await panel(page).getByRole("button", { name: "Aggiungi la verifica" }).click();
@@ -94,12 +94,12 @@ test("AT02 e AT13: una scadenza mancante resta da chiarire, poi si completa senz
 
   await write(page, "Gli esercizi 31 e 32 sono per venerdì");
   await expect(panel(page).getByText("Completa un'attività che era in Da chiarire.")).toBeVisible();
-  expect(await rowsText(page)).toEqual(["Ven 18 dic Fisica Esercizi 31 e 32 Correggi Completa un'attività che era in Da chiarire."]);
+  expect(await rowsText(page)).toEqual(["Ven 18 dic Fisica Esercizi 31 e 32 Correggi Togli Completa un'attività che era in Da chiarire."]);
   await panel(page).getByRole("button", { name: "Aggiungi gli esercizi" }).click();
   await expect(panel(page).getByTestId("capture-outcome")).toContainText("1 attività aggiunta");
   await panel(page).getByRole("button", { name: "Apri agenda" }).click();
   await expect(page.getByText("Niente in sospeso.")).toBeVisible();
-  await expect(page.getByText("Esercizi 31 e 32")).toHaveCount(1);
+  await expect(page.getByTestId("agenda-item").filter({ hasText: "Esercizi 31 e 32" })).toHaveCount(1);
 });
 
 test("AT03: «Anzi, storia è giovedì» cambia solo quella riga", async ({ page }) => {
@@ -111,13 +111,13 @@ test("AT03: «Anzi, storia è giovedì» cambia solo quella riga", async ({ page
   await write(page, "Anzi, storia è giovedì");
   await expect(panel(page).getByText("Ho corretto: Storia · Interrogazione su Augusto · gio 17 dic.")).toBeVisible();
   expect(await rowsText(page)).toEqual([
-    "Mar 15 dic Matematica Esercizi 315, 321 e 326 · pag. 801 Correggi",
-    "Mer 16 dic Fisica Verifica sulla dinamica Correggi",
-    "Gio 17 dic Storia Interrogazione su Augusto Correggi",
+    "Mar 15 dic Matematica Esercizi 315, 321 e 326 · pag. 801 Correggi Togli",
+    "Mer 16 dic Fisica Verifica sulla dinamica Correggi Togli",
+    "Gio 17 dic Storia Interrogazione su Augusto Correggi Togli",
   ]);
   // Si può anche escludere una riga: il conteggio del pulsante si aggiorna.
   await panel(page).getByRole("checkbox", { name: /Matematica/ }).uncheck();
-  await expect(panel(page).getByRole("button", { name: "Aggiungi 2 attività" })).toBeVisible();
+  await expect(panel(page).getByRole("button", { name: "Conferma e aggiungi 2 attività" })).toBeVisible();
 });
 
 test("AT05 e AT15: spostamento con prima/dopo, deselezionato finché non lo si sceglie", async ({ page }) => {
@@ -196,7 +196,7 @@ test("Schermate: iPad in verticale e testo al 200%", async ({ page }) => {
   await page.screenshot({ path: `${shotsDir}/cr001-ipad-200.png`, fullPage: true });
 });
 
-test("Inserimento dettagliato: il vecchio percorso resta raggiungibile dal pannello", async ({ page }) => {
+test("Demo: l'import guidato da esempi resta raggiungibile dal pannello", async ({ page }) => {
   await start(page);
   await openDetailed(page);
   await expect(page.getByLabel("Assistita")).toBeVisible();

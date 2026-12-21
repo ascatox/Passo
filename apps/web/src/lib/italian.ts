@@ -55,6 +55,14 @@ export function dayBefore(iso: string): string {
 
 export function dueSentence(due: { kind: string; date?: string }): string {
   if (due.kind === "KNOWN" && due.date) return longDate(due.date);
-  if (due.kind === "UNKNOWN") return "data da chiarire";
+  if (due.kind === "UNKNOWN") return "data da comunicare";
   return "nessuna scadenza";
+}
+
+/** Ripasso distribuito di una verifica (CR-002 IMP17): quanti giorni restano, oggi compreso. */
+export function prepSentence(daysLeft: number | null | undefined): string | null {
+  if (daysLeft == null) return null;
+  if (daysLeft === 0) return "oggi c'è la verifica: solo un ripasso veloce";
+  if (daysLeft === 1) return "ultimo giorno di ripasso";
+  return `ripasso diviso su ${daysLeft} giorni, oggi compreso`;
 }

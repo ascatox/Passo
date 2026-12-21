@@ -48,6 +48,7 @@
     "CAPTURE_STALE",
     "CAPTURE_CLOSED",
     "CAPTURE_UNHANDLED",
+    "ACTIVITY_DUPLICATE",
     "TRIAL_OPEN_ITEMS",
     "TRIAL_CLOSED",
     "IDEMPOTENCY_KEY_REQUIRED",
@@ -62,6 +63,35 @@
   "models": {
     "CaptureEnvelope": {
       "$defs": {
+        "AttachmentReading": {
+          "additionalProperties": false,
+          "description": "Cosa il modello ha letto in un allegato (CR-002 I3.4). Il core accetta un'operazione solo se la sua citazione\nsta nel messaggio o in una di queste trascrizioni; le trascrizioni non vengono salvate.",
+          "properties": {
+            "attachment": {
+              "pattern": "^a\\d$",
+              "title": "Attachment",
+              "type": "string"
+            },
+            "readable": {
+              "description": "false se l'allegato è illeggibile o non riguarda la scuola",
+              "title": "Readable",
+              "type": "boolean"
+            },
+            "text": {
+              "description": "Trascrizione fedele delle sole parti che riguardano compiti, verifiche e interrogazioni",
+              "maxLength": 4000,
+              "title": "Text",
+              "type": "string"
+            }
+          },
+          "required": [
+            "attachment",
+            "readable",
+            "text"
+          ],
+          "title": "AttachmentReading",
+          "type": "object"
+        },
         "CaptureMeta": {
           "additionalProperties": false,
           "properties": {
@@ -294,6 +324,14 @@
               "maxItems": 20,
               "title": "Ops",
               "type": "array"
+            },
+            "readings": {
+              "items": {
+                "$ref": "#/$defs/AttachmentReading"
+              },
+              "maxItems": 6,
+              "title": "Readings",
+              "type": "array"
             }
           },
           "required": [
@@ -441,6 +479,20 @@
         "When": {
           "additionalProperties": false,
           "properties": {
+            "anchor": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Solo IN_DAYS e WEEKDAY: data scritta nel testo da cui contare (messaggio inoltrato con la sua data, pagina del registro datata). Assente: dall'invio",
+              "title": "Anchor"
+            },
             "date": {
               "anyOf": [
                 {
@@ -533,6 +585,66 @@
     },
     "CaptureRequest": {
       "$defs": {
+        "CaptureAttachment": {
+          "additionalProperties": false,
+          "description": "Foto, screenshot o PDF già controllati dal core (tipo dai magic bytes, struttura, pagine). Un PDF con testo\narriva come testo (meno dati al fornitore); una scansione arriva come documento.",
+          "properties": {
+            "content_b64": {
+              "anyOf": [
+                {
+                  "maxLength": 6990510,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Content B64"
+            },
+            "id": {
+              "pattern": "^a\\d$",
+              "title": "Id",
+              "type": "string"
+            },
+            "mime": {
+              "enum": [
+                "image/png",
+                "image/jpeg",
+                "application/pdf"
+              ],
+              "title": "Mime",
+              "type": "string"
+            },
+            "pages": {
+              "maximum": 10,
+              "minimum": 1,
+              "title": "Pages",
+              "type": "integer"
+            },
+            "text": {
+              "anyOf": [
+                {
+                  "maxLength": 20000,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Testo del PDF, pagina per pagina, quando il file lo contiene",
+              "title": "Text"
+            }
+          },
+          "required": [
+            "id",
+            "mime",
+            "pages"
+          ],
+          "title": "CaptureAttachment",
+          "type": "object"
+        },
         "ContextItem": {
           "additionalProperties": false,
           "description": "Impegno attivo o bozza aperta del profilo, senza id del database.",
@@ -673,6 +785,14 @@
       },
       "additionalProperties": false,
       "properties": {
+        "attachments": {
+          "items": {
+            "$ref": "#/$defs/CaptureAttachment"
+          },
+          "maxItems": 6,
+          "title": "Attachments",
+          "type": "array"
+        },
         "context": {
           "items": {
             "$ref": "#/$defs/ContextItem"
@@ -680,6 +800,17 @@
           "maxItems": 60,
           "title": "Context",
           "type": "array"
+        },
+        "origin": {
+          "default": "MESSAGE",
+          "description": "Messaggio dello studente o testo letto da un allegato",
+          "enum": [
+            "MESSAGE",
+            "PHOTO",
+            "DOCUMENT"
+          ],
+          "title": "Origin",
+          "type": "string"
         },
         "request_id": {
           "format": "uuid",
@@ -702,7 +833,6 @@
         },
         "text": {
           "maxLength": 4000,
-          "minLength": 1,
           "title": "Text",
           "type": "string"
         },
@@ -2619,6 +2749,7 @@
             "CAPTURE_STALE",
             "CAPTURE_CLOSED",
             "CAPTURE_UNHANDLED",
+            "ACTIVITY_DUPLICATE",
             "TRIAL_OPEN_ITEMS",
             "TRIAL_CLOSED",
             "IDEMPOTENCY_KEY_REQUIRED",

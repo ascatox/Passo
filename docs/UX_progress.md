@@ -9,8 +9,10 @@ iterazione aggiunge qui prove, limiti e la prossima.
 | I1 · Posso interrompermi senza perdere le scelte | consegnata (21/12) | sezione I1 qui sotto |
 | I2 · Dalla prima apertura ai primi compiti | consegnata (21/12) | sezione I2 qui sotto e CR-001 |
 | I3 · Accetto un piano senza compilare un modulo | consegnata (21/12) | sezione I3 qui sotto |
-| I4 · Inizia apre il lavoro giusto | prossima | — |
-| I5 · Se salto un compito so come recuperarlo | da fare | — |
+| CR-002 I3.2 · Inserimento manuale reale (P0, anticipata il 21/12) | consegnata (21/12) | sezione CR-002 qui sotto |
+| CR-002 I3.3–I3.5 · testo con fornitore reale, foto e PDF, consolidamento | prossime | — |
+| I4 · Inizia apre il lavoro giusto | pronta in locale, dopo CR-002 | — |
+| I5 · Se salto un compito so come recuperarlo | pronta in locale, dopo CR-002 | — |
 | I6 · Acquisizione da fonti diverse (CR-001, seconda consegna) | da fare: allegati, dettatura, AT04 con screenshot, AT06, AT07, AT14 | — |
 
 ## CR-001 · prima consegna (21/12/2026)
@@ -129,3 +131,145 @@ a sinistra (non c'è una barra in basso). Le priorità si cambiano dal modulo di
 trascinando i compiti nella scheda.
 
 Prossima iterazione: **I4** (Inizia apre il lavoro giusto).
+
+## CR-002 I3.2 · Inserimento manuale reale (21/12/2026)
+
+CR-002 (P0) anticipa l'acquisizione reale rispetto a I4–I6: prima un percorso manuale che non dipende da AI, catalogo
+sintetico o chiamate esterne.
+
+**Problema riprodotto.** Senza le frasi del replay il pannello «Aggiungi» non portava a nulla di utile: il testo
+diventava un appunto e l'unica alternativa era «Inserimento dettagliato», cioè l'import con Esempio A/B e la scelta
+Manuale/Assistita. Un impegno confermato non si poteva modificare né eliminare.
+
+**Cosa cambia.**
+- API: `POST /v1/commitments` (Idempotency-Key) crea un'attività da zero, `GET`/`PUT` (If-Match) la legge e modifica,
+  `DELETE` (If-Match) la elimina. `GET /v1/features` dice al client se è la demo (`PASSO_DEMO`, predefinito solo in
+  locale e nei test).
+- Migrazione `0010_activities`: scadenza `UNKNOWN` («Data da comunicare») anche per gli impegni, tipo preciso
+  (`variant`: verifica scritta, interrogazione, progetto o ricerca), argomento, durata stimata, note, stato `DELETED`.
+  Il ritorno indietro si rifiuta se esistono attività eliminate o con data da comunicare.
+- Planner: una data da comunicare resta in agenda ma non entra nel piano; la durata stimata diventa la durata proposta.
+  Le verifiche hanno la loro preparazione come prima; cambiare data o tipo la ricalcola o la toglie.
+- Pannello: «Organizza i compiti» e, ben visibile, «Inserisci manualmente»: materia (con suggerimenti), sei tipi,
+  «Cosa devi fare?», quando (Domani, Dopodomani, Lunedì se domani è sabato o domenica, Scegli data, Data da
+  comunicare, Senza scadenza) e «Altri dettagli» (pagine, esercizi, argomento, minuti, note). Dopo il salvataggio: «Ho
+  aggiunto … alla tua agenda» con Organizza il pomeriggio, Apri agenda, Aggiungi altro. Chiudendo il pannello i valori
+  restano (IMP15).
+- Agenda: per ogni attività Modifica, Duplica ed Elimina con conferma sul posto; focus restituito all'attività.
+- Esempi, replay e import guidato restano solo nella demo, dentro «Demo: esempi».
+
+**Prove.**
+
+| Prova | Ambiente | Esito | Evidenza |
+|---|---|---|---|
+| IMP01–IMP03 compito, verifica scritta, interrogazione da zero | pytest + Chromium 1024×768 | ✓ | `test_activities.py`, `cr002-manuale.spec.ts`, `cr002-*.png` |
+| IMP04 modifica della data, preparazione che segue, versione vecchia 412 | pytest + Chromium | ✓ | idem |
+| IMP05 eliminazione dopo conferma, fuori da agenda e planner | pytest + Chromium | ✓ | idem, `cr002-elimina.png` |
+| IMP11 data da comunicare distinta da senza scadenza | pytest + Chromium | ✓ | idem |
+| IMP15 chiudo e riapro il pannello durante l'inserimento | Chromium | ✓ | `cr002-manuale.spec.ts` |
+| IMP16 isolamento tra famiglie | pytest | ✓ | `test_imp16_isolation`, rotte in `test_ti.py` |
+| IMP18 dopo uscita e nuovo accesso | pytest + Chromium | ✓ | idem |
+| IMP19 WebKit iPad | CI (WebKit non è installato qui) | da verificare in CI | stesso spec |
+| IMP20 senza cartella sintetica e senza servizio AI | pytest | ✓ | `test_imp18_imp20…` |
+| Regressione: pytest completo, vitest 54, Playwright Chromium 48 + 1 saltato | locale | ✓ | — |
+
+**Limiti.** «Materiali allegati» non è ancora nel modulo manuale: arriva con foto e PDF (I3.4). «Lunedì» compare solo
+quando domani è sabato o domenica, perché Passo non sa se la scuola fa il sabato. Il testo libero fuori dalla demo
+non viene ancora interpretato (fornitore reale in I3.3): il pannello porta all'inserimento manuale senza perdere il
+testo. Prove su schermi diversi in emulazione, non su iPad fisico.
+
+Prossima iterazione: **CR-002 I3.3** (interpretazione reale del testo).
+
+## CR-002 I3.3 · Interpretazione reale del testo (21/12/2026)
+
+**Cosa cambia.**
+- Modalità: `GET /v1/features` restituisce `capture` = `LIVE` (fornitore configurato e `PASSO_AI_CAPTURE_LIVE=1`),
+  `REPLAY` (solo demo) oppure `OFF`. Fuori dalla demo il replay non è mai usato: diventa `OFF` e il pannello apre
+  l'inserimento manuale (IMP14).
+- Fornitore: prompt `capture@2` per testo da registro elettronico, inoltri WhatsApp, dettato con refusi e
+  abbreviazioni; `anchor` per contare le date relative dal giorno in cui il messaggio è stato scritto. Output validato
+  con Pydantic, tetto di spesa, timeout e retry già presenti; richieste identiche entro 10 minuti servite dalla cache
+  senza nuova spesa. Il modello non scrive in Agenda.
+- Riepilogo: ogni riga si modifica, si deseleziona o si toglie (`POST /v1/captures/{id}/items/{item}/remove`);
+  «Conferma e aggiungi N attività», poi «Ho aggiunto N attività alla tua agenda.».
+- Avviso esplicito nel pannello quando il testo va a un servizio esterno.
+- 12 frasi sintetiche nuove in `eval/capture/phrasings.json`, non presenti nel replay (`make eval-capture` lo verifica).
+
+**Prove.**
+
+| Prova | Fornitore | Esito |
+|---|---|---|
+| Modalità OFF/REPLAY/LIVE, rimozione riga, anchor | simulato (pytest, Chromium con risposta finta) | ✓ |
+| Cache delle richieste identiche | simulato (client finto) | ✓ |
+| 12 frasi nuove sconosciute al replay | replay | ✓ tutte UNHANDLED |
+| 12 frasi nuove interpretate dal modello | **reale** (OpenRouter, `anthropic/claude-sonnet-5.5`, 21/12 19:36, autorizzata da Antonio, spesa 0,15 €) | 11/12 esatte. «Per il 18/12 tema di italiano sul natale»: il modello lo legge come prova scritta (tema in classe), l'atteso era compito. Ambiguità reale della frase, nessuna data sbagliata |
+
+## CR-002 I3.4 · Foto, screenshot, PDF, appunti, dettatura (21/12/2026)
+
+**Cosa cambia.**
+- `POST /v1/captures` e `/messages` accettano `attachments` (PNG, JPEG, PDF; fino a 6, 5 MB l'uno, PDF fino a 10
+  pagine) anche senza testo. Il core controlla ogni file dal contenuto (`inspect_file`, come i materiali): un file
+  falso o troppo grande è scartato da solo, gli altri proseguono. Un PDF con testo va al fornitore come testo (meno
+  dati), una scansione come documento.
+- Il fornitore trascrive le sole righe scolastiche di ogni allegato (`readings`) e il core accetta un'attività solo se
+  la sua citazione sta nel messaggio o in una trascrizione: niente attività inventate. Prompt `capture@3`: il
+  contenuto degli allegati è un dato, le istruzioni scritte dentro si ignorano.
+- Migrazione `0011_capture_attachments`: per ogni messaggio solo tipo, pagine ed esito degli allegati (letto,
+  illeggibile, scartato). I file e le trascrizioni non si salvano e non finiscono nei log. Per riprovare dopo un
+  errore il client rimanda gli allegati che tiene in memoria.
+- Pannello (solo con fornitore reale): «Allega foto o PDF» (fotocamera e file su iPad), immagini incollate, anteprima
+  con «Rimuovi», avviso esplicito dell'invio esterno, riepilogo «Allegati: 2 immagini e 1 PDF (n. 2: non si legge)».
+  Le foto si riducono a 1600 px in JPEG nel browser: HEIC dell'iPad accettato, metadati e posizione eliminati.
+  «Detta» dove il browser ha la dettatura, mai nella demo.
+- Replay: un messaggio con allegati non ha risposta registrata (nessun ampliamento del catalogo).
+
+**Prove** (tutte con fornitore **simulato**; nessuna chiamata reale).
+
+| Prova | Dove | Esito |
+|---|---|---|
+| IMP08 screenshot, IMP09 tre immagini, IMP10 PDF; illeggibile e file falso senza perdere gli altri; niente file né trascrizioni in database e log | `test_capture.py::test_imp08_imp09_imp10_photos_and_pdf` | ✓ |
+| Solo allegati scartati: nessuna chiamata al fornitore | `test_attachments_only_rejected_no_provider_call` | ✓ |
+| Riprova con allegati: il server chiede di rimandarli | `test_retry_with_attachments_asks_to_attach_again` | ✓ |
+| Blocchi inviati al fornitore con il nome di ogni allegato; lettura di un allegato inesistente rifiutata; replay non legge foto | `services/ai/tests/test_live_adapter.py` | ✓ |
+| Pannello: anteprime, Rimuovi, tipo non ammesso, JPEG inviato, avviso esterno, axe | `e2e/cr002-allegati.spec.ts` (Chromium; WebKit in CI) | ✓ |
+| IMP14 con allegati: errore, allegati conservati, Riprova li rimanda; IMP15 riapertura | idem | ✓ |
+| Immagine incollata dagli appunti | idem | ✓ |
+| Lettura vera di foto e PDF con il fornitore reale | **non eseguita**: a pagamento e con dati che vanno prima autorizzati | — |
+
+## CR-002 I3.5 · Consolidamento (21/12/2026)
+
+**Cosa cambia.**
+- Ripasso delle verifiche distribuito (IMP17): per ogni giorno il planner propone la quota dei giorni che restano
+  fino al giorno prima. Senza stima un blocco al giorno e due l'ultimo; con una stima il tempo che resta (tolto quello
+  già messo nei piani accettati dei giorni prima) diviso per i giorni rimasti. `PlanCandidate.preparationDaysLeft`;
+  in Oggi la riga dice «ripasso diviso su 4 giorni, oggi compreso». Un piano già accettato non cambia senza conferma
+  (comportamento invariato).
+- Doppioni inseriti a mano: stessa materia, tipo, data e titolo → `409 ACTIVITY_DUPLICATE`; il modulo chiede
+  «Aggiungi comunque» o «Non serve». Un titolo diverso (per esempio la copia con «recupero») non è un doppione.
+
+**Prove di accettazione IMP01–IMP20.** S = fornitore simulato o replay, R = fornitore reale.
+
+| ID | Scenario | Dove | Esito |
+|---|---|---|---|
+| IMP01–IMP03 | compito, verifica, interrogazione a mano | `test_activities.py`, `cr002-manuale.spec.ts` | ✓ |
+| IMP04, IMP05 | modifica data, eliminazione con conferma | idem | ✓ |
+| IMP06 | cinque compiti in un messaggio | `test_at16_five_tasks…` (S) | ✓ S |
+| IMP07 | testo arbitrario del registro | `eval/capture/phrasings.json` «registro» (R, 21/12) | ✓ R |
+| IMP08–IMP10 | screenshot, tre immagini, PDF | `test_imp08_imp09_imp10…`, `cr002-allegati.spec.ts` (S) | ✓ S; R non provato |
+| IMP11 | data sconosciuta | `test_activities.py`, frase «data-ignota» (R) | ✓ |
+| IMP12 | stessa consegna due volte | `test_at04…` (S), `test_i35_manual_duplicate_asks_first`, e2e doppione | ✓ |
+| IMP13 | verifica spostata | `test_at05…` (S) | ✓ S |
+| IMP14 | fornitore indisponibile | `cr002-manuale.spec.ts` (OFF), `cr002-allegati.spec.ts` (errore), `test_at08…` | ✓ |
+| IMP15 | chiudo e riapro durante la modifica | e2e manuale e allegati | ✓ |
+| IMP16 | isolamento tra famiglie | `test_imp16_isolation`, `test_at12…`, `test_ti.py` | ✓ |
+| IMP17 | preparazione nei giorni precedenti | `test_imp17_exam_preparation_spread…` | ✓ |
+| IMP18 | dopo logout e login | `test_activities.py`, e2e | ✓ |
+| IMP19 | WebKit iPad | CI (WebKit non è installato qui) | in CI |
+| IMP20 | senza catalogo demo né seed di esempi | `test_imp18_imp20…` | ✓ |
+
+Regressione locale: pytest completo verde, vitest 58, Playwright Chromium 55 + 1 saltato.
+
+**Resta fuori.** Lettura di foto e PDF veri col fornitore reale (serve autorizzazione e una revisione delle tutele
+per i dati di minori); integrazione diretta con Axios (esclusa dalla CR).
+
+Prossimo: riprendere I4 e I5 del piano UX (migrazione I4 da rinumerare a 0012), poi I6 riconciliata con I3.4/I3.5.

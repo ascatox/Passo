@@ -11,7 +11,8 @@
 
 <p align="center">
   <a href="#prova-passo-in-locale">Avvio rapido</a> ·
-  <a href="#la-prima-prova">Demo guidata</a> ·
+  <a href="#aggiungere-i-propri-compiti">Aggiungere i compiti</a> ·
+  <a href="#la-prima-prova-con-gli-esempi-demo">Demo guidata</a> ·
   <a href="#architettura">Architettura</a> ·
   <a href="#documentazione">Documentazione</a>
 </p>
@@ -56,9 +57,54 @@ make seed
 
 Apri [localhost:5173](http://localhost:5173) e accedi con **`profilo-a@passo.test`** e password **`passo-locale-2026`**.
 
-### La prima prova
+### Aggiungere i propri compiti
 
-1. Apri **Aggiungi**, scegli **Assistita** e apri **Esempio A**.
+Apri **+ Aggiungi** e scegli **Inserisci manualmente**: materia, tipo (compito, verifica scritta, interrogazione,
+studio, progetto o ricerca, altro), cosa fare e quando (Domani, Dopodomani, una data, *Data da comunicare* o *Senza
+scadenza*). Pagine, esercizi, argomento, durata stimata e note sono in **Altri dettagli**. L'attività entra subito in
+**Agenda**, dove si modifica, si duplica o si elimina, e nel piano di **Oggi**. Non servono AI né esempi.
+Una verifica genera il ripasso nei giorni prima (un blocco al giorno, due l'ultimo, oppure la durata stimata divisa
+sui giorni che restano). Se inserisci due volte la stessa attività, Passo chiede prima di aggiungerla di nuovo.
+
+### Scrivere i compiti in una frase (fornitore AI reale)
+
+Con un fornitore configurato, **Organizza i compiti** interpreta il testo libero (anche copiato dal registro o da
+WhatsApp, con abbreviazioni e refusi), mostra il riepilogo «Ho trovato N attività» e salva solo dopo **Conferma e
+aggiungi N attività**. Il modello non scrive mai in Agenda da solo: propone, il core risolve le date in Europe/Rome e
+lo studente conferma. Senza fornitore il pannello apre direttamente l'inserimento manuale.
+
+Il fornitore si accende **solo sul servizio ai**, con variabili lato server (mai nel browser):
+
+| Variabile | Valore |
+| --- | --- |
+| `PASSO_AI_MODE` | `LIVE` |
+| `PASSO_AI_PROVIDER` | `anthropic` (con `ANTHROPIC_API_KEY`) oppure `openrouter` (con `OPENROUTER_API_KEY`) |
+| `PASSO_AI_MODEL` | facoltativo, altrimenti il modello dell'operazione `capture` in `services/ai/src/passo_ai/models.json` |
+| `PASSO_AI_BUDGET_EUR` | tetto mensile di spesa; oltre il tetto non parte nessuna chiamata |
+| `PASSO_AI_SPEND_LEDGER` o `PASSO_AI_SPEND_DATABASE_URL` | dove registrare la spesa |
+| `PASSO_AI_CAPTURE_LIVE` | `1` per abilitare l'interpretazione del testo libero |
+
+Con il fornitore attivo il pannello offre anche **Allega foto o PDF** (diario, lavagna, screenshot del registro,
+circolari; fotocamera o file dell'iPad; al massimo 6 per messaggio, PDF fino a 10 pagine e 5 MB) e accetta immagini
+incollate. Le foto si riducono nel browser e perdono i metadati (posizione compresa). Il core controlla ogni file dal
+contenuto: uno illeggibile viene segnalato senza perdere gli altri. I file vanno al fornitore e **non vengono
+conservati**: si salvano solo tipo ed esito. Dove il browser la offre c'è anche **Detta** (servizio vocale del
+browser; mai nella demo).
+
+Sul core `PASSO_DEMO=0` toglie gli esempi dal pannello. Il pannello avvisa che il testo va a un servizio esterno.
+Le richieste identiche entro 10 minuti non vengono ripetute. Nei log non finiscono né testi né credenziali.
+**Prima di inviare testi reali di minori vanno riviste le misure di tutela.**
+
+Per misurare il fornitore su 12 frasi sintetiche nuove (non presenti nel replay): `make eval-capture` controlla che il
+replay non le conosca; `PASSO_AI_CAPTURE_LIVE=1 make eval-capture-live` le invia davvero al fornitore (**a pagamento**,
+rapporto in `var/eval/`).
+
+### La prima prova con gli esempi (demo)
+
+Nella demo (`PASSO_DEMO=1`, attiva da sola in locale) il pannello mostra anche **Demo: esempi** con le frasi e l'import
+guidato dagli esempi sintetici. Fuori dalla demo questi esempi non compaiono.
+
+1. Apri **Aggiungi**, poi **Demo: esempi** › **Esempi guidati da foto**, scegli **Assistita** e apri **Esempio A**.
 2. Confronta le due bozze con l’originale. Correggi il titolo della verifica in *Dinamica da ripassare*.
 3. Conferma solo la verifica e lascia gli esercizi da chiarire. Termina la prova e apri **Agenda**.
 4. Importa di nuovo lo stesso esempio. Controlla che il titolo corretto sia rimasto e che la verifica compaia una volta sola.

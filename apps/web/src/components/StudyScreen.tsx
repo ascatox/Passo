@@ -80,8 +80,14 @@ export function StudyScreen({ userId, profileId, hasPin = false, start, onStartU
   const local: LocalSession | null = useMemo(() => session && exercise ? fold(steps, session, pending) : null,
     [session, exercise, pending, steps]);
 
+  // Letture della coda in volo: vale solo l'ultima iniziata. Una lettura partita prima di un'azione (per esempio
+  // dall'apertura, ancora in corso quando si preme Riprendi) e finita dopo riportava indietro lo stato per un
+  // istante: il passaggio spariva e il focus andava perso (B13 «Scegli la formula», intermittente).
+  const pendingRead = useRef(0);
   const refreshPending = useCallback(async (sid: string) => {
-    setPending((await store.queued(userId, sid)).map((q) => q.event));
+    const mine = ++pendingRead.current;
+    const queued = (await store.queued(userId, sid)).map((q) => q.event);
+    if (mine === pendingRead.current) setPending(queued);
   }, [store, userId]);
 
   const adopt = useCallback(async (incoming: SessionView | null) => {
@@ -184,13 +190,28 @@ export function StudyScreen({ userId, profileId, hasPin = false, start, onStartU
     };
   }, [active, act]);
 
+  // Focus dopo un'azione. Se subito dopo l'elemento viene sostituito (per esempio una risposta del server che arriva
+  // mentre si preme Riprendi), il focus finirebbe sul body: per un attimo lo si rimette sullo stesso elemento
+  // (B13 «Scegli la formula», intermittente in CI).
+  const focusHold = useRef<{ id: string; until: number } | null>(null);
   useEffect(() => {
-    if (!focusNext.current) return;
-    const el = document.getElementById(focusNext.current);
-    if (el) {
-      focusNext.current = null;
-      el.focus();
+    if (focusNext.current) {
+      const el = document.getElementById(focusNext.current);
+      if (el) {
+        focusHold.current = { id: focusNext.current, until: Date.now() + 1500 };
+        focusNext.current = null;
+        el.focus();
+      }
+      return;
     }
+    const hold = focusHold.current;
+    if (!hold) return;
+    if (Date.now() > hold.until) {
+      focusHold.current = null;
+      return;
+    }
+    const lost = !document.activeElement || document.activeElement === document.body;
+    if (lost) document.getElementById(hold.id)?.focus();
   });
 
   // Materiali della famiglia pronti, per sceglierli nella sessione (RF14). Mai in cache sul dispositivo.

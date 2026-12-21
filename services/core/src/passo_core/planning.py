@@ -6,6 +6,7 @@ le proposte e si applica una proposta solo con «Accetta». Nulla cambia nel pia
 
 from __future__ import annotations
 
+import math
 from datetime import date, time, timedelta
 from typing import Any
 from uuid import UUID
@@ -148,12 +149,13 @@ def _future(slots, day: date) -> tuple[tuple[date, int], ...]:
 
 
 def _commitments(cur: psycopg.Cursor, profile_id: UUID, day: date) -> list[dict]:
-    """Impegni attivi del profilo ancora da fare: con data dal giorno in poi, oppure senza data."""
+    """Impegni attivi del profilo ancora da fare: con data dal giorno in poi, oppure senza scadenza (NONE).
+    Una data ancora da comunicare (UNKNOWN) resta in agenda ma non entra nel piano finché non si conosce."""
     cur.execute("""
         SELECT c.*, w.deadline AS prep FROM app.commitment c
           LEFT JOIN app.work_item w ON w.commitment_id = c.id
          WHERE c.status = 'ACTIVE' AND (c.profile_id = %s OR c.profile_id IS NULL)
-           AND (c.due_kind <> 'KNOWN' OR c.due_date >= %s)
+           AND (c.due_kind = 'NONE' OR (c.due_kind = 'KNOWN' AND c.due_date >= %s))
          ORDER BY c.due_date NULLS LAST, c.created_at, c.id""", (profile_id, day))
     return cur.fetchall()
 
@@ -165,14 +167,53 @@ def _deadline(row: dict) -> date | None:
     return row["due_date"] - timedelta(days=1) if row["due_kind"] == "KNOWN" else None
 
 
+def _grid(minutes: float) -> int:
+    return max(GRID, math.ceil(minutes / GRID) * GRID)
+
+
+def _minutes(row: dict, block: int, day: date | None = None, earlier: int = 0) -> int:
+    """Minuti proposti per il giorno. Compiti: la stima dello studente, altrimenti un blocco.
+
+    Verifiche (CR-002 I3.5, IMP17): la preparazione si distribuisce sui giorni che restano fino al giorno prima.
+    Con una stima, quel che resta (tolti i minuti già pianificati nei giorni passati) diviso per i giorni rimasti;
+    senza stima, un blocco al giorno e due l'ultimo giorno, il ripasso finale. Mai tutto il giorno della verifica."""
+    if row["kind"] == "EXAM" and day is not None and row.get("prep") is not None:
+        days_left = (row["prep"] - day).days + 1
+        if row.get("estimate_min"):
+            remaining = max(GRID, row["estimate_min"] - earlier)
+            return _grid(remaining / max(1, days_left))
+        return block * (2 if days_left == 1 else 1)
+    if row.get("estimate_min"):
+        return max(GRID, round(row["estimate_min"] / GRID) * GRID)
+    return block * (2 if row["kind"] == "EXAM" else 1)
+
+
+def _earlier_minutes(cur: psycopg.Cursor, profile_id: UUID, day: date) -> dict[UUID, int]:
+    """Minuti di lavoro già messi nei piani accettati dei giorni precedenti, per impegno (blocchi saltati esclusi)."""
+    cur.execute("""
+        SELECT b.commitment_id, sum(extract(epoch FROM b.end_time - b.start_time) / 60)::int AS minutes
+          FROM app.plan p JOIN app.plan_block b ON b.plan_id = p.id
+         WHERE p.profile_id = %s AND p.status = 'ACTIVE' AND p.day < %s AND b.type = 'WORK' AND b.state <> 'SKIPPED'
+         GROUP BY b.commitment_id""", (profile_id, day))
+    return {r["commitment_id"]: r["minutes"] for r in cur.fetchall()}
+
+
+def _prep_days_left(row: dict, day: date) -> int | None:
+    if row["kind"] != "EXAM" or row.get("prep") is None:
+        return None
+    return max(0, (row["prep"] - day).days + 1)
+
+
 def day_view(cur: psycopg.Cursor, profile_id: UUID, day: date) -> PlanDay:
     prof = profiles.get(cur, profile_id)
     slots = _slots(cur, profile_id)
     active = _current(cur, profile_id, day, "ACTIVE")
     proposal = _current(cur, profile_id, day, "PROPOSED")
+    earlier = _earlier_minutes(cur, profile_id, day)
     candidates = [PlanCandidate(commitment_id=r["id"], kind=r["kind"], subject=r["subject"], title=r["title"],
                                 due=agenda.commitment_of(r).due, deadline=_deadline(r),
-                                suggested_minutes=prof.block_minutes * (2 if r["kind"] == "EXAM" else 1),
+                                suggested_minutes=_minutes(r, prof.block_minutes, day, earlier.get(r["id"], 0)),
+                                preparation_days_left=_prep_days_left(r, day),
                                 version=r["version"])
                   for r in _commitments(cur, profile_id, day)]
     eff = availability.effective(slots, day)

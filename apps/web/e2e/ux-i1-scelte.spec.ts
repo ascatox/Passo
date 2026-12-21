@@ -8,6 +8,10 @@ import { fresh, login, resetHousehold, setFault, shotsDir, token } from "./helpe
 const DAY = "2026-12-17"; // giovedì
 const NEXT = "2026-12-18";
 
+// Il service worker della build serve le richieste senza passare da page.route in WebKit (come B25 in fase7):
+// queste prove simulano risposte e errori di rete, quindi lo si esclude.
+test.use({ serviceWorkers: "block" });
+
 test.beforeEach(() => {
   setFault(null);
   resetHousehold("fam-1", true);
