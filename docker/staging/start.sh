@@ -16,6 +16,11 @@ envsubst '${PASSO_WEB_PORT} ${PASSO_CORE_HOST} ${PASSO_AUTH_UPSTREAM} ${PASSO_AU
   < /etc/passo/site.conf.template | sed 's#access_log /var/log/nginx/access.log#access_log /dev/stdout#' \
   > /tmp/nginx/site.conf
 
+# Solo se c'è PASSO_MIGRATION_DATABASE_URL: migrazioni, bucket e dati sintetici (ripetibile, non blocca l'avvio).
+if [ -n "${PASSO_MIGRATION_DATABASE_URL:-}" ]; then
+  python -m passo_db.staging_bootstrap || true
+fi
+
 python -m passo_ai & ai=$!
 python -m passo_core & core=$!
 python -m passo_worker & worker=$!

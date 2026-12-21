@@ -34,6 +34,7 @@ COPY eval eval
 RUN uv sync --frozen --no-dev --no-editable --python 3.12 --package passo-core \
     && uv sync --frozen --no-dev --no-editable --inexact --package passo-ai \
     && uv sync --frozen --no-dev --no-editable --inexact --package passo-worker \
+    && uv sync --frozen --no-dev --no-editable --inexact --package passo-db \
     && useradd --system --uid 10001 passo
 COPY --chown=root:root synthetic /app/synthetic
 COPY --from=web /web/dist /usr/share/nginx/html
