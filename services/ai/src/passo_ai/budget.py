@@ -102,3 +102,52 @@ class SpendCap:
             data = self._read()
             data[r.month] = max(0.0, data.get(r.month, 0.0) - r.amount_eur + actual_eur)
             self._write(data)
+
+
+class PgSpendCap(SpendCap):
+    """Stesso tetto, registro nel database (tabella ai.spend_month, ruolo passo_ai). Per lo staging senza disco:
+    il registro sopravvive a riavvii e addormentamenti, e la prenotazione è atomica anche con più processi."""
+
+    def __init__(self, limit_eur: float, dsn: str, *, now=lambda: datetime.now(ROME)) -> None:
+        if not limit_eur > 0:
+            raise ValueError("tetto di spesa mancante o non positivo")
+        import psycopg  # solo quando serve: in locale il registro è un file
+
+        self.limit_eur = limit_eur
+        self.ledger = None
+        self._now = now
+        self._lock = threading.Lock()
+        self._psycopg = psycopg
+        self._dsn = dsn
+        with self._connect() as conn:  # verifica subito connessione e permessi: senza registro niente LIVE
+            conn.execute("SELECT spent_eur FROM ai.spend_month LIMIT 1")
+
+    def _connect(self):
+        return self._psycopg.connect(self._dsn, autocommit=True, connect_timeout=10)
+
+    def spent_eur(self) -> float:
+        with self._connect() as conn:
+            row = conn.execute("SELECT spent_eur FROM ai.spend_month WHERE month = %s", (self._month(),)).fetchone()
+        return float(row[0]) if row else 0.0
+
+    def reserve(self, amount_eur: float) -> Reservation:
+        month = self._month()
+        with self._connect() as conn:
+            conn.execute("INSERT INTO ai.spend_month (month) VALUES (%s) ON CONFLICT DO NOTHING", (month,))
+            row = conn.execute(
+                "UPDATE ai.spend_month SET spent_eur = spent_eur + %s, updated_at = now() "
+                "WHERE month = %s AND spent_eur + %s <= %s RETURNING spent_eur",
+                (amount_eur, month, amount_eur, self.limit_eur)).fetchone()
+        if row is None:
+            raise BudgetExceeded()
+        return Reservation(amount_eur, month)
+
+    def settle(self, r: Reservation, actual_eur: float | None) -> None:
+        if r.settled:
+            return
+        r.settled = True
+        if actual_eur is None:
+            return
+        with self._connect() as conn:
+            conn.execute("UPDATE ai.spend_month SET spent_eur = greatest(0, spent_eur - %s + %s), updated_at = now() "
+                         "WHERE month = %s", (r.amount_eur, actual_eur, r.month))

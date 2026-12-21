@@ -64,8 +64,8 @@ e2e: ## Test end-to-end Playwright sullo stack avviato (make up migrate seed)
 eval: ## Valutazione su 20 casi e indizi con il replay (B23): verifica l'harness, nessuna spesa. Report in var/eval
 	uv run python -m passo_eval
 
-eval-live: ## Solo dopo D2: valutazione con chiamate reali e tetto di spesa: make eval-live MODEL=claude-haiku-5-5
-	uv run python -m passo_eval --adapter live $(if $(MODEL),--model $(MODEL))
+eval-live: ## Solo dopo D2: chiamate reali con tetto: make eval-live MODEL=claude-haiku-5-5 [PROVIDER=openrouter]
+	uv run python -m passo_eval --adapter live $(if $(MODEL),--model $(MODEL)) $(if $(PROVIDER),--provider $(PROVIDER))
 
 STAGING_ENV ?= .env.staging
 STAGING_RUN = docker run --rm --env-file $(STAGING_ENV) passo/migrate:local

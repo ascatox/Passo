@@ -1,5 +1,7 @@
 # Staging su Render e Supabase · guida (B22)
 
+> Senza carta di credito, con il piano gratuito di Render: `docs/Staging_Render_gratuito.md` (un solo servizio).
+
 18 dicembre 2026 · Decisioni: D1 Render, D3 Supabase Free per ora, D2 chiamate reali con tetto di 10 € al mese
 in tutto (7 € allo staging, 3 € a `make eval-live`). Solo dati sintetici: account `@passo.test`, file del catalogo.
 
@@ -55,7 +57,7 @@ possono sospendere i tre servizi a pagamento da Render (Settings > Suspend) e sm
 
 ```bash
 cp .env.staging.example .env.staging   # ignorato da git
-# riempi i valori; per le due password dei ruoli: openssl rand -hex 24
+# riempi i valori; per le tre password dei ruoli: openssl rand -hex 24
 make staging-migrate                   # crea schemi, coda pgmq e ruoli passo_core e passo_worker
 make staging-seed                      # bucket privato "sources", famiglie, catalogo, account @passo.test
 ```
@@ -86,6 +88,9 @@ Entrambi i comandi si possono ripetere. Annota quanto ci mettono: è il tempo di
 Se passo-ai non parte con «PASSO_AI_SPEND_LEDGER non scrivibile», il disco è montato senza permessi per l'utente
 del container: dimmelo e lo sistemo (il servizio si ferma apposta invece di chiamare il modello senza tetto).
 Per partire subito senza indizi veri, metti `PASSO_AI_MODE=REPLAY` su passo-ai.
+
+Per usare OpenRouter invece dell'API Anthropic: su passo-ai metti `PASSO_AI_PROVIDER=openrouter` e
+`OPENROUTER_API_KEY`; i modelli sono nella sezione `openrouter` di `services/ai/src/passo_ai/models.json`.
 
 ### Chiave Anthropic e tetto
 

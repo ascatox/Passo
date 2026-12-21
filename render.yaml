@@ -93,7 +93,11 @@ services:
         value: "7"
       - key: PASSO_AI_SPEND_LEDGER
         value: /var/passo/ai/spend.json
-      - key: ANTHROPIC_API_KEY
+      - key: PASSO_AI_PROVIDER        # anthropic (diretto) oppure openrouter
+        value: anthropic
+      - key: ANTHROPIC_API_KEY        # serve con anthropic; lascialo vuoto con openrouter
+        sync: false
+      - key: OPENROUTER_API_KEY       # serve con openrouter; lascialo vuoto con anthropic
         sync: false
       - fromGroup: passo-internal     # PASSO_SERVICE_TOKEN
 

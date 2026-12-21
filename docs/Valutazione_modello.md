@@ -37,6 +37,30 @@ I report vanno in `var/eval/<data>-live-<modello>.md` e `.json`, con modello, ve
 `hint@1`) e commit in testa. Mandami i due `.json` (o incollali nel thread): scrivo io il confronto, la
 raccomandazione sul modello (M3) e il rapporto della Fase 6b.
 
+## Con OpenRouter
+
+Stessa misura, stesso tetto, con la chiave di OpenRouter al posto di quella Anthropic. Serve per confrontare anche
+modelli di altri fornitori (il «secondo fornitore» della proposta v0.2) con un solo account.
+
+```bash
+export OPENROUTER_API_KEY=...
+uv run python -m passo_eval --adapter live --provider openrouter --model anthropic/claude-haiku-5.5 --cases ev_01 --no-hints
+make eval-live PROVIDER=openrouter MODEL=anthropic/claude-sonnet-5.5
+make eval-live PROVIDER=openrouter MODEL=<altro/modello>   # qualsiasi modello con output strutturato
+```
+
+- **Nomi dei modelli**: quelli del catalogo di OpenRouter (`anthropic/claude-sonnet-5.5`, con il punto). All'avvio
+  l'adattatore legge il catalogo: se il nome non c'è, o il prezzo è dinamico, si ferma senza chiamare nulla.
+- **Prezzi**: letti dal catalogo all'avvio, non da `models.json`. Il costo registrato è quello che OpenRouter
+  dichiara nella risposta (comprende il suo ricarico).
+- **Instradamento**: solo fornitori che supportano l'output strutturato e che non conservano i dati per
+  addestramento, a un prezzo non superiore a quello letto all'avvio.
+- **PDF**: lettura nativa se il modello la offre, altrimenti l'OCR di OpenRouter (2 $ ogni 1000 pagine), già
+  compreso nella prenotazione.
+- **Dati**: OpenRouter si aggiunge come intermediario. Oggi passano solo i file del catalogo sintetico.
+- **Non provato**: da questo ambiente openrouter.ai non è raggiungibile, quindi l'adattatore è verificato solo con
+  risposte simulate. La prima chiamata di prova qui sopra serve anche a questo.
+
 ## Cosa misura e cosa no
 
 - **Sì (M1, M3)**: esattezza per campo, omissioni, dati inventati, campi da verificare, latenza p50/p95, costo per

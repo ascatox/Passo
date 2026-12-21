@@ -13,7 +13,8 @@ FROM nginx:1.27-alpine
 # Modello con variabili: l'entrypoint dell'immagine lo scrive in /etc/nginx/conf.d/default.conf all'avvio.
 COPY nginx.conf.template /etc/nginx/templates/default.conf.template
 # Valori del locale (compose); lo staging li sovrascrive (render.yaml).
-ENV PASSO_CORE_HOST=core \
+ENV PASSO_WEB_PORT=8080 \
+    PASSO_CORE_HOST=core \
     PASSO_AUTH_UPSTREAM=http://auth:9999/ \
     PASSO_AUTH_HOST=auth:9999 \
     PASSO_AUTH_APIKEY= \

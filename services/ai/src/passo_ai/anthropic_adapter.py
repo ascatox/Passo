@@ -70,11 +70,13 @@ class ModelConfig:
     usd_to_eur: float
 
     @classmethod
-    def load(cls, path: Path | None = None, *, override_model: str | None = None) -> ModelConfig:
+    def load(cls, path: Path | None = None, *, override_model: str | None = None,
+             section: str | None = None) -> ModelConfig:
         raw = json.loads((path or Path(__file__).with_name("models.json")).read_text(encoding="utf-8"))
         with_fallback = set(raw.get("server_side_fallback_models", []))
+        operations = raw[section]["operations"] if section else raw["operations"]
         ops = {}
-        for name, o in raw["operations"].items():
+        for name, o in operations.items():
             model = override_model or o["model"]
             # Il parametro fallbacks esiste solo per alcuni modelli: mandarlo a Haiku 5.5 darebbe un 400.
             fallbacks = o.get("fallbacks") if model in with_fallback else None
