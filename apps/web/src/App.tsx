@@ -3,7 +3,7 @@ import { type AuthSession, currentSession, onSessionChange, signOut } from "./ap
 import { api, ApiError } from "./api/client";
 import type { Me, StudentProfile } from "./api/types";
 import { AgendaScreen } from "./components/AgendaScreen";
-import { Header, type View } from "./components/Header";
+import { Header, Sidebar, type View } from "./components/Header";
 import { ImportScreen } from "./components/ImportScreen";
 import { LoginScreen } from "./components/LoginScreen";
 import { ProfileScreen } from "./components/ProfileScreen";
@@ -23,7 +23,7 @@ export function App() {
   const [session, setSession] = useState<AuthSession | null>(() => currentSession());
   const [me, setMe] = useState<Me | null>(null);
   const [problem, setProblem] = useState<"forbidden" | "unreachable" | null>(null);
-  const [view, setView] = useState<View>(() => (sessionStorage.getItem(VIEW_KEY) as View | null) ?? "import");
+  const [view, setView] = useState<View>(() => (sessionStorage.getItem(VIEW_KEY) as View | null) ?? "today");
   const [offline, setOffline] = useState(false);
   const [studyStart, setStudyStart] = useState<StartContext | null>(null);
 
@@ -113,7 +113,7 @@ export function App() {
   } else if (me) {
     if (view === "agenda") content = <AgendaScreen />;
     else if (view === "today" && profile) {
-      content = <TodayScreen key={profile.id} profileId={profile.id} onStudy={(ctx) => {
+      content = <TodayScreen key={profile.id} profileId={profile.id} alias={profile.alias} onStudy={(ctx) => {
         setStudyStart(ctx);
         go("study");
       }} />;
@@ -130,17 +130,34 @@ export function App() {
     } else content = <ImportScreen key={session.userId} actor={session.userId} />;
   }
 
+  const header = (
+    <Header household={me?.householdLabel} alias={profile?.alias}
+      onSignOut={session ? () => void signOut() : undefined} />
+  );
+  const banner = offline && view !== "study" && (
+    <p className="notice offline-banner" role="status">
+      Sei offline. Lo studio già iniziato continua in Studio; il resto torna con la rete.
+    </p>
+  );
+
+  if (!me) {
+    return (
+      <>
+        <a className="skip" href="#page-title">Vai al contenuto</a>
+        {header}
+        {content}
+      </>
+    );
+  }
   return (
-    <>
+    <div className="shell">
       <a className="skip" href="#page-title">Vai al contenuto</a>
-      <Header household={me?.householdLabel} alias={profile?.alias} view={me ? view : undefined}
-        onView={me ? go : undefined} onSignOut={session ? () => void signOut() : undefined} />
-      {offline && view !== "study" && (
-        <p className="notice offline-banner" role="status">
-          Sei offline. Lo studio già iniziato continua in Studio; il resto torna con la rete.
-        </p>
-      )}
-      {content}
-    </>
+      <Sidebar alias={profile?.alias} view={view} onView={go} />
+      <div className="shell-main">
+        {header}
+        {banner}
+        {content}
+      </div>
+    </div>
   );
 }

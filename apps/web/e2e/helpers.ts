@@ -35,7 +35,7 @@ export async function login(page: Page, actor = "profilo-a"): Promise<void> {
   await page.getByRole("button", { name: "Accedi" }).click();
 }
 
-/** Scheda pulita, accesso e vista Importa pronta. */
+/** Scheda pulita, accesso e vista Importa (Aggiungi) pronta. */
 export async function fresh(page: Page, actor = "profilo-a"): Promise<void> {
   await page.goto("/");
   await page.evaluate(() => {
@@ -44,6 +44,8 @@ export async function fresh(page: Page, actor = "profilo-a"): Promise<void> {
   });
   await page.goto("/");
   await login(page, actor);
+  // Dopo l'accesso si apre Oggi: la vista Importa è «Aggiungi» nella barra laterale.
+  await page.getByRole("button", { name: "Aggiungi", exact: true }).click();
   await page.getByRole("button", { name: "Apri esempio" }).waitFor();
 }
 

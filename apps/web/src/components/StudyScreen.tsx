@@ -417,6 +417,11 @@ function ActiveStep({ exercise, local, chooser, setChooser, act, ai }: {
 
   return (
     <section className="card step" aria-labelledby="step-title" data-testid="step">
+      <ol className="stepper" aria-hidden="true">
+        {exercise.steps.map((st, i) => (
+          <li key={st.id} className={i < index ? "done" : i === index ? "current" : undefined}>{st.title}</li>
+        ))}
+      </ol>
       <p className="hint step-count">Passaggio {index + 1} di {exercise.steps.length}</p>
       <h3 id="step-title" tabIndex={-1}>{step.title}</h3>
       <p className="step-prompt">{step.prompt}</p>

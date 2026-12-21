@@ -3,8 +3,8 @@
  * anche senza rete. Non tocca mai /v1 né /auth: dati, file degli utenti e token passano sempre dalla rete.
  * Contenuti curati e sessione in corso stanno in IndexedDB (src/lib/offline.ts).
  */
-const CACHE = "passo-app-v1";
-const SHELL = ["/", "/passo.svg"];
+const CACHE = "passo-app-v2";
+const SHELL = ["/", "/passo.svg", "/apple-touch-icon.png", "/manifest.webmanifest"];
 const NEVER = /^\/(v1|auth|readyz)(\/|$)/;
 
 async function precache() {
