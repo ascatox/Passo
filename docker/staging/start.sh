@@ -16,15 +16,24 @@ envsubst '${PASSO_WEB_PORT} ${PASSO_CORE_HOST} ${PASSO_AUTH_UPSTREAM} ${PASSO_AU
   < /etc/passo/site.conf.template | sed 's#access_log /var/log/nginx/access.log#access_log /dev/stdout#' \
   > /tmp/nginx/site.conf
 
-# Solo se c'è PASSO_MIGRATION_DATABASE_URL: migrazioni, bucket e dati sintetici (ripetibile, non blocca l'avvio).
+# nginx parte per primo: la pagina risponde (controllo di salute di Render) anche mentre il database si prepara.
+nginx -e /dev/stderr -c /etc/passo/nginx.conf -g 'daemon off;' & web=$!
+
+# Solo se c'è PASSO_MIGRATION_DATABASE_URL: migrazioni, ruoli, bucket e dati sintetici (ripetibile).
+# Finché non riesce, i servizi che usano il database non partono e il tentativo si ripete solo ogni
+# PASSO_BOOTSTRAP_RETRY_S secondi: tentativi fitti terrebbero attivo il blocco del pooler di Supabase.
 if [ -n "${PASSO_MIGRATION_DATABASE_URL:-}" ]; then
-  python -m passo_db.staging_bootstrap || true
+  until python -m passo_db.staging_bootstrap; do
+    retry="${PASSO_BOOTSTRAP_RETRY_S:-600}"
+    echo "bootstrap staging: nuovo tentativo tra ${retry} s; servizi fermi fino ad allora" >&2
+    sleep "$retry" & wait $! || true
+    kill -0 $web 2>/dev/null || exit 1
+  done
 fi
 
 python -m passo_ai & ai=$!
 python -m passo_core & core=$!
 python -m passo_worker & worker=$!
-nginx -e /dev/stderr -c /etc/passo/nginx.conf -g 'daemon off;' & web=$!
 
 trap 'kill $ai $core $worker $web 2>/dev/null' TERM INT
 # Attende il primo processo che termina, poi ferma gli altri.

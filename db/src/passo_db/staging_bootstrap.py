@@ -10,8 +10,9 @@ In ordine, tutti ripetibili:
 4. bucket privato delle fonti (se PASSO_SUPABASE_URL e PASSO_SUPABASE_SECRET_KEY);
 5. dati sintetici; gli account sintetici in Supabase Auth solo se c'è PASSO_DEMO_PASSWORD.
 
-Un errore si scrive nel log e non ferma l'avvio: un ciclo di riavvii moltiplicherebbe i tentativi di accesso
-falliti e farebbe scattare il blocco del pooler di Supabase. Dopo il primo avvio riuscito la variabile si toglie.
+Se migrazioni o ruoli non riescono esce con codice 1: lo script di avvio del container ritenta solo dopo una
+lunga pausa e intanto non avvia i servizi, perché tentativi fitti terrebbero attivo il blocco del pooler di Supabase (ECIRCUITBREAKER).
+Dopo il primo avvio riuscito la variabile si toglie.
 """
 
 from __future__ import annotations
@@ -83,26 +84,28 @@ def main() -> int:
         elif not env.get(pw_env):
             # Ruolo non ancora usato (es. passo_ai in REPLAY): password casuale, si riallinea quando arriva l'URL.
             env[pw_env] = secrets.token_hex(24)
-    ok = _run(["alembic", "-c", str(ALEMBIC_INI), "upgrade", "head"], env)
-    if ok:
-        try:
-            _sync_passwords(url, known)
-        except Exception as exc:  # noqa: BLE001 (si registra e si prosegue)
-            _log(f"allineamento password non riuscito: {type(exc).__name__}: {exc}")
-            ok = False
-    if ok and env.get("PASSO_SUPABASE_URL") and env.get("PASSO_SUPABASE_SECRET_KEY"):
-        ok = _run([sys.executable, "-m", "passo_db.storage_bucket"], env) and ok
-    if ok:
-        if env.get("PASSO_DEMO_PASSWORD") and env.get("PASSO_SUPABASE_URL"):
-            env.setdefault("PASSO_AUTH_URL", env["PASSO_SUPABASE_URL"].rstrip("/") + "/auth/v1")
-            if env.get("PASSO_SUPABASE_SECRET_KEY"):
-                env.setdefault("PASSO_AUTH_SERVICE_KEY", env["PASSO_SUPABASE_SECRET_KEY"])
-        else:
-            env.pop("PASSO_AUTH_URL", None)
-            _log("PASSO_DEMO_PASSWORD assente: niente account sintetici in Supabase Auth")
-        ok = _run([sys.executable, "-m", "passo_db.seed"], env) and ok
-    _log("completato" if ok else "NON riuscito: vedi i messaggi sopra; i servizi partono comunque")
-    return 0 if ok else 1
+    if not _run(["alembic", "-c", str(ALEMBIC_INI), "upgrade", "head"], env):
+        _log("NON riuscito: migrazioni non applicate (vedi i messaggi sopra)")
+        return 1
+    try:
+        _sync_passwords(url, known)
+    except Exception as exc:  # noqa: BLE001 (si registra e si ritenta)
+        _log(f"NON riuscito: allineamento password: {type(exc).__name__}: {exc}")
+        return 1
+    # Da qui in poi gli errori si registrano ma non fermano i servizi: il database è pronto.
+    ok = True
+    if env.get("PASSO_SUPABASE_URL") and env.get("PASSO_SUPABASE_SECRET_KEY"):
+        ok = _run([sys.executable, "-m", "passo_db.storage_bucket"], env)
+    if env.get("PASSO_DEMO_PASSWORD") and env.get("PASSO_SUPABASE_URL"):
+        env.setdefault("PASSO_AUTH_URL", env["PASSO_SUPABASE_URL"].rstrip("/") + "/auth/v1")
+        if env.get("PASSO_SUPABASE_SECRET_KEY"):
+            env.setdefault("PASSO_AUTH_SERVICE_KEY", env["PASSO_SUPABASE_SECRET_KEY"])
+    else:
+        env.pop("PASSO_AUTH_URL", None)
+        _log("PASSO_DEMO_PASSWORD assente: niente account sintetici in Supabase Auth")
+    ok = _run([sys.executable, "-m", "passo_db.seed"], env) and ok
+    _log("completato" if ok else "database pronto, ma bucket o dati sintetici NON riusciti (vedi sopra)")
+    return 0
 
 
 if __name__ == "__main__":
