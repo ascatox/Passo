@@ -283,7 +283,7 @@ impegno a un esercizio del catalogo. Associarli per materia sarebbe stata un'ass
 estende quindi con una modalità esplicita, il **percorso sul libro**.
 
 **Cosa cambia.**
-- Migrazione `0010_book_session`: `app.study_session.commitment_id` e `book` (passaggi salvati all'avvio), vincoli
+- Migrazione `0012_book_session`: `app.study_session.commitment_id` e `book` (passaggi salvati all'avvio), vincoli
   (libro ⇔ impegno, libro solo da un blocco del piano), `DELETE` al ruolo core per il solo cambio descritto sotto.
   Downgrade definito.
 - `passo_core/book.py`: passaggi solo dai dati confermati. Con pagine ed esercizi: «Apri il libro a pagina 142 e cerca
