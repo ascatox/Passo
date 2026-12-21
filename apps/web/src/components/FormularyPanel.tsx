@@ -33,8 +33,12 @@ export function FormularyPanel({ sessionId, hasSources, offline, missingText, on
     if (!opened || offline || view) return;
     setState("loading");
     api<FormularyView>(`/v1/sessions/${sessionId}/formulary`)
-      .then((v) => { setView(v); setState("idle"); })
-      .catch((err) => setState(err instanceof ApiError && err.status === 404 ? "idle" : "error"));
+      .then((v) => {
+        setView((cur) => cur ?? v); // una richiesta partita nel frattempo vince
+        setState((s) => (s === "loading" ? "idle" : s));
+      })
+      .catch((err) => setState((s) => (s !== "loading" ? s
+        : err instanceof ApiError && err.status === 404 ? "idle" : "error")));
   }, [opened, offline, sessionId, view]);
 
   async function prepare() {
@@ -91,7 +95,7 @@ export function FormularyPanel({ sessionId, hasSources, offline, missingText, on
       {state === "error" && <p className="error" role="alert">Non riesco a preparare il formulario ora. Riprova tra
         poco.</p>}
       {hasSources && !offline && (
-        <button type="button" className="secondary small" disabled={state === "asking" || state === "loading"}
+        <button type="button" className="secondary small" disabled={state === "asking"}
           onClick={() => void prepare()}>
           {state === "asking" ? "Preparo il formulario…" : view ? "Prepara di nuovo" : "Prepara il formulario"}
         </button>

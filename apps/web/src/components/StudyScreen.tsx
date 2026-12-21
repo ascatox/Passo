@@ -517,6 +517,8 @@ function ActiveStep({ exercise, local, chooser, setChooser, act, ai, pin }: {
 function Notes({ local, act }: { local: LocalSession; act: Act }) {
   const saved = local.notes.find((n) => n.kind === "PRIVATE" && own(n))?.body ?? "";
   const [text, setText] = useState(saved);
+  // La copia sul server può cambiare (nota cancellata con il PIN dimenticato, Fase 7a): si riallinea il campo.
+  useEffect(() => setText(saved), [saved]);
   const derived = local.notes.filter((n) => !own(n));
   return (
     <>

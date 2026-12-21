@@ -234,5 +234,5 @@ summary { min-height: 44px; padding: 0.6rem 0; cursor: pointer; }
 .formulary-entries { list-style: none; padding: 0; }
 .formula-entry { margin: 0.75rem 0; }
 .formula-entry .formula { font-size: 1.2rem; }
-.formula-entry.rejected { opacity: 0.7; }
+.formula-entry.rejected { border-style: dashed; }
 .formula-entry .symbols { padding-left: 1.2rem; margin: 0.25rem 0; }
