@@ -86,5 +86,6 @@ class Settings:
             raise RuntimeError("PASSO_URL_SIGNING_SECRET mancante o più corto di 32 caratteri")
         if not self.service_token:
             raise RuntimeError("PASSO_SERVICE_TOKEN mancante")
-        if self.ai_mode != "REPLAY":
-            raise RuntimeError("Fase 2: è ammessa solo PASSO_AI_MODE=REPLAY")
+        # Il core non chiama il modello: LIVE (Fase 6b, D2) è controllato da passo-ai, con chiave e tetto di spesa.
+        if self.ai_mode not in {"REPLAY", "LIVE"}:
+            raise RuntimeError("PASSO_AI_MODE ammessi: REPLAY o LIVE")
