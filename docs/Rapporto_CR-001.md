@@ -92,8 +92,8 @@ sull'host). `make eval` non rieseguito: estrazione invariata.
 | AT14 | — | dettatura e allegati | solo dettatura della tastiera; allegati in I6 | aperto | — |
 | AT15 | pytest + Chromium | spostamento deselezionato, «Aggiungi 1 e sposta 1» | come atteso | ✓ | `test_at15…`, e2e, `cr001-spostamento.png` |
 | AT16 | pytest | 5 righe, 1 conferma, la frase «cancella…» non fa nulla | come atteso (in replay) | ✓ | `test_at16…` |
-| Accessibilità | Chromium, axe | nessuna violazione WCAG 2.1 AA nel pannello; 200% senza scorrimento orizzontale | come atteso | ✓ | e2e, `cr001-ipad-verticale.png`, `cr001-ipad-200.png` |
-| Regressione | pytest, vitest, Playwright | tutto verde | 100% Python, 45 vitest, 34 e2e Chromium | ✓ | log CI |
+| Accessibilità | Chromium, axe | nessuna violazione WCAG 2.1 AA nel pannello, anche in tema scuro; 200% senza scorrimento orizzontale | come atteso | ✓ | e2e, `cr001-ipad-verticale.png`, `cr001-ipad-200.png` |
+| Regressione | pytest, vitest, Playwright | tutto verde | 100% Python, 42 vitest, 33 e2e Chromium + 1 saltato (WebKit non eseguito in locale); tema scuro: pannello Aggiungi senza violazioni axe | ✓ | log CI |
 
 Le schermate sono in Chromium emulato (1024×768 e 810×1080), non su iPad reale. WebKit non eseguito in questa sessione.
 
