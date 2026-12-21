@@ -318,7 +318,10 @@ export function CapturePanel({ userId, onClose, onApplied, onDetailed, onAgenda,
               {view?.items.length ? "Per esempio: «anzi, storia è giovedì»." : "Scrivi, incolla o detta con il microfono della tastiera, anche più materie insieme."}
             </p>
             <div className="actions">
-              <button type="button" className={label ? "secondary" : "primary"} disabled={busy} onClick={send}>
+              {/* Elemento nuovo quando cambia ruolo: uno scambio di classe animato passa per colori senza contrasto
+                  (axe in WebKit lo vedeva a metà transizione). */}
+              <button key={label ? "more" : "send"} type="button" className={label ? "secondary" : "primary"} disabled={busy}
+                onClick={send}>
                 {busy ? "Un momento…" : "Invia"}
               </button>
               {!view && <button type="button" className="link-button" onClick={onDetailed}>Inserimento dettagliato</button>}

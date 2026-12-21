@@ -80,8 +80,14 @@ export function StudyScreen({ userId, profileId, hasPin = false, start, onStartU
   const local: LocalSession | null = useMemo(() => session && exercise ? fold(steps, session, pending) : null,
     [session, exercise, pending, steps]);
 
+  // Letture della coda in volo: vale solo l'ultima iniziata. Una lettura partita prima di un'azione (per esempio
+  // dall'apertura, ancora in corso quando si preme Riprendi) e finita dopo riportava indietro lo stato per un
+  // istante: il passaggio spariva e il focus andava perso (B13 «Scegli la formula», intermittente).
+  const pendingRead = useRef(0);
   const refreshPending = useCallback(async (sid: string) => {
-    setPending((await store.queued(userId, sid)).map((q) => q.event));
+    const mine = ++pendingRead.current;
+    const queued = (await store.queued(userId, sid)).map((q) => q.event);
+    if (mine === pendingRead.current) setPending(queued);
   }, [store, userId]);
 
   const adopt = useCallback(async (incoming: SessionView | null) => {
