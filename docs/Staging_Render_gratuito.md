@@ -109,3 +109,29 @@ PASSO_DEMO_PASSWORD=... make staging-smoke URL=https://passo-staging.onrender.co
 
 Provata in locale l'immagine completa (build, avvio dei quattro processi, login, isolamento, caricamento, URL
 firmati, eliminazione, import dal worker): tutto passa tranne il controllo ES256, che in locale usa HS256.
+
+## 5. Sveglia e controllo giornaliero (Fase 7a, B25)
+
+Il workflow `.github/workflows/staging.yml` tiene lo staging utilizzabile senza costi (il repository è pubblico, i
+minuti di GitHub Actions non si pagano):
+
+| Quando (ora italiana d'inverno) | Cosa fa |
+|---|---|
+| Lunedì–sabato, 13–21, ogni 10 minuti | Chiama `/readyz`: Render non addormenta il servizio nelle ore di studio |
+| Ogni giorno alle 6:17 | Chiama `/readyz` (tocca anche il database: Supabase Free non va in pausa) e, se c'è il segreto, la prova di fumo con `profilo-b` senza chiamate al modello. Se fallisce apre una issue con l'etichetta `staging`, o commenta quella già aperta |
+
+Da fare una volta su GitHub (Settings > Secrets and variables > Actions):
+
+- **Segreto** `PASSO_DEMO_PASSWORD`: la password degli account sintetici. Senza, il controllo giornaliero fa solo
+  `/readyz`.
+- **Variabile** `PASSO_STAGING_URL` solo se l'indirizzo cambia (predefinito `https://passo-50ab.onrender.com`).
+
+Le 8 ore di sveglia al giorno restano dentro le 750 ore gratuite del workspace di Render. GitHub sospende i
+workflow pianificati dopo 60 giorni senza attività nel repository: si riattivano dalla scheda Actions. GitHub può
+ritardare le esecuzioni pianificate di qualche minuto: la sveglia lo tollera (15 minuti prima del sonno).
+
+Nell'app, se il servizio dormiva comunque, l'accesso mostra «Passo si sta svegliando» e si apre da solo quando
+`/readyz` risponde (al massimo 3 minuti), invece dell'errore «Servizio non disponibile».
+
+Dopo l'unione della Fase 7a servono le migrazioni 0007 (PIN) e 0008 (formulario): rimetti
+`PASSO_MIGRATION_DATABASE_URL` su Render per un avvio, aspetta `bootstrap staging: completato` nel log, poi toglila.
