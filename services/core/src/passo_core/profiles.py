@@ -20,7 +20,8 @@ from passo_contracts.errors import ErrorCode
 from . import availability
 from .errors import ApiError
 
-PROFILE_COLUMNS = "id, alias, block_minutes, break_minutes, text_size, show_timer, show_progress, version"
+PROFILE_COLUMNS = ("id, alias, block_minutes, break_minutes, text_size, show_timer, show_progress, version, "
+                   "pin_hash IS NOT NULL AS has_pin")
 _PATCH_COLUMNS = {
     "alias": "alias", "block_minutes": "block_minutes", "break_minutes": "break_minutes",
     "text_size": "text_size", "show_timer": "show_timer", "show_progress": "show_progress",

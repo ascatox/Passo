@@ -64,10 +64,16 @@ def relevant(pages: list[tuple[str, str]], terms: list[str], *, limit: int = 3, 
     return [(ref, text) for _, _, ref, text in sorted(scored)[:limit]]
 
 
+# Set di B23 fisso: i tre esercizi di dinamica coperti dalla scheda sintetica. Gli esercizi aggiunti in Fase 7a
+# (peso, moto, densità, pressione, lavoro) non hanno materiale sintetico: entrarci cambierebbe le misure.
+EVAL_EXERCISES = ("fis-newton-01", "fis-newton-02", "fis-newton-03")
+
+
 def load_steps(content_file: Path) -> list[dict]:
     data = json.loads(content_file.read_text(encoding="utf-8"))
     return [{"exercise": e["id"], "step": s["id"], "prompt": s["prompt"], "terms": s["search"],
-             "forbidden": e["forbidden"]} for e in data["exercises"] for s in e["steps"]]
+             "forbidden": e["forbidden"]} for e in data["exercises"] if e["id"] in EVAL_EXERCISES
+            for s in e["steps"]]
 
 
 async def run_hints(adapter: Any, steps: list[dict], materials: Path) -> list[HintResult]:

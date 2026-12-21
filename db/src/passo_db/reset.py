@@ -18,6 +18,8 @@ import psycopg
 from .config import owner_dsn
 
 TABLES = [
+    "app.formulary_entry",
+    "app.formulary",
     "app.help_event",
     "app.session_source",
     "lab.ai_usage",
@@ -62,11 +64,12 @@ def reset(slug: str, dsn: str | None = None, *, profiles: bool = False) -> dict[
         for table in TABLES:
             cur.execute(f"DELETE FROM {table} WHERE household_id = %s", (hid,))  # noqa: S608 (nomi fissi)
             out[table] = cur.rowcount
-        if profiles:  # anche preferenze e disponibilità tornano ai valori del seed
+        if profiles:  # anche preferenze, disponibilità e PIN tornano ai valori del seed
             cur.execute("DELETE FROM app.availability WHERE household_id = %s", (hid,))
             out["app.availability"] = cur.rowcount
             cur.execute("UPDATE app.student_profile SET block_minutes = 25, break_minutes = 5, text_size = 'NORMAL', "
                         "show_timer = true, show_progress = true, version = version + 1, "
+                        "pin_hash = NULL, pin_failures = 0, pin_locked_until = NULL, "
                         "availability_version = availability_version + 1, updated_at = now() "
                         "WHERE household_id = %s", (hid,))
             out["app.student_profile"] = cur.rowcount

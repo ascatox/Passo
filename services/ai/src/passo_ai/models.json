@@ -4,7 +4,8 @@
   "server_side_fallback_models": ["claude-sonnet-5-5", "claude-opus-5-5"],
   "operations": {
     "extract": {"model": "claude-sonnet-5-5", "max_tokens": 8000, "timeout_s": 60, "effort": "medium", "fallbacks": "default"},
-    "hint": {"model": "claude-sonnet-5-5", "max_tokens": 1500, "timeout_s": 8, "effort": "low", "fallbacks": "default"}
+    "hint": {"model": "claude-sonnet-5-5", "max_tokens": 1500, "timeout_s": 8, "effort": "low", "fallbacks": "default"},
+    "formulary": {"model": "claude-sonnet-5-5", "max_tokens": 3000, "timeout_s": 25, "effort": "low", "fallbacks": "default"}
   },
   "prices_usd_per_mtok": {
     "claude-sonnet-5-5": {"input": 2.0, "output": 10.0},
@@ -15,7 +16,8 @@
     "note": "Fornitore alternativo (PASSO_AI_PROVIDER=openrouter). Stesse operazioni, modelli con il nome di OpenRouter; i prezzi si leggono da https://openrouter.ai/api/v1/models all'avvio. Un nome sconosciuto o senza prezzo fisso ferma l'avvio: verificarlo sul catalogo di OpenRouter.",
     "operations": {
       "extract": {"model": "anthropic/claude-sonnet-5.5", "max_tokens": 8000, "timeout_s": 60, "effort": "medium"},
-      "hint": {"model": "anthropic/claude-sonnet-5.5", "max_tokens": 1500, "timeout_s": 8, "effort": "low"}
+      "hint": {"model": "anthropic/claude-sonnet-5.5", "max_tokens": 1500, "timeout_s": 8, "effort": "low"},
+      "formulary": {"model": "anthropic/claude-sonnet-5.5", "max_tokens": 3000, "timeout_s": 25, "effort": "low"}
     }
   }
 }

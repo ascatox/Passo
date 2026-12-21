@@ -3,6 +3,8 @@
  * (/auth/v1, tramite proxy locale) e conserva la sessione solo per la scheda (sessionStorage).
  * Il core riceve soltanto l'access token: la famiglia la decide il server dalla membership.
  */
+import { clearAllDrafts } from "../lib/draftStash";
+import { lockAll } from "../lib/pinLock";
 
 export interface AuthSession {
   accessToken: string;
@@ -108,6 +110,8 @@ export async function accessToken(): Promise<string | null> {
 export async function signOut(): Promise<void> {
   const s = currentSession();
   store(null);
+  clearAllDrafts();
+  lockAll();
   if (!s) return;
   // Chiude la sessione anche sul server (revoca del refresh token). L'access token scade da solo.
   await fetch("/auth/v1/logout", { method: "POST", headers: { Authorization: `Bearer ${s.accessToken}` } })

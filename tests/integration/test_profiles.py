@@ -13,7 +13,7 @@ def test_profile_defaults_and_patch_with_version(stack: Stack) -> None:
     assert (p["blockMinutes"], p["breakMinutes"], p["textSize"], p["showTimer"], p["showProgress"]) == (
         25, 5, "NORMAL", True, True)
     assert set(p) == {"id", "alias", "blockMinutes", "breakMinutes", "textSize", "showTimer", "showProgress",
-                      "version"}  # nessun nome reale, nessuna diagnosi
+                      "version", "hasPin"}  # nessun nome reale, nessuna diagnosi
     url = f"/v1/profiles/{PROFILE_A}"
     assert stack.api.patch(url, json={"blockMinutes": 20}, headers=h).status_code == 428
     r = stack.api.patch(url, json={"blockMinutes": 20, "textSize": "LARGE", "showTimer": False},

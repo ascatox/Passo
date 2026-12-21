@@ -10,6 +10,7 @@ import { ProfileScreen } from "./components/ProfileScreen";
 import { SourcesScreen } from "./components/SourcesScreen";
 import { prefetchContent, type StartContext, StudyScreen } from "./components/StudyScreen";
 import { TodayScreen } from "./components/TodayScreen";
+import { isWaking, waitUntilReady } from "./lib/wake";
 
 const VIEW_KEY = "passo.view";
 const ME_KEY = "passo.me"; // ultima risposta di /v1/me, per aprire Studio senza rete (B14)
@@ -22,14 +23,14 @@ function applyTextSize(p: StudentProfile | undefined) {
 export function App() {
   const [session, setSession] = useState<AuthSession | null>(() => currentSession());
   const [me, setMe] = useState<Me | null>(null);
-  const [problem, setProblem] = useState<"forbidden" | "unreachable" | null>(null);
+  const [problem, setProblem] = useState<"forbidden" | "waking" | "unreachable" | null>(null);
   const [view, setView] = useState<View>(() => (sessionStorage.getItem(VIEW_KEY) as View | null) ?? "today");
   const [offline, setOffline] = useState(false);
   const [studyStart, setStudyStart] = useState<StartContext | null>(null);
 
   useEffect(() => onSessionChange(setSession), []);
 
-  const loadMe = useCallback(async () => {
+  const loadMe = useCallback(async (afterWake = false): Promise<void> => {
     setProblem(null);
     try {
       const m = await api<Me>("/v1/me");
@@ -50,7 +51,13 @@ export function App() {
       }
       setMe(null);
       if (err instanceof ApiError && err.status === 403) setProblem("forbidden");
-      else if (!(err instanceof ApiError && err.status === 401)) setProblem("unreachable");
+      else if (err instanceof ApiError && err.status === 401) return;
+      else if (!afterWake && isWaking(err instanceof ApiError ? err.status : undefined)) {
+        // B25: il servizio si sta avviando (staging gratuito addormentato). Si aspetta /readyz, poi si riprova.
+        setProblem("waking");
+        if (await waitUntilReady()) await loadMe(true);
+        else setProblem("unreachable");
+      } else setProblem("unreachable");
     }
   }, []);
 
@@ -100,12 +107,23 @@ export function App() {
         <p className="notice" role="alert">Questo account non appartiene più a nessuna famiglia di prova.</p>
       </main>
     );
+  } else if (problem === "waking") {
+    content = (
+      <main className="import">
+        <h1 id="page-title" tabIndex={-1}>Passo si sta svegliando</h1>
+        <p className="notice" role="status">
+          Se nessuno lo usa da un po&apos;, Passo si mette a riposo. Ci vuole circa un minuto: la pagina si apre da
+          sola quando è pronto.
+        </p>
+      </main>
+    );
   } else if (problem === "unreachable") {
     content = (
       <main className="import">
         <h1 id="page-title" tabIndex={-1}>Servizio non disponibile</h1>
         <p className="notice" role="alert">
-          Non riesco a raggiungere Passo. Controlla che lo stack sia avviato (make up, make migrate, make seed).
+          Non riesco a raggiungere Passo. Controlla la connessione e riprova tra qualche minuto. In locale
+          verifica che lo stack sia avviato (make up, make migrate, make seed).
         </p>
         <button type="button" className="secondary" onClick={() => void loadMe()}>Riprova</button>
       </main>
@@ -118,7 +136,8 @@ export function App() {
         go("study");
       }} />;
     } else if (view === "study" && profile) {
-      content = <StudyScreen key={profile.id} userId={session.userId} profileId={profile.id} start={studyStart}
+      content = <StudyScreen key={profile.id} userId={session.userId} profileId={profile.id}
+        hasPin={!!profile.hasPin} start={studyStart}
         onStartUsed={() => setStudyStart(null)} onToday={() => go("today")} onSources={() => go("sources")} />;
     }
     else if (view === "sources") content = <SourcesScreen />;

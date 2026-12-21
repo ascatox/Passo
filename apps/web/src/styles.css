@@ -381,3 +381,12 @@ html[data-text-size="XLARGE"] { font-size: 125%; }
   button { transition: none; }
   button:active:not(:disabled) { transform: none; }
 }
+
+/* --- Fase 7a: PIN sul dispositivo condiviso, formulario ------------------------------------- */
+.pin-gate { margin: 0.75rem 0; padding: 0.9rem 1.1rem; background: var(--ground); border: 2px dashed var(--line); border-radius: var(--radius-sm); }
+.pin-gate input { max-width: 10ch; letter-spacing: 0.3em; }
+.formulary-entries { list-style: none; padding: 0; display: grid; gap: 0.75rem; }
+.formula-entry { margin: 0; padding: 0.9rem 1.1rem; background: var(--surface); border: 2px solid var(--line-soft); border-radius: var(--radius-sm); }
+.formula-entry .formula { font-size: 1.25rem; font-weight: 600; }
+.formula-entry.rejected { border-style: dashed; }
+.formula-entry .symbols { padding-left: 1.2rem; margin: 0.25rem 0; }

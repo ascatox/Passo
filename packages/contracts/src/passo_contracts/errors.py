@@ -45,6 +45,9 @@ class ErrorCode(StrEnum):
     PLAN_ALREADY_DECIDED = "PLAN_ALREADY_DECIDED"
     PLAN_STALE = "PLAN_STALE"
     PLAN_NOT_ACTIVE = "PLAN_NOT_ACTIVE"
+    # PIN del dispositivo condiviso (Fase 7a)
+    PIN_WRONG = "PIN_WRONG"
+    PIN_LOCKED = "PIN_LOCKED"
     # Studio (Fase 4)
     UNKNOWN_EXERCISE = "UNKNOWN_EXERCISE"
     SESSION_OPEN = "SESSION_OPEN"
@@ -122,3 +125,5 @@ class Problem(ApiModel):
     fields: list[str] | None = Field(default=None, description="Nomi dei campi coinvolti, mai i valori")
     commitment_id: str | None = None
     current_version: int | None = None
+    attempts_left: int | None = Field(default=None, description="PIN_WRONG: tentativi prima del blocco")
+    retry_after_minutes: int | None = Field(default=None, description="PIN_LOCKED: minuti prima di riprovare")

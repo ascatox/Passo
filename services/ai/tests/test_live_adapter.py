@@ -25,6 +25,7 @@ from passo_ai.budget import BudgetExceeded, SpendCap, estimate_input_tokens
 from passo_ai.replay import AdapterError
 from passo_contracts.errors import ErrorCode
 from passo_contracts.extraction import ExtractMode, ExtractRequest
+from passo_contracts.formulary import FormularyExcerpt, FormularyRequest
 from passo_contracts.hint import HintExcerpt, HintRequest, HintStep
 
 SYN = Path(__file__).resolve().parents[3] / "synthetic"
@@ -193,6 +194,24 @@ def test_hint_live_envelope(tmp_path):
     assert env.output.citations[0].quote.startswith("La forza")
     assert env.meta.prompt_version == "hint@1" and env.meta.usage.cost_known
     assert client.options["timeout"] == 8.0
+
+
+def test_formulary_live_envelope_and_schema(tmp_path):
+    """B20: stesso percorso di prenotazione e costo; lo schema chiesto al modello ha tutti i campi obbligatori."""
+    out = {"items": [{"name": "Seconda legge", "formula": "F = m × a", "excerpt_id": "e1", "quote": "F = m × a",
+                      "symbols": [{"symbol": "F", "meaning": "forza", "unit": "N"}]}]}
+    a, client, cap = adapter(tmp_path, message(out, tin=900, tout=300))
+    freq = FormularyRequest(request_id=uuid4(), subject="Fisica", excerpts=[FormularyExcerpt(
+        excerpt_id="e1", page_ref="p. 126", text="La forza in newton (N): F = m × a.")])
+    env = run(a.formulary(freq))
+    assert env.output.items[0].formula == "F = m × a"
+    assert env.meta.prompt_version == "formulary@1" and env.meta.usage.cost_known and env.meta.usage.cost_eur > 0
+    params = client.messages.calls[0]
+    schema = params["output_config"]["format"]["schema"]
+    item = schema["properties"]["items"]["items"]
+    item = schema["$defs"][item["$ref"].split("/")[-1]] if "$ref" in item else item
+    assert set(item["required"]) == {"name", "formula", "symbols", "excerpt_id", "quote"}
+    assert client.options["timeout"] == 25.0
 
 
 # --- E4: avvio LIVE ------------------------------------------------------------------------------------

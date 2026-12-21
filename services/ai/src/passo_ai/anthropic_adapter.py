@@ -35,6 +35,14 @@ from passo_contracts.extraction import (
     Usage,
     validate_extraction,
 )
+from passo_contracts.formulary import (
+    FORMULARY_SCHEMA_VERSION,
+    FormularyEnvelope,
+    FormularyMeta,
+    FormularyOutput,
+    FormularyRequest,
+    validate_formulary,
+)
 from passo_contracts.hint import (
     HINT_SCHEMA_VERSION,
     HintEnvelope,
@@ -166,8 +174,10 @@ class AnthropicAdapter:
         self._lock = threading.Lock()
         self.calls = 0
         self.hint_calls = 0
+        self.formulary_calls = 0
         self._extract_schema = _extraction_schema()
         self._hint_schema = _schema(HintOutput)
+        self._formulary_schema = _schema(FormularyOutput)
 
     # --- costo -----------------------------------------------------------------------------------------
     def _worst_case_eur(self, op: Operation, input_tokens: int) -> float:
@@ -284,3 +294,28 @@ class AnthropicAdapter:
         meta = HintMeta(schema_version=HINT_SCHEMA_VERSION, mode=self.mode, latency_ms=latency_ms, usage=usage,
                         model=model, prompt_version=prompts.HINT_VERSION)
         return HintEnvelope(output=output, meta=meta)
+
+    async def formulary(self, req: FormularyRequest) -> FormularyEnvelope:
+        """Formulario in bozza (B20) dai soli estratti ricevuti. Le voci si controllano una per una nel core."""
+        with self._lock:
+            self.formulary_calls += 1
+        op = self.config.operations["formulary"]
+        body = {
+            "materia": req.subject,
+            "estratti": [{"id": e.excerpt_id, "pagina": e.page_ref, "testo": e.text} for e in req.excerpts],
+        }
+        text = json.dumps(body, ensure_ascii=False)
+        est = estimate_input_tokens(text_chars=len(prompts.FORMULARY_SYSTEM) + len(text))
+        payload, usage, latency_ms, model = await self._call(op, prompts.FORMULARY_SYSTEM,
+                                                             [{"type": "text", "text": text}],
+                                                             self._formulary_schema, est)
+        try:
+            output = FormularyOutput.model_validate(payload)
+        except ValueError:
+            raise AdapterError(ErrorCode.INVALID_RESPONSE) from None
+        _, dropped = validate_formulary(output, req)  # stessa verifica del core, che resta l'autorità
+        if dropped:
+            log.info("formulario: %d voci non valide (%s)", len(dropped), ",".join(sorted(set(dropped))))
+        meta = FormularyMeta(schema_version=FORMULARY_SCHEMA_VERSION, mode=self.mode, latency_ms=latency_ms,
+                             usage=usage, model=model, prompt_version=prompts.FORMULARY_VERSION)
+        return FormularyEnvelope(output=output, meta=meta)

@@ -125,6 +125,7 @@ def clean(request: pytest.FixtureRequest) -> None:
         conn.execute("DELETE FROM app.availability")
         conn.execute("UPDATE app.student_profile SET block_minutes = 25, break_minutes = 5, text_size = 'NORMAL', "
                      "show_timer = true, show_progress = true, version = 1, availability_version = 1, "
+                     "pin_hash = NULL, pin_failures = 0, pin_locked_until = NULL, "
                      "alias = CASE id WHEN %s THEN 'Profilo A' ELSE 'Profilo B' END", (PROFILE_A,))
 
 

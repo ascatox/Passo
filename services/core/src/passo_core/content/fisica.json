@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-18.1",
+  "version": "2026-12-21.1",
   "reviewedBy": null,
   "exercises": [
     {
@@ -175,6 +175,419 @@
             "HINT": "La massa si misura in chilogrammi. Prova al contrario: massa per accelerazione deve dare la forza di partenza.",
             "FORMULA": "Verifica: m × a deve tornare uguale a F.",
             "EXAMPLE": "Esempio diverso: 4 kg × 3 m/s² = 12 N, la forza di partenza."
+          }
+        }
+      ]
+    },
+    {
+      "id": "fis-peso-01",
+      "subject": "Fisica",
+      "topic": "Forza peso",
+      "title": "Massa e peso: trova il peso",
+      "statement": "Uno zaino ha una massa di 6 kg. Quanto vale il suo peso sulla Terra? Usa g = 9,8 N/kg.",
+      "answer": "58,8 N",
+      "forbidden": ["58,8", "58.8", "58,8 N", "59 N", "P = 58", "P=58"],
+      "steps": [
+        {
+          "id": "dati",
+          "title": "Trova i dati",
+          "prompt": "Scrivi la massa dello zaino e il valore di g, ciascuno con la sua unità.",
+          "search": ["massa", "chilogrammi", "peso", "accelerazione di gravità"],
+          "helps": {
+            "REPHRASE": "Nel testo ci sono due numeri: uno è la massa, l'altro è g. Scrivili così: m = … kg, g = … N/kg.",
+            "HINT": "Quale dei due numeri si misura in chilogrammi?",
+            "FORMULA": "Unità utili: la massa si misura in chilogrammi (kg), g in newton per chilogrammo (N/kg).",
+            "EXAMPLE": "Esempio diverso: «Una borsa ha una massa di 4 kg». I dati sono m = 4 kg e g = 9,8 N/kg."
+          }
+        },
+        {
+          "id": "formula",
+          "title": "Scegli la formula",
+          "prompt": "Quale relazione collega peso, massa e g? Scrivila.",
+          "search": ["peso", "forza peso", "massa", "gravità"],
+          "helps": {
+            "REPHRASE": "Cerchi una forza: quella con cui la Terra attira lo zaino. Dipende dalla massa e da g.",
+            "HINT": "Il peso è una forza: ricorda come la seconda legge collega forza e massa.",
+            "FORMULA": "P = m × g (peso = massa per accelerazione di gravità).",
+            "EXAMPLE": "Esempio diverso: per una borsa di 4 kg userai la stessa formula P = m × g."
+          }
+        },
+        {
+          "id": "calcolo",
+          "title": "Calcola il peso",
+          "prompt": "Inserisci i numeri con le unità nella formula e fai il calcolo.",
+          "search": ["peso", "newton", "massa", "gravità"],
+          "helps": {
+            "REPHRASE": "Moltiplica la massa per g e scrivi l'unità vicino al risultato.",
+            "HINT": "Moltiplica 6 per 9,8: puoi fare prima 6 × 10 e poi togliere 6 × 0,2.",
+            "FORMULA": "P = m × g. Unità: kg × N/kg = N.",
+            "EXAMPLE": "Esempio diverso: con m = 4 kg si ottiene P = 4 kg × 9,8 N/kg = 39,2 N."
+          }
+        },
+        {
+          "id": "controllo",
+          "title": "Controlla il risultato",
+          "prompt": "Il risultato ha l'unità giusta? È ragionevole rispetto ai dati?",
+          "search": ["controllare", "risultato", "unità", "calcolo al contrario"],
+          "helps": {
+            "REPHRASE": "Guarda l'unità del risultato: un peso è una forza.",
+            "HINT": "Un peso si misura in newton. Il numero è circa 10 volte la massa?",
+            "FORMULA": "Controllo: se dividi il peso per g devi ritrovare la massa.",
+            "EXAMPLE": "Esempio diverso: 39,2 N diviso 9,8 N/kg dà di nuovo 4 kg."
+          }
+        }
+      ]
+    },
+    {
+      "id": "fis-mru-01",
+      "subject": "Fisica",
+      "topic": "Moto rettilineo uniforme",
+      "title": "Spazio e tempo: trova la velocità",
+      "statement": "Una bicicletta percorre 900 m in 180 s a velocità costante. Quanto vale la sua velocità?",
+      "answer": "5 m/s",
+      "forbidden": ["5 m/s", "v = 5", "v=5", "5 metri al secondo", "5,0 m/s", "5.0 m/s"],
+      "steps": [
+        {
+          "id": "dati",
+          "title": "Trova i dati",
+          "prompt": "Scrivi lo spazio percorso e il tempo, ciascuno con la sua unità.",
+          "search": ["spazio", "tempo", "metri", "secondi"],
+          "helps": {
+            "REPHRASE": "Cerca nel testo una distanza e una durata. Scrivile così: s = … m, t = … s.",
+            "HINT": "Quale dei due numeri si misura in metri?",
+            "FORMULA": "Unità utili: lo spazio si misura in metri (m), il tempo in secondi (s).",
+            "EXAMPLE": "Esempio diverso: «Un pattinatore percorre 600 m in 200 s». I dati sono s = 600 m e t = 200 s."
+          }
+        },
+        {
+          "id": "formula",
+          "title": "Scegli la formula",
+          "prompt": "Quale relazione collega velocità, spazio e tempo nel moto uniforme? Scrivila.",
+          "search": ["velocità", "moto rettilineo uniforme", "spazio", "tempo"],
+          "helps": {
+            "REPHRASE": "Velocità costante vuol dire che ogni secondo si percorre la stessa strada.",
+            "HINT": "La velocità dice quanti metri si percorrono in ogni secondo.",
+            "FORMULA": "v = s / t (velocità = spazio diviso tempo).",
+            "EXAMPLE": "Esempio diverso: per il pattinatore userai la stessa formula v = s / t."
+          }
+        },
+        {
+          "id": "calcolo",
+          "title": "Calcola la velocità",
+          "prompt": "Inserisci i numeri con le unità nella formula e fai il calcolo.",
+          "search": ["velocità", "spazio", "tempo", "dividere"],
+          "helps": {
+            "REPHRASE": "Dividi lo spazio per il tempo e scrivi l'unità vicino al risultato.",
+            "HINT": "Puoi semplificare la divisione togliendo uno zero sopra e sotto: 90 diviso 18.",
+            "FORMULA": "v = s / t. Unità: m / s = m/s.",
+            "EXAMPLE": "Esempio diverso: con s = 600 m e t = 200 s si ottiene v = 600 m / 200 s = 3 m/s."
+          }
+        },
+        {
+          "id": "controllo",
+          "title": "Controlla il risultato",
+          "prompt": "Il risultato ha l'unità giusta? È ragionevole rispetto ai dati?",
+          "search": ["controllare", "risultato", "unità", "calcolo al contrario"],
+          "helps": {
+            "REPHRASE": "Guarda l'unità del risultato: è quella di una velocità?",
+            "HINT": "Una bicicletta va di solito tra 3 e 8 metri al secondo: il tuo numero è in quell'intervallo?",
+            "FORMULA": "Controllo: velocità per tempo deve ridare lo spazio, s = v × t.",
+            "EXAMPLE": "Esempio diverso: 3 m/s per 200 s dà di nuovo 600 m."
+          }
+        }
+      ]
+    },
+    {
+      "id": "fis-mru-02",
+      "subject": "Fisica",
+      "topic": "Moto rettilineo uniforme",
+      "title": "Velocità e tempo: trova lo spazio",
+      "statement": "Un treno viaggia a velocità costante di 25 m/s. Quanta strada percorre in 40 s?",
+      "answer": "1000 m",
+      "forbidden": ["1000 m", "1000m", "1.000 m", "1 km", "s = 1000", "s=1000", "1000 metri", "mille metri"],
+      "steps": [
+        {
+          "id": "dati",
+          "title": "Trova i dati",
+          "prompt": "Scrivi la velocità e il tempo, ciascuno con la sua unità.",
+          "search": ["velocità", "tempo", "metri al secondo", "secondi"],
+          "helps": {
+            "REPHRASE": "Nel testo c'è una velocità e una durata. Scrivile così: v = … m/s, t = … s.",
+            "HINT": "Quale dei due numeri si misura in metri al secondo?",
+            "FORMULA": "Unità utili: la velocità si misura in metri al secondo (m/s), il tempo in secondi (s).",
+            "EXAMPLE": "Esempio diverso: «Un'auto va a 20 m/s per 30 s». I dati sono v = 20 m/s e t = 30 s."
+          }
+        },
+        {
+          "id": "formula",
+          "title": "Scegli la formula",
+          "prompt": "Come si ricava lo spazio dalla velocità e dal tempo? Scrivi la formula.",
+          "search": ["velocità", "spazio", "formule inverse", "moto rettilineo uniforme"],
+          "helps": {
+            "REPHRASE": "Conosci quanti metri fa il treno ogni secondo e per quanti secondi viaggia.",
+            "HINT": "Parti da v = s / t e lascia da sola la s.",
+            "FORMULA": "s = v × t (spazio = velocità per tempo).",
+            "EXAMPLE": "Esempio diverso: per l'auto userai la stessa formula s = v × t."
+          }
+        },
+        {
+          "id": "calcolo",
+          "title": "Calcola lo spazio",
+          "prompt": "Inserisci i numeri con le unità nella formula e fai il calcolo.",
+          "search": ["spazio", "velocità", "tempo", "moltiplicare"],
+          "helps": {
+            "REPHRASE": "Moltiplica la velocità per il tempo e scrivi l'unità vicino al risultato.",
+            "HINT": "25 per 4 fa 100: ora ricordati dello zero di 40.",
+            "FORMULA": "s = v × t. Unità: m/s × s = m.",
+            "EXAMPLE": "Esempio diverso: con v = 20 m/s e t = 30 s si ottiene s = 20 m/s × 30 s = 600 m."
+          }
+        },
+        {
+          "id": "controllo",
+          "title": "Controlla il risultato",
+          "prompt": "Il risultato ha l'unità giusta? È ragionevole rispetto ai dati?",
+          "search": ["controllare", "risultato", "unità", "calcolo al contrario"],
+          "helps": {
+            "REPHRASE": "Guarda l'unità del risultato: è quella di una distanza?",
+            "HINT": "Lo spazio si misura in metri. Prova a esprimerlo anche in chilometri: è ragionevole per 40 secondi di treno?",
+            "FORMULA": "Controllo: spazio diviso tempo deve ridare la velocità.",
+            "EXAMPLE": "Esempio diverso: 600 m diviso 30 s dà di nuovo 20 m/s."
+          }
+        }
+      ]
+    },
+    {
+      "id": "fis-mua-01",
+      "subject": "Fisica",
+      "topic": "Moto uniformemente accelerato",
+      "title": "Velocità e tempo: trova l'accelerazione",
+      "statement": "Un'auto parte da ferma e in 8 s raggiunge la velocità di 24 m/s. Quanto vale la sua accelerazione media?",
+      "answer": "3 m/s²",
+      "forbidden": ["3 m/s²", "3 m/s^2", "3 m/s2", "a = 3", "a=3", "3 metri al secondo", "3,0 m/s", "3.0 m/s"],
+      "steps": [
+        {
+          "id": "dati",
+          "title": "Trova i dati",
+          "prompt": "Scrivi la velocità iniziale, quella finale e il tempo, ciascuno con la sua unità.",
+          "search": ["velocità", "tempo", "da ferma", "secondi"],
+          "helps": {
+            "REPHRASE": "«Parte da ferma» è un dato nascosto: dice la velocità iniziale. Scrivi v0, v e t con le unità.",
+            "HINT": "Quanto vale la velocità di un'auto ferma?",
+            "FORMULA": "Unità utili: la velocità si misura in m/s, il tempo in secondi (s).",
+            "EXAMPLE": "Esempio diverso: «Un motorino parte da fermo e in 5 s arriva a 20 m/s». I dati sono v0 = 0 m/s, v = 20 m/s, t = 5 s."
+          }
+        },
+        {
+          "id": "formula",
+          "title": "Scegli la formula",
+          "prompt": "Quale relazione collega accelerazione, variazione di velocità e tempo? Scrivila.",
+          "search": ["accelerazione", "variazione di velocità", "tempo", "moto uniformemente accelerato"],
+          "helps": {
+            "REPHRASE": "L'accelerazione dice quanto cambia la velocità in ogni secondo.",
+            "HINT": "Ti serve la variazione di velocità, cioè finale meno iniziale, divisa per il tempo.",
+            "FORMULA": "a = (v − v0) / t (accelerazione = variazione di velocità diviso tempo).",
+            "EXAMPLE": "Esempio diverso: per il motorino userai la stessa formula a = (v − v0) / t."
+          }
+        },
+        {
+          "id": "calcolo",
+          "title": "Calcola l'accelerazione",
+          "prompt": "Inserisci i numeri con le unità nella formula e fai il calcolo.",
+          "search": ["accelerazione", "velocità", "tempo", "dividere"],
+          "helps": {
+            "REPHRASE": "Fai prima la sottrazione tra le velocità, poi dividi per il tempo.",
+            "HINT": "Con v0 uguale a zero la variazione di velocità è semplicemente la velocità finale.",
+            "FORMULA": "a = (v − v0) / t. Unità: (m/s) / s = m/s².",
+            "EXAMPLE": "Esempio diverso: con v0 = 0, v = 20 m/s e t = 5 s si ottiene a = 20 m/s / 5 s = 4 m/s²."
+          }
+        },
+        {
+          "id": "controllo",
+          "title": "Controlla il risultato",
+          "prompt": "Il risultato ha l'unità giusta? È ragionevole rispetto ai dati?",
+          "search": ["controllare", "risultato", "unità", "calcolo al contrario"],
+          "helps": {
+            "REPHRASE": "Guarda l'unità del risultato: è quella di un'accelerazione?",
+            "HINT": "L'accelerazione si misura in metri al secondo quadrato. Ogni secondo la velocità cresce di quel valore?",
+            "FORMULA": "Controllo: accelerazione per tempo deve ridare la variazione di velocità.",
+            "EXAMPLE": "Esempio diverso: 4 m/s² per 5 s dà di nuovo 20 m/s."
+          }
+        }
+      ]
+    },
+    {
+      "id": "fis-densita-01",
+      "subject": "Fisica",
+      "topic": "Densità",
+      "title": "Massa e volume: trova la densità",
+      "statement": "Un oggetto ha una massa di 270 g e un volume di 100 cm³. Quanto vale la sua densità in g/cm³?",
+      "answer": "2,7 g/cm³",
+      "forbidden": ["2,7", "2.7", "d = 2", "d=2"],
+      "steps": [
+        {
+          "id": "dati",
+          "title": "Trova i dati",
+          "prompt": "Scrivi la massa e il volume, ciascuno con la sua unità.",
+          "search": ["massa", "volume", "grammi", "centimetri cubi"],
+          "helps": {
+            "REPHRASE": "Nel testo ci sono una massa e un volume. Scrivili così: m = … g, V = … cm³.",
+            "HINT": "Quale dei due numeri si misura in grammi?",
+            "FORMULA": "Unità utili: qui la massa è in grammi (g) e il volume in centimetri cubi (cm³).",
+            "EXAMPLE": "Esempio diverso: «Un sasso ha massa 400 g e volume 50 cm³». I dati sono m = 400 g e V = 50 cm³."
+          }
+        },
+        {
+          "id": "formula",
+          "title": "Scegli la formula",
+          "prompt": "Quale relazione collega densità, massa e volume? Scrivila.",
+          "search": ["densità", "massa", "volume"],
+          "helps": {
+            "REPHRASE": "La densità dice quanta massa c'è in ogni centimetro cubo.",
+            "HINT": "Ti serve la massa di un solo centimetro cubo: dividi la massa per il numero di centimetri cubi.",
+            "FORMULA": "d = m / V (densità = massa diviso volume).",
+            "EXAMPLE": "Esempio diverso: per il sasso userai la stessa formula d = m / V."
+          }
+        },
+        {
+          "id": "calcolo",
+          "title": "Calcola la densità",
+          "prompt": "Inserisci i numeri con le unità nella formula e fai il calcolo.",
+          "search": ["densità", "massa", "volume", "dividere"],
+          "helps": {
+            "REPHRASE": "Dividi la massa per il volume e scrivi l'unità vicino al risultato.",
+            "HINT": "Dividere per 100 sposta la virgola di due posti verso sinistra.",
+            "FORMULA": "d = m / V. Unità: g / cm³ = g/cm³.",
+            "EXAMPLE": "Esempio diverso: con m = 400 g e V = 50 cm³ si ottiene d = 400 g / 50 cm³ = 8 g/cm³."
+          }
+        },
+        {
+          "id": "controllo",
+          "title": "Controlla il risultato",
+          "prompt": "Il risultato ha l'unità giusta? È ragionevole rispetto ai dati?",
+          "search": ["controllare", "risultato", "unità", "calcolo al contrario"],
+          "helps": {
+            "REPHRASE": "Guarda l'unità del risultato: è quella di una densità?",
+            "HINT": "L'acqua ha densità 1 g/cm³. Il tuo oggetto è più o meno denso dell'acqua? Galleggerebbe?",
+            "FORMULA": "Controllo: densità per volume deve ridare la massa.",
+            "EXAMPLE": "Esempio diverso: 8 g/cm³ per 50 cm³ dà di nuovo 400 g."
+          }
+        }
+      ]
+    },
+    {
+      "id": "fis-pressione-01",
+      "subject": "Fisica",
+      "topic": "Pressione",
+      "title": "Forza e superficie: trova la pressione",
+      "statement": "Una cassa che pesa 600 N appoggia su una base di 0,3 m². Quale pressione esercita sul pavimento?",
+      "answer": "2000 Pa",
+      "forbidden": ["2000 Pa", "2000Pa", "2.000 Pa", "2 kPa", "p = 2000", "p=2000", "2000 pascal", "duemila"],
+      "steps": [
+        {
+          "id": "dati",
+          "title": "Trova i dati",
+          "prompt": "Scrivi la forza e la superficie, ciascuna con la sua unità.",
+          "search": ["forza", "superficie", "newton", "metri quadrati"],
+          "helps": {
+            "REPHRASE": "Il peso della cassa è la forza che preme sul pavimento. Scrivi F = … N e S = … m².",
+            "HINT": "Quale dei due numeri si misura in metri quadrati?",
+            "FORMULA": "Unità utili: la forza si misura in newton (N), la superficie in metri quadrati (m²).",
+            "EXAMPLE": "Esempio diverso: «Un armadio pesa 400 N e appoggia su 0,5 m²». I dati sono F = 400 N e S = 0,5 m²."
+          }
+        },
+        {
+          "id": "formula",
+          "title": "Scegli la formula",
+          "prompt": "Quale relazione collega pressione, forza e superficie? Scrivila.",
+          "search": ["pressione", "forza", "superficie"],
+          "helps": {
+            "REPHRASE": "La pressione dice quanta forza preme su ogni metro quadrato.",
+            "HINT": "Ti serve la forza su un solo metro quadrato: dividi la forza per la superficie.",
+            "FORMULA": "p = F / S (pressione = forza diviso superficie).",
+            "EXAMPLE": "Esempio diverso: per l'armadio userai la stessa formula p = F / S."
+          }
+        },
+        {
+          "id": "calcolo",
+          "title": "Calcola la pressione",
+          "prompt": "Inserisci i numeri con le unità nella formula e fai il calcolo.",
+          "search": ["pressione", "pascal", "forza", "superficie"],
+          "helps": {
+            "REPHRASE": "Dividi la forza per la superficie e scrivi l'unità vicino al risultato.",
+            "HINT": "Dividere per 0,3 è come dividere per 3 e poi moltiplicare per 10.",
+            "FORMULA": "p = F / S. Unità: N / m² = Pa (pascal).",
+            "EXAMPLE": "Esempio diverso: con F = 400 N e S = 0,5 m² si ottiene p = 400 N / 0,5 m² = 800 Pa."
+          }
+        },
+        {
+          "id": "controllo",
+          "title": "Controlla il risultato",
+          "prompt": "Il risultato ha l'unità giusta? È ragionevole rispetto ai dati?",
+          "search": ["controllare", "risultato", "unità", "calcolo al contrario"],
+          "helps": {
+            "REPHRASE": "Guarda l'unità del risultato: è quella di una pressione?",
+            "HINT": "La superficie è minore di 1 m²: la pressione deve venire più grande o più piccola della forza?",
+            "FORMULA": "Controllo: pressione per superficie deve ridare la forza.",
+            "EXAMPLE": "Esempio diverso: 800 Pa per 0,5 m² dà di nuovo 400 N."
+          }
+        }
+      ]
+    },
+    {
+      "id": "fis-lavoro-01",
+      "subject": "Fisica",
+      "topic": "Lavoro",
+      "title": "Forza e spostamento: trova il lavoro",
+      "statement": "Spingi una scatola con una forza costante di 50 N per 4 m, nella stessa direzione del movimento. Quanto lavoro compi?",
+      "answer": "200 J",
+      "forbidden": ["200 J", "200J", "L = 200", "L=200", "200 joule", "duecento"],
+      "steps": [
+        {
+          "id": "dati",
+          "title": "Trova i dati",
+          "prompt": "Scrivi la forza e lo spostamento, ciascuno con la sua unità.",
+          "search": ["forza", "spostamento", "newton", "metri"],
+          "helps": {
+            "REPHRASE": "Nel testo c'è una forza e una distanza. Scrivile così: F = … N, s = … m.",
+            "HINT": "Quale dei due numeri si misura in newton?",
+            "FORMULA": "Unità utili: la forza si misura in newton (N), lo spostamento in metri (m).",
+            "EXAMPLE": "Esempio diverso: «Tiri un carrello con 30 N per 5 m». I dati sono F = 30 N e s = 5 m."
+          }
+        },
+        {
+          "id": "formula",
+          "title": "Scegli la formula",
+          "prompt": "Quale relazione collega lavoro, forza e spostamento? Scrivila.",
+          "search": ["lavoro", "forza", "spostamento"],
+          "helps": {
+            "REPHRASE": "Forza e spostamento hanno la stessa direzione: il lavoro dipende da entrambi.",
+            "HINT": "Più forza o più strada vogliono dire più lavoro: quale operazione tiene conto di tutte e due?",
+            "FORMULA": "L = F × s (lavoro = forza per spostamento, con forza e spostamento nella stessa direzione).",
+            "EXAMPLE": "Esempio diverso: per il carrello userai la stessa formula L = F × s."
+          }
+        },
+        {
+          "id": "calcolo",
+          "title": "Calcola il lavoro",
+          "prompt": "Inserisci i numeri con le unità nella formula e fai il calcolo.",
+          "search": ["lavoro", "joule", "forza", "spostamento"],
+          "helps": {
+            "REPHRASE": "Moltiplica la forza per lo spostamento e scrivi l'unità vicino al risultato.",
+            "HINT": "Moltiplicare per 4 è come raddoppiare due volte.",
+            "FORMULA": "L = F × s. Unità: N × m = J (joule).",
+            "EXAMPLE": "Esempio diverso: con F = 30 N e s = 5 m si ottiene L = 30 N × 5 m = 150 J."
+          }
+        },
+        {
+          "id": "controllo",
+          "title": "Controlla il risultato",
+          "prompt": "Il risultato ha l'unità giusta? È ragionevole rispetto ai dati?",
+          "search": ["controllare", "risultato", "unità", "calcolo al contrario"],
+          "helps": {
+            "REPHRASE": "Guarda l'unità del risultato: è quella di un lavoro?",
+            "HINT": "Il lavoro si misura in joule. Se raddoppiassi lo spostamento, il lavoro raddoppierebbe?",
+            "FORMULA": "Controllo: lavoro diviso spostamento deve ridare la forza.",
+            "EXAMPLE": "Esempio diverso: 150 J diviso 5 m dà di nuovo 30 N."
           }
         }
       ]

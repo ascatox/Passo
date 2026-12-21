@@ -1,0 +1,35 @@
+{
+  "note": "Formulario registrato per il replay (B20). Non è la risposta di un modello: voci scritte a mano dalla scheda sintetica di dinamica. Una voce entra solo se la sua frase sta in un estratto ricevuto.",
+  "items": [
+    {
+      "name": "Seconda legge della dinamica",
+      "formula": "F = m × a",
+      "symbols": [
+        {"symbol": "F", "meaning": "forza risultante", "unit": "N"},
+        {"symbol": "m", "meaning": "massa", "unit": "kg"},
+        {"symbol": "a", "meaning": "accelerazione", "unit": "m/s²"}
+      ],
+      "quote": "la forza risultante che agisce su un corpo è uguale al prodotto della massa per l'accelerazione, F = m × a"
+    },
+    {
+      "name": "Accelerazione (formula inversa)",
+      "formula": "a = F / m",
+      "symbols": [
+        {"symbol": "a", "meaning": "accelerazione", "unit": "m/s²"},
+        {"symbol": "F", "meaning": "forza risultante", "unit": "N"},
+        {"symbol": "m", "meaning": "massa", "unit": "kg"}
+      ],
+      "quote": "a = F / m per trovare l'accelerazione"
+    },
+    {
+      "name": "Massa (formula inversa)",
+      "formula": "m = F / a",
+      "symbols": [
+        {"symbol": "m", "meaning": "massa", "unit": "kg"},
+        {"symbol": "F", "meaning": "forza risultante", "unit": "N"},
+        {"symbol": "a", "meaning": "accelerazione", "unit": "m/s²"}
+      ],
+      "quote": "m = F / a per trovare la massa"
+    }
+  ]
+}

@@ -20,6 +20,7 @@ from fastapi.responses import JSONResponse
 
 from passo_contracts.errors import ErrorCode, Problem
 from passo_contracts.extraction import ExtractRequest, ExtractResponse
+from passo_contracts.formulary import FormularyEnvelope, FormularyRequest
 from passo_contracts.hint import HintEnvelope, HintRequest
 
 from .anthropic_adapter import AnthropicAdapter, ModelConfig
@@ -167,9 +168,17 @@ def create_app(adapter: ReplayAdapter | AnthropicAdapter | None = None, service_
         log.info("indizio: %s, %d estratti", res.output.status.value, len(req.excerpts))
         return JSONResponse(res.model_dump(mode="json"))
 
+    @app.post("/internal/v1/formulary", response_model=FormularyEnvelope, dependencies=[Depends(service)])
+    async def formulary(req: FormularyRequest) -> JSONResponse:
+        """Formulario in bozza (B20). Come per l'indizio, il contratto vieta richieste senza estratti."""
+        res = await adapter.formulary(req)
+        log.info("formulario: %d voci proposte, %d estratti", len(res.output.items), len(req.excerpts))
+        return JSONResponse(res.model_dump(mode="json"))
+
     @app.get("/internal/v1/stats", dependencies=[Depends(service)])
     def stats() -> dict:
         """Contatore delle invocazioni dell'adattatore (evidenza C6, C8 e T05: zero indizi senza estratti)."""
-        return {"extract_calls": adapter.calls, "hint_calls": adapter.hint_calls, "mode": adapter.mode.value}
+        return {"extract_calls": adapter.calls, "hint_calls": adapter.hint_calls,
+                "formulary_calls": adapter.formulary_calls, "mode": adapter.mode.value}
 
     return app
