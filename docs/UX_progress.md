@@ -202,7 +202,7 @@ Prossima iterazione: **CR-002 I3.3** (interpretazione reale del testo).
 | Modalità OFF/REPLAY/LIVE, rimozione riga, anchor | simulato (pytest, Chromium con risposta finta) | ✓ |
 | Cache delle richieste identiche | simulato (client finto) | ✓ |
 | 12 frasi nuove sconosciute al replay | replay | ✓ tutte UNHANDLED |
-| 12 frasi nuove interpretate dal modello | **reale, non eseguita**: chiamate a pagamento, serve l'autorizzazione di Antonio | — |
+| 12 frasi nuove interpretate dal modello | **reale** (OpenRouter, `anthropic/claude-sonnet-5.5`, 21/12 19:36, autorizzata da Antonio, spesa 0,15 €) | 11/12 esatte. «Per il 18/12 tema di italiano sul natale»: il modello lo legge come prova scritta (tema in classe), l'atteso era compito. Ambiguità reale della frase, nessuna data sbagliata |
 
 ## CR-002 I3.4 · Foto, screenshot, PDF, appunti, dettatura (21/12/2026)
 
