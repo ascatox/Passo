@@ -159,6 +159,7 @@ export function App() {
     if (view === "agenda") content = <AgendaScreen key={changes} onAdd={openAdd} />;
     else if (view === "today" && profile) {
       content = <TodayScreen key={`${profile.id}.${changes}`} userId={session.userId} profileId={profile.id} alias={profile.alias} onAdd={openAdd}
+        onAgenda={() => go("agenda")}
         onStudy={(ctx) => {
         setStudyStart(ctx);
         go("study");
