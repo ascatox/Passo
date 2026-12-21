@@ -63,6 +63,8 @@ Apri **+ Aggiungi** e scegli **Inserisci manualmente**: materia, tipo (compito, 
 studio, progetto o ricerca, altro), cosa fare e quando (Domani, Dopodomani, una data, *Data da comunicare* o *Senza
 scadenza*). Pagine, esercizi, argomento, durata stimata e note sono in **Altri dettagli**. L'attività entra subito in
 **Agenda**, dove si modifica, si duplica o si elimina, e nel piano di **Oggi**. Non servono AI né esempi.
+Una verifica genera il ripasso nei giorni prima (un blocco al giorno, due l'ultimo, oppure la durata stimata divisa
+sui giorni che restano). Se inserisci due volte la stessa attività, Passo chiede prima di aggiungerla di nuovo.
 
 ### Scrivere i compiti in una frase (fornitore AI reale)
 

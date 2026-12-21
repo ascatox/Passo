@@ -4,6 +4,12 @@
       "ActivityCreate": {
         "additionalProperties": false,
         "properties": {
+          "allowDuplicate": {
+            "default": false,
+            "description": "true dopo che lo studente ha confermato di volere una seconda attività uguale",
+            "title": "Allowduplicate",
+            "type": "boolean"
+          },
           "due": {
             "discriminator": {
               "mapping": {
@@ -2644,6 +2650,7 @@
           "CAPTURE_STALE",
           "CAPTURE_CLOSED",
           "CAPTURE_UNHANDLED",
+          "ACTIVITY_DUPLICATE",
           "TRIAL_OPEN_ITEMS",
           "TRIAL_CLOSED",
           "IDEMPOTENCY_KEY_REQUIRED",
@@ -3809,11 +3816,24 @@
           "kind": {
             "$ref": "#/components/schemas/DraftKind"
           },
+          "preparationDaysLeft": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Verifiche: giorni di preparazione che restano, oggi compreso (0 = giorno della prova)",
+            "title": "Preparationdaysleft"
+          },
           "subject": {
             "title": "Subject",
             "type": "string"
           },
           "suggestedMinutes": {
+            "description": "Minuti proposti per questo giorno (per le verifiche: la quota del ripasso distribuito sui giorni precedenti)",
             "title": "Suggestedminutes",
             "type": "integer"
           },

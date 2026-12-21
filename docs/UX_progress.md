@@ -235,3 +235,41 @@ Prossima iterazione: **CR-002 I3.3** (interpretazione reale del testo).
 | IMP14 con allegati: errore, allegati conservati, Riprova li rimanda; IMP15 riapertura | idem | ✓ |
 | Immagine incollata dagli appunti | idem | ✓ |
 | Lettura vera di foto e PDF con il fornitore reale | **non eseguita**: a pagamento e con dati che vanno prima autorizzati | — |
+
+## CR-002 I3.5 · Consolidamento (21/12/2026)
+
+**Cosa cambia.**
+- Ripasso delle verifiche distribuito (IMP17): per ogni giorno il planner propone la quota dei giorni che restano
+  fino al giorno prima. Senza stima un blocco al giorno e due l'ultimo; con una stima il tempo che resta (tolto quello
+  già messo nei piani accettati dei giorni prima) diviso per i giorni rimasti. `PlanCandidate.preparationDaysLeft`;
+  in Oggi la riga dice «ripasso diviso su 4 giorni, oggi compreso». Un piano già accettato non cambia senza conferma
+  (comportamento invariato).
+- Doppioni inseriti a mano: stessa materia, tipo, data e titolo → `409 ACTIVITY_DUPLICATE`; il modulo chiede
+  «Aggiungi comunque» o «Non serve». Un titolo diverso (per esempio la copia con «recupero») non è un doppione.
+
+**Prove di accettazione IMP01–IMP20.** S = fornitore simulato o replay, R = fornitore reale.
+
+| ID | Scenario | Dove | Esito |
+|---|---|---|---|
+| IMP01–IMP03 | compito, verifica, interrogazione a mano | `test_activities.py`, `cr002-manuale.spec.ts` | ✓ |
+| IMP04, IMP05 | modifica data, eliminazione con conferma | idem | ✓ |
+| IMP06 | cinque compiti in un messaggio | `test_at16_five_tasks…` (S) | ✓ S |
+| IMP07 | testo arbitrario del registro | `eval/capture/phrasings.json` «registro» (R, 21/12) | ✓ R |
+| IMP08–IMP10 | screenshot, tre immagini, PDF | `test_imp08_imp09_imp10…`, `cr002-allegati.spec.ts` (S) | ✓ S; R non provato |
+| IMP11 | data sconosciuta | `test_activities.py`, frase «data-ignota» (R) | ✓ |
+| IMP12 | stessa consegna due volte | `test_at04…` (S), `test_i35_manual_duplicate_asks_first`, e2e doppione | ✓ |
+| IMP13 | verifica spostata | `test_at05…` (S) | ✓ S |
+| IMP14 | fornitore indisponibile | `cr002-manuale.spec.ts` (OFF), `cr002-allegati.spec.ts` (errore), `test_at08…` | ✓ |
+| IMP15 | chiudo e riapro durante la modifica | e2e manuale e allegati | ✓ |
+| IMP16 | isolamento tra famiglie | `test_imp16_isolation`, `test_at12…`, `test_ti.py` | ✓ |
+| IMP17 | preparazione nei giorni precedenti | `test_imp17_exam_preparation_spread…` | ✓ |
+| IMP18 | dopo logout e login | `test_activities.py`, e2e | ✓ |
+| IMP19 | WebKit iPad | CI (WebKit non è installato qui) | in CI |
+| IMP20 | senza catalogo demo né seed di esempi | `test_imp18_imp20…` | ✓ |
+
+Regressione locale: pytest completo verde, vitest 58, Playwright Chromium 55 + 1 saltato.
+
+**Resta fuori.** Lettura di foto e PDF veri col fornitore reale (serve autorizzazione e una revisione delle tutele
+per i dati di minori); integrazione diretta con Axios (esclusa dalla CR).
+
+Prossimo: riprendere I4 e I5 del piano UX (migrazione I4 da rinumerare a 0012), poi I6 riconciliata con I3.4/I3.5.

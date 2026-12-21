@@ -345,6 +345,8 @@ export interface PlanCandidate {
   due: Due;
   deadline: string | null;
   suggestedMinutes: number;
+  /** Verifiche: giorni di preparazione che restano, oggi compreso (0 = giorno della prova). */
+  preparationDaysLeft?: number | null;
   version: number; // versione dell'impegno (I1: una scelta salvata vale solo per questa)
 }
 

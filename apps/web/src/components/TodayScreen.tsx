@@ -4,7 +4,7 @@ import type {
   Agenda, AvailabilityView, PlanBlock, PlanCandidate, PlanDay, PlanItemInput, PlanPreview, PlanView, SessionView,
 } from "../api/types";
 import { newKey } from "../lib/ids";
-import { dueSentence, KIND_LABEL, longDate } from "../lib/italian";
+import { dueSentence, KIND_LABEL, longDate, prepSentence } from "../lib/italian";
 import {
   blockTitle, carryText, changeText, durationLabel, hhmm, issueText, itemOrder, minutesLabel, move, nowHHMM, reasonText, span,
   STATE_LABEL, summary, todayIso,
@@ -738,6 +738,7 @@ export function TodayScreen({ userId, profileId, alias, onStudy, onAdd, onAgenda
                       <p className="hint">
                         {c.deadline ? `Entro ${longDate(c.deadline)}` : "Nessuna scadenza"}
                         {c.kind === "EXAM" && ` · verifica: ${dueSentence(c.due)}`}
+                        {prepSentence(c.preparationDaysLeft) && ` · ${prepSentence(c.preparationDaysLeft)}`}
                       </p>
                       <div className="field inline">
                         <label htmlFor={`min-${id}`}>Minuti<span className="sr-only"> per {c.subject}</span></label>

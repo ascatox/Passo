@@ -37,6 +37,8 @@ export function ActivityForm({ editing, initial, storageKey, onSaved, onCancel, 
   const [errors, setErrors] = useState<FieldErrors>({});
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [duplicate, setDuplicate] = useState(false);
+  const dupRef = useRef<HTMLDivElement>(null);
   const key = useRef(newKey()); // stessa chiave per i tentativi dello stesso salvataggio: mai un doppione
   const id = useId();
   const subjectRef = useRef<HTMLInputElement>(null);
@@ -63,9 +65,10 @@ export function ActivityForm({ editing, initial, storageKey, onSaved, onCancel, 
     if ("minutes" in patch) touched.push("minutes");
     if (touched.length) setErrors((e) => Object.fromEntries(Object.entries(e).filter(([k]) => !touched.includes(k as keyof FieldErrors))));
     key.current = newKey(); // valori cambiati: un nuovo salvataggio
+    setDuplicate(false);
   };
 
-  async function save() {
+  async function save(allowDuplicate = false) {
     if (busy) return;
     const { fields, errors: errs } = toFields(d);
     setErrors(errs);
@@ -81,11 +84,18 @@ export function ActivityForm({ editing, initial, storageKey, onSaved, onCancel, 
     try {
       const c = editing
         ? await api<Commitment>(`/v1/commitments/${editing.id}`, { method: "PUT", ifMatch: editing.version, body: fields })
-        : await api<Commitment>("/v1/commitments", { method: "POST", idempotencyKey: key.current, body: fields });
+        : await api<Commitment>("/v1/commitments", {
+          method: "POST", idempotencyKey: key.current, body: allowDuplicate ? { ...fields, allowDuplicate: true } : fields,
+        });
       if (storageKey) sessionStorage.removeItem(storageKey);
       onSaved(c, !editing);
     } catch (err) {
-      if (err instanceof ApiError && err.status === 412) {
+      if (err instanceof ApiError && err.problem.code === "ACTIVITY_DUPLICATE") {
+        // Stessa attività già in agenda (CR-002 I3.5): decide lo studente, niente doppioni in silenzio.
+        key.current = newKey();
+        setDuplicate(true);
+        requestAnimationFrame(() => dupRef.current?.querySelector<HTMLElement>("button")?.focus());
+      } else if (err instanceof ApiError && err.status === 412) {
         setFailure("L'attività è stata cambiata in un'altra scheda. Chiudi e riapri per vedere la versione attuale.");
       } else if (err instanceof ApiError && err.status === 404) {
         setFailure("Questa attività non c'è più in agenda.");
@@ -212,6 +222,19 @@ export function ActivityForm({ editing, initial, storageKey, onSaved, onCancel, 
       )}
 
       {failure && <p className="error" role="alert">{failure}</p>}
+      {duplicate && (
+        <div className="issue" role="alert" ref={dupRef} data-testid="activity-duplicate">
+          <p>C&apos;è già un&apos;attività uguale in agenda, con la stessa data. Vuoi aggiungerla una seconda volta?</p>
+          <div className="actions">
+            <button type="button" className="secondary" disabled={busy} onClick={() => void save(true)}>Aggiungi comunque</button>
+            <button type="button" className="secondary" onClick={() => {
+              setDuplicate(false);
+              if (storageKey) sessionStorage.removeItem(storageKey);
+              onCancel();
+            }}>Non serve</button>
+          </div>
+        </div>
+      )}
       <div className="actions">
         <button type="submit" className="primary" disabled={busy} data-testid="activity-save">
           {busy ? "Salvo…" : editing ? "Salva modifiche" : "Aggiungi all'agenda"}

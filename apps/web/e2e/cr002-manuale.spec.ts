@@ -186,3 +186,21 @@ test("Fornitore reale: il pannello dice che il testo va a un servizio esterno; �
   await expect(panel(page).getByRole("button", { name: "Organizza il pomeriggio" })).toBeVisible();
   await page.screenshot({ path: `${shotsDir}/cr002-testo-aggiunto.png` });
 });
+
+test("I3.5: la stessa attività inserita due volte chiede prima di raddoppiare", async ({ page }) => {
+  await start(page);
+  await openManual(page);
+  await fill(page, "Matematica", "Compito", "Esercizi 31 e 32", "Domani");
+  await panel(page).getByTestId("activity-save").click();
+  await expect(panel(page).getByTestId("activity-added")).toBeVisible();
+  await panel(page).getByRole("button", { name: "Aggiungi altro" }).click();
+  await fill(page, "matematica", "Compito", "esercizi 31 e 32", "Domani");
+  await panel(page).getByTestId("activity-save").click();
+  const dup = panel(page).getByTestId("activity-duplicate");
+  await expect(dup).toContainText("C'è già un'attività uguale in agenda");
+  await expect(dup.getByRole("button", { name: "Aggiungi comunque" })).toBeFocused();
+  expect(await axe(page)).toEqual([]);
+  await page.screenshot({ path: `${shotsDir}/cr002-doppione.png` });
+  await dup.getByRole("button", { name: "Aggiungi comunque" }).click();
+  await expect(panel(page).getByTestId("activity-added")).toBeVisible();
+});

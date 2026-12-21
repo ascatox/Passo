@@ -10,13 +10,14 @@ prossimi piani.
 from __future__ import annotations
 
 import logging
+import unicodedata
 from typing import Any
 from uuid import UUID
 
 import psycopg
 from psycopg.types.json import Jsonb
 
-from passo_contracts.api import ActivityFields, Commitment
+from passo_contracts.api import ActivityCreate, ActivityFields, Commitment
 from passo_contracts.errors import ErrorCode
 
 from . import agenda, profiles
@@ -52,7 +53,32 @@ def get(cur: psycopg.Cursor, commitment_id: UUID) -> Commitment:
     return agenda.commitment_of(row)
 
 
-def create(cur: psycopg.Cursor, household_id: UUID, body: ActivityFields) -> Commitment:
+def _norm(text: str | None) -> str:
+    t = unicodedata.normalize("NFKD", (text or "").lower())
+    t = "".join(c if c.isalnum() else " " for c in t if not unicodedata.combining(c))
+    return " ".join(t.split())
+
+
+def find_duplicate(cur: psycopg.Cursor, body: ActivityFields) -> dict | None:
+    """Stessa attività già in agenda (CR-002 I3.5): stessa materia, stesso tipo, stessa scadenza e stesso titolo
+    (maiuscole, accenti e punteggiatura a parte). Un titolo diverso scritto dallo studente è un'altra attività.
+    Serve a evitare il doppio inserimento, non a fondere: decide lo studente."""
+    v = _values(body)
+    cur.execute("SELECT id, subject, title FROM app.commitment WHERE status = 'ACTIVE' AND kind = %s "
+                "AND due_kind = %s AND due_date IS NOT DISTINCT FROM %s", (v["kind"], v["due_kind"], v["due_date"]))
+    subject, title = _norm(body.subject), _norm(body.title)
+    for row in cur.fetchall():
+        if _norm(row["subject"]) == subject and _norm(row["title"]) == title:
+            return row
+    return None
+
+
+def create(cur: psycopg.Cursor, household_id: UUID, body: ActivityCreate) -> Commitment:
+    if not body.allow_duplicate:
+        dup = find_duplicate(cur, body)
+        if dup is not None:
+            raise ApiError(409, ErrorCode.ACTIVITY_DUPLICATE, "C'è già questa attività in agenda",
+                           commitment_id=str(dup["id"]))
     fields = _draft_fields(body)
     cur.execute("INSERT INTO ingest.draft (household_id, origin, fields, provenance, status, version) "
                 "VALUES (%s, 'MANUAL', %s, %s, 'CONFIRMED', 2) RETURNING id",

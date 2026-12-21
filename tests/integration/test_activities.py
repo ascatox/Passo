@@ -149,3 +149,17 @@ def test_imp18_imp20_persistent_without_ai_or_catalog(make_stack, tmp_path) -> N
 
 def test_features_in_demo(stack: Stack) -> None:
     assert stack.api.get("/v1/features").json() == {"demo": True, "capture": "REPLAY"}
+
+
+def test_i35_manual_duplicate_asks_first(stack: Stack) -> None:
+    """CR-002 I3.5: la stessa attività inserita due volte (stessa materia, tipo, data e titolo) non raddoppia in
+    silenzio: il server la segnala e la aggiunge solo se lo studente conferma. Una data diversa non è un doppione."""
+    h = stack.login()
+    first = create(stack, h).json()
+    again = create(stack, h, title="esercizi 31 e 32 ")
+    assert again.status_code == 409 and again.json()["code"] == "ACTIVITY_DUPLICATE"
+    assert again.json()["commitmentId"] == first["id"]
+    assert create(stack, h, due={"kind": "KNOWN", "date": IN_THREE}).status_code == 201
+    assert create(stack, h, title="Esercizi 31 e 32, recupero").status_code == 201
+    assert create(stack, h, allowDuplicate=True).status_code == 201
+    assert len(agenda_items(stack, h)) == 4

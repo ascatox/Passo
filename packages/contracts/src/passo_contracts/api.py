@@ -180,7 +180,8 @@ class ActivityFields(ApiModel):
 
 
 class ActivityCreate(ActivityFields):
-    pass
+    allow_duplicate: bool = Field(
+        default=False, description="true dopo che lo studente ha confermato di volere una seconda attività uguale")
 
 
 class ActivityUpdate(ActivityFields):
@@ -634,7 +635,11 @@ class PlanCandidate(ApiModel):
     title: str
     due: Due
     deadline: date | None = Field(description="Entro quando va fatto: preparazione o giorno prima della consegna")
-    suggested_minutes: int
+    suggested_minutes: int = Field(description="Minuti proposti per questo giorno (per le verifiche: la quota del "
+                                               "ripasso distribuito sui giorni precedenti)")
+    preparation_days_left: int | None = Field(
+        default=None,
+        description="Verifiche: giorni di preparazione che restano, oggi compreso (0 = giorno della prova)")
     version: int = Field(1, description="Versione dell'impegno: una scelta salvata vale solo per questa")
 
 
