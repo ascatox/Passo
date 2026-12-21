@@ -40,7 +40,7 @@ from passo_contracts.formulary import (
     validate_formulary,
 )
 
-from . import content, sources
+from . import book, content, sources
 from .db import Database, Principal
 from .errors import ApiError
 from .hints import _diagnose, _missing_pages, _page_ref
@@ -140,6 +140,8 @@ def request(db: Database, settings: Settings, ai: httpx.Client, principal: Princ
         stored = _by_request(cur, session_id, ask.request_id)
         if stored is not None:
             return stored
+        if book.is_book(session["exercise_id"]):  # Piano UX I4: il percorso sul libro non ha contenuti curati
+            raise ApiError(422, ErrorCode.VALIDATION_FAILED, "Non disponibile per il percorso sul libro")
         exercise = content.exercise(session["exercise_id"])
         forbidden = list(content.hint_step(session["exercise_id"], exercise.steps[0].id).forbidden)
         source_ids = sources.session_sources(cur, session_id)

@@ -5144,9 +5144,17 @@
             "title": "Blockseq"
           },
           "exerciseId": {
-            "maxLength": 40,
-            "title": "Exerciseid",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Esercizio del catalogo. Assente: percorso sul libro dal blocco del piano (I4)",
+            "title": "Exerciseid"
           },
           "localTime": {
             "anyOf": [
@@ -5181,8 +5189,7 @@
           }
         },
         "required": [
-          "profileId",
-          "exerciseId"
+          "profileId"
         ],
         "title": "SessionStart",
         "type": "object"
@@ -5232,6 +5239,17 @@
               }
             ],
             "title": "Blockseq"
+          },
+          "book": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Exercise"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Percorso sul libro (I4): passaggi dai dati confermati, senza aiuti curati"
           },
           "completedAt": {
             "anyOf": [

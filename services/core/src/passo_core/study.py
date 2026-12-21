@@ -16,6 +16,7 @@ from passo_contracts.api import (
     AiHelpRef,
     BlockProgress,
     BlockState,
+    Exercise,
     HelpKind,
     NoteKind,
     OpenedHelp,
@@ -35,7 +36,7 @@ from passo_contracts.api import (
 )
 from passo_contracts.errors import ErrorCode
 
-from . import content, planning, profiles
+from . import book, content, planning, profiles
 from .domain import study
 from .errors import ApiError
 
@@ -50,7 +51,8 @@ HELP_LABEL = {
 BOTH = [SummaryAudience.FAMILY, SummaryAudience.TUTOR]
 
 COLUMNS = ("id, profile_id, exercise_id, plan_id, block_seq, block_label, state, current_step, steps_done, "
-           "opened_helps, visible_help, active_seconds, started_at, last_event_at, completed_at, event_count, revision")
+           "opened_helps, visible_help, active_seconds, started_at, last_event_at, completed_at, event_count, "
+           "revision, commitment_id, book")
 
 
 def _now() -> datetime:
@@ -67,6 +69,15 @@ def _row(cur: psycopg.Cursor, session_id: UUID, *, lock: bool = False) -> dict:
     if row is None:
         raise ApiError(404, ErrorCode.NOT_FOUND)  # anche per sessioni di un'altra famiglia (RLS)
     return row
+
+
+def _exercise(exercise_id: str, book_json: dict | None) -> Exercise:
+    """L'esercizio della sessione: dal catalogo, oppure il percorso sul libro salvato all'avvio (I4)."""
+    return Exercise.model_validate(book_json) if book_json else content.exercise(exercise_id)
+
+
+def _steps(row: dict) -> tuple[str, ...]:
+    return tuple(s.id for s in _exercise(row["exercise_id"], row["book"]).steps)
 
 
 def _help(h: list | None) -> OpenedHelp | None:
@@ -91,7 +102,8 @@ def _view(cur: psycopg.Cursor, row: dict) -> SessionView:
         opened_helps=[_help(h) for h in row["opened_helps"]], visible_help=_help(row["visible_help"]),
         notes=notes, active_minutes=round(row["active_seconds"] / 60), started_at=row["started_at"],
         last_event_at=row["last_event_at"], completed_at=row["completed_at"], events=row["event_count"],
-        source_ids=source_ids, ai_helps=ai_helps, revision=row["revision"])
+        source_ids=source_ids, ai_helps=ai_helps, revision=row["revision"],
+        book=Exercise.model_validate(row["book"]) if row["book"] else None)
 
 
 def view(cur: psycopg.Cursor, session_id: UUID) -> SessionView:
@@ -111,12 +123,23 @@ def list_for_profile(cur: psycopg.Cursor, profile_id: UUID, open_only: bool) -> 
 
 def start(cur: psycopg.Cursor, household_id: UUID, body: SessionStart) -> SessionView:
     profiles.get(cur, body.profile_id, lock=True)  # serializza gli avvii dello stesso profilo
-    steps = content.steps_of(body.exercise_id)
-    cur.execute("SELECT id FROM app.study_session WHERE profile_id = %s AND state <> 'COMPLETED'",
-                (body.profile_id,))
-    if cur.fetchone() is not None:
-        raise ApiError(409, ErrorCode.SESSION_OPEN, "C'è già una sessione aperta: riprendila o concludila")
+    if body.exercise_id is None and body.plan_id is None:
+        raise ApiError(422, ErrorCode.VALIDATION_FAILED, "Il percorso sul libro parte da un blocco del piano",
+                       fields=["exerciseId"])
+    steps = content.steps_of(body.exercise_id) if body.exercise_id else ()
+    cur.execute("SELECT id, book, plan_id, block_seq, event_count FROM app.study_session "
+                "WHERE profile_id = %s AND state <> 'COMPLETED'", (body.profile_id,))
+    open_ = cur.fetchone()
+    if open_ is not None:
+        # Unica eccezione: il percorso sul libro appena aperto e mai usato lascia il posto a un esercizio guidato
+        # scelto esplicitamente per lo stesso blocco (I4: «lascia facoltativa la scelta di un altro materiale»).
+        switch = (body.exercise_id is not None and open_["book"] is not None and open_["event_count"] == 0
+                  and (open_["plan_id"], open_["block_seq"]) == (body.plan_id, body.block_seq))
+        if not switch:
+            raise ApiError(409, ErrorCode.SESSION_OPEN, "C'è già una sessione aperta: riprendila o concludila")
+        cur.execute("DELETE FROM app.study_session WHERE id = %s", (open_["id"],))
     label = None
+    commitment_id = book_json = None
     if body.plan_id is not None:
         if body.block_seq is None:
             raise ApiError(422, ErrorCode.VALIDATION_FAILED, "Manca il blocco del piano", fields=["blockSeq"])
@@ -127,6 +150,16 @@ def start(cur: psycopg.Cursor, household_id: UUID, body: SessionStart) -> Sessio
         if plan.status.value != "ACTIVE":
             raise ApiError(409, ErrorCode.PLAN_NOT_ACTIVE, "Si studia solo dal piano accettato")
         label = block.label
+        if body.exercise_id is None:
+            if block.commitment_id is None:
+                raise ApiError(422, ErrorCode.VALIDATION_FAILED, "Blocco senza attività", fields=["blockSeq"])
+            cur.execute("SELECT * FROM app.commitment WHERE id = %s", (block.commitment_id,))
+            c = cur.fetchone()
+            if c is None:
+                raise ApiError(404, ErrorCode.NOT_FOUND, "Attività non trovata")
+            ex = book.build(c)
+            commitment_id, book_json = c["id"], ex.model_dump(mode="json", by_alias=True)
+            steps = tuple(s.id for s in ex.steps)
         if block.state is BlockState.PENDING:  # Inizia: il blocco passa a «in corso» (stato effettivo, B11)
             planning.progress(cur, plan.id, block.seq,
                               BlockProgress(state=BlockState.IN_PROGRESS, actual_start=body.local_time),
@@ -135,8 +168,9 @@ def start(cur: psycopg.Cursor, household_id: UUID, body: SessionStart) -> Sessio
         raise ApiError(422, ErrorCode.VALIDATION_FAILED, "Blocco senza piano", fields=["planId"])
     cur.execute(
         "INSERT INTO app.study_session (household_id, profile_id, exercise_id, plan_id, block_seq, block_label, "
-        "current_step) VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id",
-        (household_id, body.profile_id, body.exercise_id, body.plan_id, body.block_seq, label, steps[0]))
+        "current_step, commitment_id, book) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
+        (household_id, body.profile_id, body.exercise_id or book.exercise_id(commitment_id), body.plan_id,
+         body.block_seq, label, steps[0], commitment_id, Jsonb(book_json) if book_json else None))
     return view(cur, cur.fetchone()["id"])
 
 
@@ -220,7 +254,7 @@ def recompute(cur: psycopg.Cursor, household_id: UUID, session_id: UUID, *, bump
     cur.execute("SELECT event_id, seq, type, at, payload FROM app.session_event WHERE session_id = %s",
                 (session_id,))
     stored = cur.fetchall()
-    s = study.replay(content.steps_of(row["exercise_id"]), row["started_at"], [_domain_event(r) for r in stored])
+    s = study.replay(_steps(row), row["started_at"], [_domain_event(r) for r in stored])
     cur.execute(
         "UPDATE app.study_session SET state = %s, current_step = %s, steps_done = %s, opened_helps = %s, "
         "visible_help = %s, active_seconds = %s, last_event_at = %s, completed_at = %s, event_count = %s, "
@@ -240,8 +274,12 @@ def recompute(cur: psycopg.Cursor, household_id: UUID, session_id: UUID, *, bump
 # --- riepilogo selettivo (B17) --------------------------------------------------------
 
 
-def _titles(exercise_id: str, ids: list[str]) -> str:
-    return ", ".join(f"«{content.step_title(exercise_id, i)}»" for i in ids)
+def _title(ex: Exercise, step_id: str) -> str:
+    return next((s.title for s in ex.steps if s.id == step_id), step_id)
+
+
+def _titles(ex: Exercise, ids: list[str]) -> str:
+    return ", ".join(f"«{_title(ex, i)}»" for i in ids)
 
 
 def _count(n: int) -> str:
@@ -261,22 +299,22 @@ def summary_items(cur: psycopg.Cursor, session_id: UUID) -> list[SummaryItem]:
     """Voci tra cui lo studente sceglie. Le note private non sono mai selezionate all'inizio (T08 a);
     le domande per il tutor lo sono solo per il tutor."""
     s = view(cur, session_id)
-    ex = content.exercise(s.exercise_id)
+    ex = s.book or content.exercise(s.exercise_id)
     all_steps = [st.id for st in ex.steps]
     left = [i for i in all_steps if i not in s.steps_done]
     items = [
         SummaryItem(id="done", kind=SummaryItemKind.DONE, label="Fatto",
-                    text=(f"{_count(len(s.steps_done))} su {len(all_steps)}: {_titles(s.exercise_id, s.steps_done)}."
+                    text=(f"{_count(len(s.steps_done))} su {len(all_steps)}: {_titles(ex, s.steps_done)}."
                           if s.steps_done else "Nessun passaggio segnato come fatto."), default_for=BOTH),
     ]
-    rest = f"Passaggi da fare: {_titles(s.exercise_id, left)}." if left else "Nessun passaggio da fare."
+    rest = f"Passaggi da fare: {_titles(ex, left)}." if left else "Nessun passaggio da fare."
     plan_left = _plan_left(cur, s)
     if plan_left:
         rest += f" Nel piano di oggi restano: {', '.join(plan_left)}."
     items.append(SummaryItem(id="remaining", kind=SummaryItemKind.REMAINING, label="Da fare", text=rest,
                              default_for=BOTH))
     if s.opened_helps:
-        used = "; ".join(f"{HELP_LABEL[h.kind]} su «{content.step_title(s.exercise_id, h.step_id)}»"
+        used = "; ".join(f"{HELP_LABEL[h.kind]} su «{_title(ex, h.step_id)}»"
                          for h in s.opened_helps)
         items.append(SummaryItem(id="helps", kind=SummaryItemKind.HELPS, label="Aiuti usati", text=used + ".",
                                  default_for=[SummaryAudience.TUTOR]))
@@ -307,7 +345,7 @@ def create_summary(cur: psycopg.Cursor, household_id: UUID, session_id: UUID, re
     if unknown:
         raise ApiError(422, ErrorCode.SUMMARY_UNKNOWN_ITEM, "Voce del riepilogo sconosciuta", fields=["include"])
     chosen = [items[k] for k in items if k in set(req.include)]
-    ex = content.exercise(s.exercise_id)
+    ex = s.book or content.exercise(s.exercise_id)
     state = {SessionState.COMPLETED: "concluso"}.get(s.state, "da finire")
     snapshot = {"title": f"{ex.subject} · {ex.title} ({state})",
                 "items": [i.model_dump(mode="json", by_alias=True) for i in chosen]}
