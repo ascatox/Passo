@@ -304,6 +304,7 @@ export interface PlanCandidate {
   due: Due;
   deadline: string | null;
   suggestedMinutes: number;
+  version: number; // versione dell'impegno (I1: una scelta salvata vale solo per questa)
 }
 
 export interface PlanDay {

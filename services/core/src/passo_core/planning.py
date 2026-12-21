@@ -171,7 +171,8 @@ def day_view(cur: psycopg.Cursor, profile_id: UUID, day: date) -> PlanDay:
     proposal = _current(cur, profile_id, day, "PROPOSED")
     candidates = [PlanCandidate(commitment_id=r["id"], kind=r["kind"], subject=r["subject"], title=r["title"],
                                 due=agenda.commitment_of(r).due, deadline=_deadline(r),
-                                suggested_minutes=prof.block_minutes * (2 if r["kind"] == "EXAM" else 1))
+                                suggested_minutes=prof.block_minutes * (2 if r["kind"] == "EXAM" else 1),
+                                version=r["version"])
                   for r in _commitments(cur, profile_id, day)]
     eff = availability.effective(slots, day)
     return PlanDay(profile_id=profile_id, day=day,
