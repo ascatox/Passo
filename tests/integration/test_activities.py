@@ -137,10 +137,15 @@ def test_imp18_imp20_persistent_without_ai_or_catalog(make_stack, tmp_path) -> N
     empty.mkdir()
     s = make_stack(synthetic_dir=empty, ai_url="http://127.0.0.1:9", demo_flag="0")
     h = s.login()
-    assert s.api.get("/v1/features", headers=h).json() == {"demo": False}
+    # Fuori dalla demo il replay non conta come interpretazione: il pannello offre solo l'inserimento manuale.
+    assert s.api.get("/v1/features", headers=h).json() == {"demo": False, "capture": "OFF"}
     assert create(s, h).status_code == 201
     again = s.login()
     assert [c["title"] for c in agenda_items(s, again)] == ["Esercizi 31 e 32"]
     rows = owner_query(s.owner_dsn, "SELECT d.origin, d.status FROM app.commitment c "
                        "JOIN ingest.draft d ON d.id = c.draft_id")
     assert rows == [("MANUAL", "CONFIRMED")]
+
+
+def test_features_in_demo(stack: Stack) -> None:
+    assert stack.api.get("/v1/features").json() == {"demo": True, "capture": "REPLAY"}

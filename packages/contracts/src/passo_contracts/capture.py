@@ -19,7 +19,7 @@ import re
 import unicodedata
 from datetime import date, datetime
 from enum import StrEnum
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import Field, model_validator
@@ -54,9 +54,14 @@ class When(StrictModel):
     weekday: int | None = Field(default=None, ge=0, le=6,
                                 description="WEEKDAY (0 = lunedì); con DATE, il giorno scritto accanto alla data")
     quote: Annotated[str, Field(max_length=80)] = Field(default="", description="Parole del testo che dicono quando")
+    anchor: _Date | None = Field(
+        default=None, description="Solo IN_DAYS e WEEKDAY: data scritta nel testo da cui contare (messaggio "
+                                  "inoltrato con la sua data, pagina del registro datata). Assente: dall'invio")
 
     @model_validator(mode="after")
     def _consistent(self) -> When:
+        if self.anchor is not None and self.type not in (WhenType.IN_DAYS, WhenType.WEEKDAY):
+            raise ValueError("anchor solo con IN_DAYS o WEEKDAY")
         need = {WhenType.DATE: "date", WhenType.IN_DAYS: "days", WhenType.WEEKDAY: "weekday"}.get(self.type)
         if need and getattr(self, need) is None:
             raise ValueError(f"{self.type.value} richiede {need}")
@@ -139,6 +144,8 @@ class ProposalRow(StrictModel):
 class CaptureRequest(StrictModel):
     request_id: UUID
     text: Annotated[str, Field(min_length=1, max_length=MAX_TEXT)]
+    origin: Literal["MESSAGE", "PHOTO", "DOCUMENT"] = Field(
+        default="MESSAGE", description="Messaggio dello studente o testo letto da un allegato")
     sent_at: datetime = Field(description="Istante di invio, con fuso")
     timezone: Annotated[str, Field(max_length=40)] = "Europe/Rome"
     context: list[ContextItem] = Field(default_factory=list, max_length=MAX_CONTEXT)

@@ -119,8 +119,10 @@ def local_day(at: datetime) -> date:
 
 
 def resolve_when(w: When | None, sent_at: datetime) -> tuple[dict | None, list[str], str | None]:
-    """Data dell'operazione rispetto all'istante di invio, nel fuso di Roma. Ritorna (due, motivi, provenienza)."""
+    """Data dell'operazione rispetto all'istante di invio, nel fuso di Roma. Ritorna (due, motivi, provenienza).
+    Con anchor (data scritta nel testo, per esempio di un messaggio inoltrato) «domani» conta da quella data."""
     today = local_day(sent_at)
+    start = w.anchor if w is not None and w.anchor is not None else today
     if w is None or w.type is WhenType.MISSING:
         return None, ["DUE_MISSING"], None
     if w.type is WhenType.UNKNOWN:
@@ -129,10 +131,10 @@ def resolve_when(w: When | None, sent_at: datetime) -> tuple[dict | None, list[s
         return {"kind": "NONE"}, [], "INPUT"
     reasons: list[str] = []
     if w.type is WhenType.IN_DAYS:
-        d, prov = today + timedelta(days=w.days or 0), "INFERENCE"
+        d, prov = start + timedelta(days=w.days or 0), "INFERENCE"
     elif w.type is WhenType.WEEKDAY:
-        delta = (int(w.weekday or 0) - today.weekday()) % 7 or 7  # il primo giorno così dopo l'invio
-        d, prov = today + timedelta(days=delta), "INFERENCE"
+        delta = (int(w.weekday or 0) - start.weekday()) % 7 or 7  # il primo giorno così dopo l'invio
+        d, prov = start + timedelta(days=delta), "INFERENCE"
     else:
         d, prov = w.date, "INPUT"
         assert d is not None
@@ -647,6 +649,31 @@ def answer_question(dr: Draft, ctx: Context, q: dict, choice: str) -> None:
                 _complete_item(dr, ctx, d, op, payload["seq"], sent_at)
 
 
+# --- modalità (CR-002) -----------------------------------------------------------------------------------------------
+
+_MODE_CACHE: dict[str, tuple[float, str]] = {}
+MODE_TTL_S = 30
+
+
+def capture_mode(settings: Settings, ai: httpx.Client) -> str:
+    """LIVE: testo interpretato dal fornitore reale autorizzato. REPLAY: frasi sintetiche, solo nella demo. OFF:
+    nessuna interpretazione (fornitore non configurato o non raggiungibile): resta l'inserimento manuale."""
+    now = time.monotonic()
+    hit = _MODE_CACHE.get("mode")
+    if hit and now - hit[0] < MODE_TTL_S:
+        mode = hit[1]
+    else:
+        try:
+            r = ai.get("/healthz", timeout=2)
+            mode = (r.json() or {}).get("capture", "OFF") if r.status_code == 200 else "OFF"
+        except (httpx.HTTPError, ValueError):
+            mode = "OFF"
+        _MODE_CACHE["mode"] = (now, mode)
+    if mode == "REPLAY" and not settings.demo:
+        return "OFF"  # il replay non è un'interpretazione: fuori dalla demo non si offre
+    return mode if mode in ("LIVE", "REPLAY") else "OFF"
+
+
 # --- persistenza e vista ----------------------------------------------------------------------------------------------
 
 
@@ -908,6 +935,22 @@ def patch_item(cur: psycopg.Cursor, capture_id: UUID, item_id: str, body: Captur
     if it["action"] == "CREATE":
         ctx = load_context(cur, local_day(datetime.now(ROME)))
         reconcile(dr, ctx, it)
+    _save(cur, capture_id, dr)
+    return view(cur, capture_id)
+
+
+def remove_item(cur: psycopg.Cursor, capture_id: UUID, item_id: str, revision: int) -> CaptureView:
+    """«Togli» (CR-002): la riga esce dalla proposta, con le sue domande. Non tocca nulla in agenda: una modifica a
+    un impegno esistente semplicemente non si fa."""
+    row = _row(cur, capture_id, lock=True)
+    _check_open(row, revision)
+    dr = _draft_of(row)
+    it = dr.item(item_id)
+    if it is None:
+        raise ApiError(404, ErrorCode.NOT_FOUND)
+    dr.items.remove(it)
+    dr.questions[:] = [q for q in dr.questions if q.get("itemId") != item_id]
+    dr.notices.append(f"Tolta dalla proposta: {label(it['kind'], it['subject'], it['title'], it['due'])}.")
     _save(cur, capture_id, dr)
     return view(cur, capture_id)
 

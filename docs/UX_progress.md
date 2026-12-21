@@ -179,3 +179,27 @@ non viene ancora interpretato (fornitore reale in I3.3): il pannello porta all'i
 testo. Prove su schermi diversi in emulazione, non su iPad fisico.
 
 Prossima iterazione: **CR-002 I3.3** (interpretazione reale del testo).
+
+## CR-002 I3.3 · Interpretazione reale del testo (21/12/2026)
+
+**Cosa cambia.**
+- Modalità: `GET /v1/features` restituisce `capture` = `LIVE` (fornitore configurato e `PASSO_AI_CAPTURE_LIVE=1`),
+  `REPLAY` (solo demo) oppure `OFF`. Fuori dalla demo il replay non è mai usato: diventa `OFF` e il pannello apre
+  l'inserimento manuale (IMP14).
+- Fornitore: prompt `capture@2` per testo da registro elettronico, inoltri WhatsApp, dettato con refusi e
+  abbreviazioni; `anchor` per contare le date relative dal giorno in cui il messaggio è stato scritto. Output validato
+  con Pydantic, tetto di spesa, timeout e retry già presenti; richieste identiche entro 10 minuti servite dalla cache
+  senza nuova spesa. Il modello non scrive in Agenda.
+- Riepilogo: ogni riga si modifica, si deseleziona o si toglie (`POST /v1/captures/{id}/items/{item}/remove`);
+  «Conferma e aggiungi N attività», poi «Ho aggiunto N attività alla tua agenda.».
+- Avviso esplicito nel pannello quando il testo va a un servizio esterno.
+- 12 frasi sintetiche nuove in `eval/capture/phrasings.json`, non presenti nel replay (`make eval-capture` lo verifica).
+
+**Prove.**
+
+| Prova | Fornitore | Esito |
+|---|---|---|
+| Modalità OFF/REPLAY/LIVE, rimozione riga, anchor | simulato (pytest, Chromium con risposta finta) | ✓ |
+| Cache delle richieste identiche | simulato (client finto) | ✓ |
+| 12 frasi nuove sconosciute al replay | replay | ✓ tutte UNHANDLED |
+| 12 frasi nuove interpretate dal modello | **reale, non eseguita**: chiamate a pagamento, serve l'autorizzazione di Antonio | — |

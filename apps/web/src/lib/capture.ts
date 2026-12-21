@@ -78,7 +78,7 @@ export function confirmLabel(view: CaptureView, selected: Set<string>): string |
   const moves = chosen.filter((i) => i.action === "MOVE");
   if (adds.length && moves.length) return `Aggiungi ${adds.length} e sposta ${moves.length}`;
   if (adds.length === 1) return `Aggiungi ${nounFor(adds[0])}`;
-  if (adds.length > 1) return `Aggiungi ${adds.length} attività`;
+  if (adds.length > 1) return `Conferma e aggiungi ${adds.length} attività`;
   if (moves.length === 1) return "Conferma spostamento";
   if (moves.length > 1) return `Sposta ${moves.length} impegni`;
   if (view.items.some(toClarify)) return "Conserva per dopo";
@@ -99,6 +99,13 @@ export function headline(view: CaptureView): string {
   }
   if (ready === 0) return "Ho trovato qualcosa, ma serve un chiarimento.";
   return `Ho trovato ${NUMBERS[total] ?? total} attività: ${NUMBERS[ready] ?? ready} ${ready === 1 ? "è pronta" : "sono pronte"}.`;
+}
+
+/** CR-002: «Ho aggiunto 3 attività alla tua agenda.» (null se non è entrato nulla di nuovo). */
+export function addedSentence(o: CaptureOutcome): string | null {
+  const added = o.created + o.completed;
+  if (!added) return null;
+  return added === 1 ? "Ho aggiunto 1 attività alla tua agenda." : `Ho aggiunto ${added} attività alla tua agenda.`;
 }
 
 /** «3 attività aggiunte · 1 spostata · 2 già presenti · 1 da chiarire» */

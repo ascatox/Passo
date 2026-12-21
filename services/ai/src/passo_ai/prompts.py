@@ -7,7 +7,7 @@ a parità di versione.
 EXTRACT_VERSION = "extract@1"
 HINT_VERSION = "hint@1"
 FORMULARY_VERSION = "formulary@1"
-CAPTURE_VERSION = "capture@1"
+CAPTURE_VERSION = "capture@2"
 
 EXTRACT_SYSTEM = """\
 Leggi una comunicazione scolastica (screenshot o PDF) e proponi le consegne che contiene, come bozze.
@@ -83,7 +83,13 @@ Date: non calcolare mai la data. Descrivi come è espressa in when: WEEKDAY con 
 «mercoledì»; IN_DAYS con days per «oggi» (0), «domani» (1), «dopodomani» (2); DATE con date (anno dedotto da
 inviato_il) e weekday se accanto c'è il giorno; UNKNOWN se la scadenza verrà comunicata o è dubbia; NONE solo se il
 testo dice che non c'è scadenza; MISSING se non dice nulla. Una data non detta non si eredita dall'attività vicina.
-In quote riporta le parole esatte che dicono quando.
+In quote riporta le parole esatte che dicono quando. Se «domani» o il giorno della settimana stanno in un messaggio
+inoltrato o in una pagina con una data scritta (per esempio «[14/12/26, 18:03] Prof: domani verifica», «Registro
+del 14/12»), metti quella data in anchor: il conto parte da lì e non dall'invio. Senza una data scritta, niente anchor.
+
+Testo copiato dal registro elettronico, da WhatsApp o dettato può avere errori di battitura, abbreviazioni («mate»,
+«es.», «pag», «interr.», «ver.»), maiuscole casuali, orari, nomi di docenti e righe che non riguardano i compiti:
+usa solo ciò che descrive attività scolastiche e scrivi la materia per esteso («Matematica»).
 
 Regole:
 - pages_from e pages_to solo per pagine scritte; exercises solo con i numeri scritti. Non inventare nulla.

@@ -122,6 +122,7 @@ class ReplayAdapter:
         self.hint_calls = 0
         self.formulary_calls = 0
         self.capture_calls = 0
+        self.capture_mode = "REPLAY"
 
     async def extract(self, req: ExtractRequest) -> ExtractResponse:
         with self._lock:

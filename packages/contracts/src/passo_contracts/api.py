@@ -191,6 +191,8 @@ class Features(ApiModel):
     """Cosa mostra il client (CR-002): esempi e allegati di prova solo nella demo."""
 
     demo: bool
+    capture: Literal["LIVE", "REPLAY", "OFF"] = Field(
+        description="Interpretazione del testo: fornitore reale, replay della demo o spenta (solo inserimento manuale)")
 
 
 class ConfirmResult(ApiModel):

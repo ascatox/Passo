@@ -18,6 +18,7 @@ import json
 import logging
 import threading
 import time
+from collections import OrderedDict
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -65,6 +66,9 @@ from .budget import BudgetExceeded, Price, SpendCap, estimate_input_tokens
 from .replay import AdapterError
 
 log = logging.getLogger("passo.ai.anthropic")
+
+CAPTURE_CACHE_S = 600  # richieste identiche entro 10 minuti: una sola chiamata
+CAPTURE_CACHE_MAX = 256
 
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
 
@@ -185,10 +189,17 @@ class AnthropicAdapter:
         self.capture_calls = 0
         # CR-001: il testo libero dello studente va al fornitore solo se autorizzato a parte (PASSO_AI_CAPTURE_LIVE=1)
         self.capture_enabled = capture_enabled
+        # CR-002: stessa richiesta (stesso testo, contesto e istante) entro 10 minuti = stessa risposta, senza una
+        # seconda chiamata a pagamento (doppio invio, nuovo tentativo dopo una risposta persa).
+        self._capture_cache: OrderedDict[str, tuple[float, CaptureEnvelope]] = OrderedDict()
         self._capture_schema = _schema(CaptureOutput)
         self._extract_schema = _extraction_schema()
         self._hint_schema = _schema(HintOutput)
         self._formulary_schema = _schema(FormularyOutput)
+
+    @property
+    def capture_mode(self) -> str:
+        return "LIVE" if self.capture_enabled and "capture" in self.config.operations else "OFF"
 
     # --- costo -----------------------------------------------------------------------------------------
     def _worst_case_eur(self, op: Operation, input_tokens: int) -> float:
@@ -348,6 +359,11 @@ class AnthropicAdapter:
             "proposta": [r.model_dump(mode="json") for r in req.rows],
         }
         text = json.dumps(body, ensure_ascii=False)
+        key = hashlib.sha256(f"{op.model}|{prompts.CAPTURE_VERSION}|{req.origin}|{text}".encode()).hexdigest()
+        cached = self._cached_capture(key)
+        if cached is not None:
+            log.info("acquisizione: richiesta identica recente, nessuna nuova chiamata")
+            return cached
         est = estimate_input_tokens(text_chars=len(prompts.CAPTURE_SYSTEM) + len(text))
         payload, usage, latency_ms, model = await self._call(op, prompts.CAPTURE_SYSTEM,
                                                              [{"type": "text", "text": text}],
@@ -358,4 +374,24 @@ class AnthropicAdapter:
             raise AdapterError(ErrorCode.INVALID_RESPONSE) from None
         meta = CaptureMeta(schema_version=CAPTURE_SCHEMA_VERSION, mode=self.mode, latency_ms=latency_ms,
                            usage=usage, model=model, prompt_version=prompts.CAPTURE_VERSION)
-        return CaptureEnvelope(output=output, meta=meta)
+        envelope = CaptureEnvelope(output=output, meta=meta)
+        self._remember_capture(key, envelope)
+        return envelope
+
+    def _cached_capture(self, key: str) -> CaptureEnvelope | None:
+        now = time.monotonic()
+        with self._lock:
+            for k in [k for k, (at, _) in self._capture_cache.items() if now - at > CAPTURE_CACHE_S]:
+                del self._capture_cache[k]
+            hit = self._capture_cache.get(key)
+        if hit is None:
+            return None
+        env = hit[1]
+        free = env.meta.model_copy(update={"usage": Usage(cost_known=True, cost_eur=0.0), "latency_ms": 0})
+        return env.model_copy(update={"meta": free})
+
+    def _remember_capture(self, key: str, envelope: CaptureEnvelope) -> None:
+        with self._lock:
+            self._capture_cache[key] = (time.monotonic(), envelope)
+            while len(self._capture_cache) > CAPTURE_CACHE_MAX:
+                self._capture_cache.popitem(last=False)

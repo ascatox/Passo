@@ -28,7 +28,7 @@ describe("pannello Aggiungi", () => {
 
   it("il pulsante dice tutte le operazioni", () => {
     const v = view([item({ id: "p1" }), item({ id: "p2" }), item({ id: "p3", action: "MOVE", selected: false })]);
-    expect(confirmLabel(v, new Set(["p1", "p2"]))).toBe("Aggiungi 2 attività");
+    expect(confirmLabel(v, new Set(["p1", "p2"]))).toBe("Conferma e aggiungi 2 attività");
     expect(confirmLabel(v, new Set(["p1", "p2", "p3"]))).toBe("Aggiungi 2 e sposta 1");
     expect(confirmLabel(v, new Set(["p3"]))).toBe("Conferma spostamento");
     expect(confirmLabel(view([item({ kind: "EXAM" })]), new Set(["p1"]))).toBe("Aggiungi la verifica");

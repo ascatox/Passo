@@ -3,7 +3,7 @@ import { api, ApiError } from "../api/client";
 import type { CaptureItem, CaptureView, Commitment, DraftKind, Due, Features } from "../api/types";
 import { shortName } from "../lib/activity";
 import {
-  confirmLabel, deferredNote, detail, headline, isNew, moveRange, outcomeText, reasonText, toClarify, whenLabel,
+  addedSentence, confirmLabel, deferredNote, detail, headline, isNew, moveRange, outcomeText, reasonText, toClarify, whenLabel,
 } from "../lib/capture";
 import { newKey } from "../lib/ids";
 import { KIND_LABEL } from "../lib/italian";
@@ -38,7 +38,7 @@ let featuresCache: Promise<Features> | null = null;
 function features(): Promise<Features> {
   featuresCache ??= api<Features>("/v1/features").catch(() => {
     featuresCache = null;
-    return { demo: false };
+    return { demo: false, capture: "OFF" as const };
   });
   return featuresCache;
 }
@@ -74,6 +74,7 @@ export function CapturePanel({ userId, onClose, onApplied, onDetailed, onAgenda,
   const [mode, setMode] = useState<"text" | "manual">(initial.current.mode ?? "text");
   const [added, setAdded] = useState<Commitment | null>(null);
   const [demo, setDemo] = useState(false);
+  const [captureMode, setCaptureMode] = useState<Features["capture"] | null>(null);
   const confirmKey = useRef<{ revision: number; key: string } | null>(null);
   const dialog = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -82,7 +83,13 @@ export function CapturePanel({ userId, onClose, onApplied, onDetailed, onAgenda,
 
   useEffect(() => {
     let live = true;
-    void features().then((f) => { if (live) setDemo(f.demo); });
+    void features().then((f) => {
+      if (!live) return;
+      setDemo(f.demo);
+      setCaptureMode(f.capture);
+      // Senza interpretazione del testo il pannello apre direttamente l'inserimento manuale (CR-002).
+      if (f.capture === "OFF" && !initial.current.captureId && !initial.current.text) setMode("manual");
+    });
     return () => { live = false; };
   }, []);
 
@@ -227,6 +234,15 @@ export function CapturePanel({ userId, onClose, onApplied, onDetailed, onAgenda,
     show(v, "Riga corretta.");
   });
 
+  const remove = (it: CaptureItem) => run(async () => {
+    if (!view) return;
+    const v = await api<CaptureView>(`/v1/captures/${view.id}/items/${it.id}/remove`, {
+      method: "POST", body: { revision: view.revision },
+    });
+    setEditing(null);
+    show(v, "Riga tolta dalla proposta.");
+  });
+
   const confirm = () => run(async () => {
     if (!view) return;
     if (confirmKey.current?.revision !== view.revision) confirmKey.current = { revision: view.revision, key: newKey() };
@@ -290,8 +306,12 @@ export function CapturePanel({ userId, onClose, onApplied, onDetailed, onAgenda,
         {mode === "manual" && !added && (
           <section aria-label="Inserisci manualmente" className="capture-manual">
             <p className="hint">Scrivi materia, tipo, cosa fare e quando. Il resto è facoltativo.</p>
-            <ActivityForm storageKey={`passo.manual.${userId}`} cancelLabel="Scrivi liberamente"
-              onCancel={backToText}
+            {captureMode === "OFF" && (
+              <p className="hint" data-testid="capture-off">La lettura automatica del testo non è attiva: inserisci qui i compiti.</p>
+            )}
+            <ActivityForm storageKey={`passo.manual.${userId}`}
+              cancelLabel={captureMode === "OFF" ? "Chiudi" : "Scrivi liberamente"}
+              onCancel={captureMode === "OFF" ? onClose : backToText}
               onSaved={(c) => {
                 setAdded(c);
                 setAnnounce(`Ho aggiunto ${shortName(c)} alla tua agenda.`);
@@ -302,7 +322,8 @@ export function CapturePanel({ userId, onClose, onApplied, onDetailed, onAgenda,
 
         {mode === "text" && view?.state === "APPLIED" && view.outcome && (
           <div className="capture-done" data-testid="capture-outcome">
-            <p className="capture-big" role="status">{outcomeText(view.outcome)}</p>
+            <p className="capture-big" role="status">{addedSentence(view.outcome) ?? outcomeText(view.outcome)}</p>
+            {addedSentence(view.outcome) && <p className="hint">{outcomeText(view.outcome)}</p>}
             <div className="actions">
               <button type="button" className="primary" onClick={() => { reset(); onToday(); }}>Organizza il pomeriggio</button>
               <button type="button" className="secondary" onClick={() => { reset(); onAgenda(); }}>Apri agenda</button>
@@ -341,7 +362,7 @@ export function CapturePanel({ userId, onClose, onApplied, onDetailed, onAgenda,
               </div>
             )}
             <Rows view={view} selected={selected} onToggle={toggle} editing={editing} onEdit={setEditing}
-              onPatch={patch} busy={busy} />
+              onPatch={patch} onRemove={remove} busy={busy} />
             {view.notices.map((n) => <p key={n} className="notice">{n}</p>)}
             {failed && (
               <div className="issue" role="alert" data-testid="capture-failed">
@@ -377,6 +398,9 @@ export function CapturePanel({ userId, onClose, onApplied, onDetailed, onAgenda,
             <p id="capture-help" className="hint">
               {view?.items.length ? "Per esempio: «anzi, storia è giovedì»." : "Scrivi o incolla anche più materie insieme. Per dettare usa il microfono della tastiera."}
             </p>
+            {captureMode === "LIVE" && (
+              <p className="hint" data-testid="capture-external">Il testo viene inviato a un servizio AI esterno per capire i compiti. Scrivi solo ciò che serve per la scuola.</p>
+            )}
             <div className="actions">
               {/* Elemento nuovo quando cambia ruolo: uno scambio di classe animato passa per colori senza contrasto
                   (axe in WebKit lo vedeva a metà transizione). */}
@@ -419,13 +443,14 @@ export function CapturePanel({ userId, onClose, onApplied, onDetailed, onAgenda,
   );
 }
 
-function Rows({ view, selected, onToggle, editing, onEdit, onPatch, busy }: {
+function Rows({ view, selected, onToggle, editing, onEdit, onPatch, onRemove, busy }: {
   view: CaptureView;
   selected: Set<string>;
   onToggle: (id: string) => void;
   editing: string | null;
   onEdit: (id: string | null) => void;
   onPatch: (it: CaptureItem, body: Record<string, unknown>) => void;
+  onRemove: (it: CaptureItem) => void;
   busy: boolean;
 }) {
   const ready = view.items.filter((i) => i.state === "READY" && isNew(i));
@@ -448,6 +473,11 @@ function Rows({ view, selected, onToggle, editing, onEdit, onPatch, busy }: {
           <button type="button" className="link-button" aria-expanded={editing === it.id}
             aria-label={`Correggi ${it.subject ?? ""} ${it.title ?? ""}`.trim()}
             onClick={() => onEdit(editing === it.id ? null : it.id)}>Correggi</button>
+        )}
+        {it.state !== "DUPLICATE" && (
+          <button type="button" className="link-button" disabled={busy}
+            aria-label={`Togli ${it.subject ?? ""} ${it.title ?? ""} dalla proposta`.replace(/\s+/g, " ")}
+            onClick={() => onRemove(it)}>Togli</button>
         )}
       </div>
       {it.action === "COMPLETE" && <p className="hint">Completa un&apos;attività che era in Da chiarire.</p>}

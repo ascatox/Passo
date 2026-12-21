@@ -157,7 +157,8 @@ def create_app(adapter: ReplayAdapter | AnthropicAdapter | None = None, service_
 
     @app.get("/healthz")
     def healthz() -> dict:
-        return {"status": "ok", "mode": adapter.mode.value}
+        # capture: LIVE (fornitore reale autorizzato), REPLAY (frasi sintetiche, solo demo e test) oppure OFF.
+        return {"status": "ok", "mode": adapter.mode.value, "capture": adapter.capture_mode}
 
     @app.post("/internal/v1/extract", response_model=ExtractResponse, dependencies=[Depends(service)])
     async def extract(req: ExtractRequest) -> JSONResponse:

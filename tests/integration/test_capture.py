@@ -395,3 +395,35 @@ def test_reference_time_only_in_test_env(stack: Stack) -> None:
         capture_mod.create(None, replace(stack.settings, env="staging"), None, None, CASO_A,  # type: ignore[arg-type]
                            datetime.fromisoformat(REF))
     assert err.value.status == 422 and err.value.extra["fields"] == ["referenceAt"]
+
+
+def test_cr002_remove_row_from_proposal(stack: Stack) -> None:
+    """CR-002: «Togli» toglie una riga dalla proposta; le altre restano pronte e la conferma ne aggiunge due."""
+    h = stack.login()
+    cap = start(stack, h, CASO_A)
+    storia = next(i for i in cap["items"] if i["subject"] == "Storia")
+    r = stack.api.post(f"/v1/captures/{cap['id']}/items/{storia['id']}/remove", headers=h,
+                       json={"revision": cap["revision"]})
+    assert r.status_code == 200, r.text
+    cap = r.json()
+    assert [i["subject"] for i in cap["items"]] == ["Matematica", "Fisica"] and len(cap["selectedIds"]) == 2
+    assert stack.api.post(f"/v1/captures/{cap['id']}/items/p9/remove", headers=h,
+                          json={"revision": cap["revision"]}).status_code == 404
+    assert confirm(stack, h, cap).json()["outcome"]["created"] == 2
+
+
+def test_cr002_anchor_counts_from_written_date() -> None:
+    """Messaggio inoltrato con la sua data («[14/12/26] Prof: domani verifica»): «domani» conta da lì, non dall'invio.
+    Il modello indica la data scritta (anchor), il core fa il conto (stessa regola in replay e dal vivo)."""
+    from datetime import datetime
+
+    from passo_contracts.capture import When, WhenType
+
+    sent = datetime.fromisoformat("2026-12-16T09:00:00+01:00")
+    w = When(type=WhenType.IN_DAYS, days=1, quote="domani", anchor="2026-12-14")
+    due, reasons, _ = capture_mod.resolve_when(w, sent)
+    assert due == {"kind": "KNOWN", "date": "2026-12-15"} and reasons == ["PAST_DATE"]
+    friday = When(type=WhenType.WEEKDAY, weekday=4, quote="venerdì", anchor="2026-12-14")
+    assert capture_mod.resolve_when(friday, sent)[0] == {"kind": "KNOWN", "date": "2026-12-18"}
+    with pytest.raises(ValueError):
+        When(type=WhenType.DATE, date="2026-12-15", anchor="2026-12-14")

@@ -165,6 +165,7 @@ CALLS: list[tuple[str, str, dict | None, dict[str, str]]] = [
     ("POST", "/v1/captures/{capture_id}/messages", {"revision": 2, "text": "Anzi, storia è giovedì"}, {}),
     ("POST", "/v1/captures/{capture_id}/retry", {"revision": 2}, {}),
     ("PATCH", "/v1/captures/{capture_id}/items/{item_id}", {"revision": 2, "title": "x"}, {}),
+    ("POST", "/v1/captures/{capture_id}/items/{item_id}/remove", {"revision": 2}, {}),
     ("POST", "/v1/captures/{capture_id}/answer", {"revision": 2, "questionId": "{question_id}", "choice": "LATER"},
      {}),
     ("POST", "/v1/captures/{capture_id}/confirm", {"revision": 2, "selectedIds": ["p1"]}, {}),

@@ -296,7 +296,7 @@ def test_capture_live_validates_typed_ops(tmp_path):
     a, client, _ = adapter(tmp_path, message(ops))
     a.capture_enabled = True
     res = run(a.capture(capture_req()))
-    assert res.output.ops[0].when.days == 1 and res.meta.prompt_version == "capture@1"
+    assert res.output.ops[0].when.days == 1 and res.meta.prompt_version == "capture@2"
     sent = (client.beta.messages.calls or client.messages.calls)[0]
     assert "domani interrogazione di inglese" in sent["messages"][0]["content"][0]["text"]
     bad = {"ops": [{**ops["ops"][0], "op": "DELETE"}]}  # le cancellazioni non esistono nel contratto
@@ -306,3 +306,18 @@ def test_capture_live_validates_typed_ops(tmp_path):
     with pytest.raises(AdapterError) as err:
         run(b.capture(capture_req()))
     assert err.value.code is ErrorCode.INVALID_RESPONSE
+
+
+def test_capture_same_request_called_once(tmp_path):
+    """CR-002: doppio invio o nuovo tentativo con la stessa richiesta: una sola chiamata al fornitore, costo una volta."""
+    ops = {"ops": []}
+    a, client, cap = adapter(tmp_path, message(ops))
+    assert a.capture_mode == "OFF"
+    a.capture_enabled = True
+    assert a.capture_mode == "LIVE"
+    first = run(a.capture(capture_req()))
+    spent = cap.spent_eur()
+    again = run(a.capture(capture_req()))
+    assert len(client.beta.messages.calls or client.messages.calls) == 1
+    assert cap.spent_eur() == spent and again.meta.usage.cost_eur == 0.0
+    assert again.output == first.output

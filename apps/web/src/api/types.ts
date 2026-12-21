@@ -202,6 +202,8 @@ export interface ActivityFields {
 
 export interface Features {
   demo: boolean;
+  /** Interpretazione del testo: fornitore reale, replay della demo o spenta (solo inserimento manuale). */
+  capture: "LIVE" | "REPLAY" | "OFF";
 }
 
 export interface Preparation {

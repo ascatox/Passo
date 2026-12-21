@@ -534,6 +534,13 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
         with db.household_tx(p) as (cur, _):
             return _json(capture.patch_item(cur, capture_id, item_id, body))
 
+    @app.post("/v1/captures/{capture_id}/items/{item_id}/remove", response_model=CaptureView, tags=["acquisizione"],
+              responses=ERRORS)
+    def capture_remove_item(p: Auth, capture_id: UUID, item_id: str, body: CaptureRevision) -> JSONResponse:
+        """Toglie una riga dalla proposta (aumenta la revisione). L'agenda non cambia."""
+        with db.household_tx(p) as (cur, _):
+            return _json(capture.remove_item(cur, capture_id, item_id, body.revision))
+
     @app.post("/v1/captures/{capture_id}/answer", response_model=CaptureView, tags=["acquisizione"],
               responses=ERRORS)
     def capture_answer(p: Auth, capture_id: UUID, body: CaptureAnswer) -> JSONResponse:
@@ -583,7 +590,7 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
 
     @app.get("/v1/features", response_model=Features, tags=["agenda"])
     def features() -> JSONResponse:
-        return _json(Features(demo=settings.demo))
+        return _json(Features(demo=settings.demo, capture=capture.capture_mode(settings, ai)))
 
     @app.post("/v1/commitments", response_model=Commitment, status_code=201, tags=["agenda"], responses=ERRORS)
     def create_activity(p: Auth, body: ActivityCreate, key: IdemKey = None) -> JSONResponse:

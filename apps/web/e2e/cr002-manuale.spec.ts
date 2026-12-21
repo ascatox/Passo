@@ -153,3 +153,36 @@ test("Pannello su telefono: nessun contenuto tagliato", async ({ page }) => {
   expect(overflow).toBeLessThanOrEqual(0);
   await page.screenshot({ path: `${shotsDir}/cr002-manuale-telefono.png`, fullPage: true });
 });
+
+test("IMP14 e IMP20: senza interpretazione del testo il pannello apre l'inserimento manuale, senza esempi", async ({ page }) => {
+  await page.route("**/v1/features", (r) => r.fulfill({ json: { demo: false, capture: "OFF" } }));
+  await start(page);
+  await page.getByTestId("nav-add").click();
+  await expect(panel(page).getByTestId("capture-off")).toBeVisible();
+  await expect(panel(page).getByTestId("activity-form")).toBeVisible();
+  await expect(panel(page).getByText("Demo: esempi")).toHaveCount(0);
+  await expect(panel(page).getByLabel("Materia")).toBeFocused();
+  await fill(page, "Inglese", "Studio", "Verbi irregolari", "Senza scadenza");
+  await panel(page).getByTestId("activity-save").click();
+  await expect(panel(page).getByTestId("activity-added")).toBeVisible();
+  await page.screenshot({ path: `${shotsDir}/cr002-senza-ai.png` });
+});
+
+test("Fornitore reale: il pannello dice che il testo va a un servizio esterno; «Togli» toglie una riga", async ({ page }) => {
+  await page.route("**/v1/features", (r) => r.fulfill({ json: { demo: true, capture: "LIVE" } }));
+  await start(page);
+  await page.evaluate(() => sessionStorage.setItem("passo.captureClock", "2026-12-14T14:30:00+01:00"));
+  await page.getByTestId("nav-add").click();
+  await expect(panel(page).getByTestId("capture-external")).toContainText("servizio AI esterno");
+  await panel(page).getByLabel("Cosa devi fare per scuola?").fill(
+    "Domani ho matematica esercizi 315, 321 e 326 pagina 801, mercoledì verifica di fisica sulla dinamica e " +
+    "venerdì interrogazione di storia su Augusto.");
+  await panel(page).getByRole("button", { name: "Organizza i compiti" }).click();
+  await expect(panel(page).getByRole("button", { name: "Conferma e aggiungi 3 attività" })).toBeVisible();
+  await panel(page).getByRole("button", { name: /^Togli Storia/ }).click();
+  await expect(panel(page).getByTestId("capture-row")).toHaveCount(2);
+  await panel(page).getByRole("button", { name: "Conferma e aggiungi 2 attività" }).click();
+  await expect(panel(page).getByTestId("capture-outcome")).toContainText("Ho aggiunto 2 attività alla tua agenda.");
+  await expect(panel(page).getByRole("button", { name: "Organizza il pomeriggio" })).toBeVisible();
+  await page.screenshot({ path: `${shotsDir}/cr002-testo-aggiunto.png` });
+});

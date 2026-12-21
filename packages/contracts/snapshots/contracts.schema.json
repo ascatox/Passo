@@ -441,6 +441,20 @@
         "When": {
           "additionalProperties": false,
           "properties": {
+            "anchor": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Solo IN_DAYS e WEEKDAY: data scritta nel testo da cui contare (messaggio inoltrato con la sua data, pagina del registro datata). Assente: dall'invio",
+              "title": "Anchor"
+            },
             "date": {
               "anyOf": [
                 {
@@ -680,6 +694,17 @@
           "maxItems": 60,
           "title": "Context",
           "type": "array"
+        },
+        "origin": {
+          "default": "MESSAGE",
+          "description": "Messaggio dello studente o testo letto da un allegato",
+          "enum": [
+            "MESSAGE",
+            "PHOTO",
+            "DOCUMENT"
+          ],
+          "title": "Origin",
+          "type": "string"
         },
         "request_id": {
           "format": "uuid",
