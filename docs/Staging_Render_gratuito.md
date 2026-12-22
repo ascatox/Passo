@@ -135,3 +135,25 @@ Nell'app, se il servizio dormiva comunque, l'accesso mostra «Passo si sta svegl
 
 Dopo l'unione della Fase 7a servono le migrazioni 0007 (PIN) e 0008 (formulario): rimetti
 `PASSO_MIGRATION_DATABASE_URL` su Render per un avvio, aspetta `bootstrap staging: completato` nel log, poi toglila.
+
+## 6. Documenti veri (Fase 7b, decisione D6)
+
+Dopo l'unione della Fase 7b serve la migrazione 0013 (consenso, scadenza dei documenti, «Elimina tutti i miei
+dati»): come per 0007 e 0008, rimetti `PASSO_MIGRATION_DATABASE_URL` per un avvio, aspetta
+`bootstrap staging: completato`, poi toglila.
+
+L'interruttore «Documenti veri» è spento per ogni famiglia: finché un adulto non lo accende dal Profilo (con la sua
+password), lo staging accetta solo i materiali sintetici, come prima. Nessuna variabile nuova su Render.
+
+- **OpenRouter**: ogni richiesta chiede solo endpoint Zero Data Retention (`provider.zdr: true`). Per Sonnet 5.5 sono
+  Claude su Google Vertex e su Amazon Bedrock (verificato il 22/12/2026 su `/api/v1/endpoints/zdr`); l'endpoint
+  diretto di Anthropic non è ZDR su OpenRouter e resta escluso. Prezzo uguale. Se un giorno nessun endpoint ZDR
+  supportasse l'output strutturato, le chiamate fallirebbero con un errore invece di andare altrove: è voluto.
+- **Lettura di foto e PDF in «Aggiungi»**: con `PASSO_AI_CAPTURE_LIVE=1` gli allegati partono verso il modello solo
+  se la famiglia ha acceso i documenti veri; altrimenti l'app spiega che serve il consenso. Il testo scritto resta
+  com'era.
+- **Cancellazione a 30 giorni**: la fa lo sweeper (all'avvio e ogni ora). Sul piano gratuito il servizio dorme: un
+  documento scaduto si cancella al primo risveglio dopo la scadenza (la sveglia pomeridiana lo garantisce ogni giorno
+  di scuola).
+- **Dove restano i file**: Supabase Storage del progetto, regione `eu-west-2` (Londra, Regno Unito: fuori dall'UE,
+  con decisione di adeguatezza). Le copie di sicurezza del piano Free di Supabase non sono garantite né configurabili.

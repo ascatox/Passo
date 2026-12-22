@@ -143,3 +143,60 @@ def chunks(text: str, max_chars: int = 600) -> list[str]:
         if c:
             result.append(c)
     return result
+
+
+# --- metadati delle foto (Fase 7b) -------------------------------------------------------
+
+# JPEG: APP0 (JFIF), APP2 (profilo colore) e APP14 (Adobe, trasformazione dei colori) servono a disegnare
+# l'immagine; gli altri APPn (EXIF con posizione e dispositivo, XMP, IPTC) e i commenti no.
+_JPEG_KEEP_APP = {0xE0, 0xE2, 0xEE}
+_PNG_DROP = {b"eXIf", b"tEXt", b"zTXt", b"iTXt", b"tIME"}
+
+
+def strip_metadata(data: bytes, mime: str) -> bytes:
+    """Toglie da una foto i metadati che non servono a vederla: posizione GPS, data, dispositivo, testi. Il
+    file deve aver già superato `inspect`. Un PDF resta com'è (limite dichiarato nel rapporto)."""
+    if mime == "image/jpeg":
+        return _strip_jpeg(data)
+    if mime == "image/png":
+        return _strip_png(data)
+    return data
+
+
+def _strip_jpeg(data: bytes) -> bytes:
+    out = bytearray(data[:2])  # SOI
+    pos = 2
+    while pos + 4 <= len(data):
+        if data[pos] != 0xFF:
+            raise InspectError(ErrorCode.UNREADABLE)
+        marker = data[pos + 1]
+        if marker == 0xFF:  # riempimento tra segmenti
+            pos += 1
+            continue
+        if marker == 0xDA:  # inizio dei dati dell'immagine: il resto si copia com'è
+            out += data[pos:]
+            return bytes(out)
+        (length,) = struct.unpack(">H", data[pos + 2:pos + 4])
+        end = pos + 2 + length
+        if length < 2 or end > len(data):
+            raise InspectError(ErrorCode.UNREADABLE)
+        drop = (0xE0 <= marker <= 0xEF and marker not in _JPEG_KEEP_APP) or marker == 0xFE
+        if not drop:
+            out += data[pos:end]
+        pos = end
+    raise InspectError(ErrorCode.UNREADABLE)
+
+
+def _strip_png(data: bytes) -> bytes:
+    out = bytearray(PNG_MAGIC)
+    pos = len(PNG_MAGIC)
+    while pos + 12 <= len(data):
+        (length,) = struct.unpack(">I", data[pos:pos + 4])
+        ctype = data[pos + 4:pos + 8]
+        end = pos + 12 + length
+        if ctype not in _PNG_DROP:
+            out += data[pos:end]
+        if ctype == b"IEND":
+            return bytes(out)
+        pos = end
+    raise InspectError(ErrorCode.UNREADABLE)

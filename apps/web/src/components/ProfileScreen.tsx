@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, ApiError } from "../api/client";
 import type { AvailabilitySlot, AvailabilityView, StudentProfile, TextSize } from "../api/types";
 import { WEEKDAYS } from "../lib/italian";
+import { DocumentsSettings } from "./DocumentsSettings";
 import { PinSettings } from "./PinSettings";
 import { type ThemePref, setThemePref, themePref } from "../lib/theme";
 
@@ -211,6 +212,7 @@ export function ProfileScreen({ profile, onSaved }: { profile: StudentProfile; o
 
       <AppearanceSettings />
       <PinSettings profile={profile} onSaved={onSaved} />
+      <DocumentsSettings />
     </main>
   );
 }

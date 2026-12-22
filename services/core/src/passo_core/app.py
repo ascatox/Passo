@@ -37,6 +37,9 @@ from passo_contracts.api import (
     ConflictView,
     DeletionImpact,
     DistinctRequest,
+    DocumentsConsentGrant,
+    DocumentsConsentView,
+    DocumentsRevokeResult,
     DraftCreate,
     DraftPatch,
     DraftView,
@@ -50,6 +53,8 @@ from passo_contracts.api import (
     FormularyView,
     HelpRequest,
     HelpResponse,
+    HouseholdErase,
+    HouseholdEraseResult,
     ImportCreate,
     ImportView,
     MaterialItem,
@@ -97,6 +102,7 @@ from . import (
     capture,
     catalog,
     content,
+    documents,
     drafts,
     formulary,
     hints,
@@ -401,6 +407,48 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
             return _json(impact)
         sources.drop_blob(db, blobs, hh, source_id)  # dopo il commit; se fallisce riprova lo sweeper
         return Response(status_code=204)
+
+    # --- documenti veri con consenso (Fase 7b, D6) ------------------------------
+
+    @app.get("/v1/household/documents", response_model=DocumentsConsentView, tags=["documenti"], responses=ERRORS)
+    def documents_view(p: Auth) -> JSONResponse:
+        """Stato dell'interruttore «Documenti veri» della famiglia: spento finché un adulto non lo accende."""
+        live = capture.capture_mode(settings, ai) == "LIVE"
+        with db.household_tx(p) as (cur, _):
+            return _json(documents.view(cur, ai_live=live))
+
+    @app.put("/v1/household/documents/consent", response_model=DocumentsConsentView, tags=["documenti"],
+             responses=ERRORS)
+    def documents_grant(p: Auth, body: DocumentsConsentGrant) -> JSONResponse:
+        """Consenso dell'adulto alla versione in vigore della nota informativa. Serve un accesso con password negli
+        ultimi 10 minuti (403 REAUTH_REQUIRED); nota cambiata nel frattempo: 409 NOTICE_OUTDATED."""
+        live = capture.capture_mode(settings, ai) == "LIVE"
+        with db.household_tx(p) as (cur, ctx):
+            documents.grant(cur, ctx.household_id, p, body)
+            return _json(documents.view(cur, ai_live=live))
+
+    @app.delete("/v1/household/documents/consent", response_model=DocumentsRevokeResult, tags=["documenti"],
+                responses=ERRORS)
+    def documents_revoke(p: Auth) -> JSONResponse:
+        """Spegne l'interruttore: i documenti veri si cancellano subito, con tutto ciò che ne deriva (B19)."""
+        with db.household_tx(p) as (cur, ctx):
+            hh = ctx.household_id
+            ids = documents.revoke(cur, hh, p, delete_source=lambda sid: sources.delete(
+                cur, hh, sid, dry_run=False, recompute=study.recompute))
+        for sid in ids:
+            sources.drop_blob(db, blobs, hh, sid)
+        return _json(DocumentsRevokeResult(sources_deleted=len(ids)))
+
+    @app.post("/v1/household/erase", response_model=HouseholdEraseResult, tags=["documenti"], responses=ERRORS)
+    def household_erase(p: Auth, body: HouseholdErase) -> JSONResponse:
+        """«Elimina tutti i miei dati»: agenda, piani, sessioni, note, appunti, fonti, prove e registri d'uso
+        della famiglia. Restano account, profili e disponibilità. Serve la password dell'adulto da poco."""
+        with db.household_tx(p) as (cur, ctx):
+            hh = ctx.household_id
+            rows, ids = documents.erase(cur, hh, p)
+        for sid in ids:
+            blobs.delete(hh, sid)  # se non riesce, lo sweeper trova l'oggetto senza fonte e lo toglie
+        return _json(HouseholdEraseResult(rows_deleted=rows, sources_deleted=len(ids)))
 
     # --- import -----------------------------------------------------------------
 
@@ -933,6 +981,6 @@ def create_internal_app(settings: Settings | None = None, db: Database | None = 
     @app.post("/internal/v1/sweep", dependencies=[Service])
     def sweep() -> JSONResponse:
         """Sweeper (§3.5), chiamato dal worker: prenotazioni scadute, oggetti rimasti, job su fonti eliminate."""
-        return JSONResponse(sources.sweep(db, settings, blob_store(settings)))
+        return JSONResponse(sources.sweep(db, settings, blob_store(settings), recompute=study.recompute))
 
     return app

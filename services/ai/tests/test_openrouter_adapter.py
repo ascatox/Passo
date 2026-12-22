@@ -90,6 +90,7 @@ def test_extract_uses_reported_cost_strict_schema_and_private_routing(tmp_path):
     body = fake.sent[0]
     assert body["response_format"]["type"] == "json_schema" and body["response_format"]["json_schema"]["strict"]
     assert body["provider"]["require_parameters"] is True and body["provider"]["data_collection"] == "deny"
+    assert body["provider"]["zdr"] is True  # Fase 7b: solo endpoint senza conservazione dei dati
     assert body["provider"]["max_price"] == {"prompt": 2.0, "completion": 10.0}
     assert body["messages"][0]["role"] == "system"
     part = body["messages"][1]["content"][0]

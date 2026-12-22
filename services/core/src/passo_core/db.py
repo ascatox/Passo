@@ -11,6 +11,7 @@ import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
+from datetime import datetime
 from uuid import UUID
 
 import psycopg
@@ -33,6 +34,7 @@ class Principal:
     """Identità verificata: `sub` del token di Supabase Auth."""
 
     user_id: UUID
+    password_at: datetime | None = None  # ultimo accesso con password (claim amr), per le azioni dell'adulto
 
 
 @dataclass(frozen=True)

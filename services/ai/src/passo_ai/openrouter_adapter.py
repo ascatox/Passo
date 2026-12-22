@@ -10,6 +10,9 @@ Differenze rispetto all'API Anthropic diretta:
 - Il costo vero è `usage.cost` della risposta (crediti OpenRouter, in dollari), che include il ricarico.
 - Instradamento: solo fornitori che supportano tutti i parametri (output strutturato compreso) e che non
   conservano i dati per addestramento (`data_collection: deny`), con `max_price` pari ai prezzi letti all'avvio.
+  Fase 7b: solo endpoint Zero Data Retention (`zdr: true`), perché possono passare foto e PDF veri di uno
+  studente. Per Sonnet 5.5 sono Claude su Google Vertex e su Amazon Bedrock (22/12/2026); l'endpoint diretto di
+  Anthropic su OpenRouter non è ZDR e resta escluso. Il modello resta un modello Anthropic.
 - PDF: elaborazione nativa del modello se c'è, altrimenti OCR di OpenRouter (2 $ ogni 1000 pagine), compreso
   nella prenotazione.
 
@@ -124,7 +127,7 @@ class OpenRouterAdapter(AnthropicAdapter):
             "response_format": {"type": "json_schema", "json_schema": {"name": "passo", "strict": True,
                                                                         "schema": schema}},
             "reasoning": {"effort": op.effort},
-            "provider": {"require_parameters": True, "data_collection": "deny",
+            "provider": {"require_parameters": True, "data_collection": "deny", "zdr": True,
                          "max_price": {"prompt": price.input_usd_per_mtok, "completion": price.output_usd_per_mtok}},
         }
         if pdf_pages:

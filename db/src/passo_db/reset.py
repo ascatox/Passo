@@ -44,6 +44,7 @@ TABLES = [
     "ingest.idempotency",
     "ingest.source",
     "lab.import_trial",
+    "app.document_consent",
 ]
 
 

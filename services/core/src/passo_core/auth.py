@@ -13,6 +13,7 @@ import json
 import threading
 import time
 import urllib.request
+from datetime import UTC, datetime
 from uuid import UUID
 
 import jwt
@@ -108,7 +109,16 @@ def verify_token(settings: Settings, token: str) -> Principal:
         user = UUID(str(claims["sub"]))
     except ValueError as exc:
         raise ApiError(401, ErrorCode.UNAUTHENTICATED) from exc
-    return Principal(user_id=user)
+    return Principal(user_id=user, password_at=_password_at(claims))
+
+
+def _password_at(claims: dict) -> datetime | None:
+    """Quando l'utente ha inserito la password l'ultima volta (amr di Supabase Auth). Il refresh del token non
+    la rinnova: serve un nuovo accesso con password."""
+    times = [m.get("timestamp") for m in claims.get("amr") or []
+             if isinstance(m, dict) and m.get("method") == "password"]
+    times = [t for t in times if isinstance(t, int | float) and not isinstance(t, bool)]
+    return datetime.fromtimestamp(max(times), UTC) if times else None
 
 
 def principal(request: Request, authorization: str | None = Header(default=None)) -> Principal:
