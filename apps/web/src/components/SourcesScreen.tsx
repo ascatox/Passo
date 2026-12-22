@@ -47,9 +47,12 @@ export function SourcesScreen() {
 
   const load = useCallback(async () => {
     try {
-      setSources(await api<SourceView[]>("/v1/sources"));
-      setMaterials(await api<MaterialItem[]>("/v1/materials"));
-      setDocuments(await api<DocumentsConsentView>("/v1/household/documents").catch(() => null));
+      // In parallelo: l'elenco delle fonti non aspetta catalogo e stato dei documenti veri.
+      const [all, mats, docs] = await Promise.all([api<SourceView[]>("/v1/sources"), api<MaterialItem[]>("/v1/materials"),
+        api<DocumentsConsentView>("/v1/household/documents").catch(() => null)]);
+      setSources(all);
+      setMaterials(mats);
+      setDocuments(docs);
     } catch {
       setError("Non riesco a leggere i materiali. Riprova quando c'è la rete.");
     }
