@@ -38,11 +38,12 @@ def fake_png(w: int = 4, h: int = 4, *, break_crc: bool = False, truncate: bool 
 
 
 def test_tc1_photo_outside_catalog_rejected_before_any_object(stack: Stack) -> None:
-    """TC1 e TC4: una foto qualsiasi è rifiutata già alla prenotazione; nessuna fonte, nessun file, nessuna AI."""
+    """TC1 e TC4: una foto qualsiasi è rifiutata già alla prenotazione; nessuna fonte, nessun file, nessuna AI.
+    Fase 7b: senza il consenso dell'adulto il rifiuto è CONSENT_REQUIRED (con il consenso: test_documents.py)."""
     h = stack.login()
     photo = fake_png()
     r = reserve(stack, h, mime="image/png", size=len(photo), sha256=hashlib.sha256(photo).hexdigest())
-    assert r.status_code == 422 and r.json()["code"] == "NOT_IN_SYNTHETIC_CATALOG"
+    assert r.status_code == 403 and r.json()["code"] == "CONSENT_REQUIRED"
     assert owner_query(stack.owner_dsn, "SELECT count(*) FROM ingest.source")[0][0] == 0
     assert not any(stack.settings.blob_dir.rglob("original"))
     stats = stack.ai.get("/internal/v1/stats", headers={"X-Passo-Service-Token": stack.worker.s.service_token}).json()

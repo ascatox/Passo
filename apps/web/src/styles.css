@@ -593,3 +593,9 @@ main.today .now-subject { overflow-wrap: anywhere; }
 .confirm-delete { background: var(--warm-soft); color: var(--ink); }
 .item-actions { gap: 0.25rem 1.25rem; }
 .link-button.danger-text { color: var(--danger); }
+
+/* Fase 7b · nota informativa dei documenti veri */
+.notice-text summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; }
+.notice-text dl { margin: 0.5rem 0 1rem; }
+.notice-text dt { font-weight: 600; margin-top: 0.6rem; }
+.notice-text dd { margin: 0.15rem 0 0; }

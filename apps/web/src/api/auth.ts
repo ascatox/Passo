@@ -86,6 +86,14 @@ export async function signIn(email: string, password: string): Promise<AuthSessi
   return s;
 }
 
+/** Fase 7b: l'adulto conferma con la password prima di una scelta sui dati. Il nuovo token porta l'ora
+ * dell'accesso (claim amr), che il core controlla; la sessione resta la stessa persona. */
+export async function confirmPassword(password: string): Promise<void> {
+  const s = currentSession();
+  if (!s?.email) throw new AuthError("credentials");
+  await signIn(s.email, password);
+}
+
 async function refresh(s: AuthSession): Promise<AuthSession | null> {
   try {
     const next = fromResponse(await tokenRequest("refresh_token", { refresh_token: s.refreshToken }));

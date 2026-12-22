@@ -233,6 +233,10 @@ export function CapturePanel({ userId, onClose, onApplied, onDetailed, onAgenda,
         setError(err.problem.code === "CAPTURE_STALE"
           ? "La proposta è cambiata in un'altra scheda: controlla e conferma di nuovo."
           : "Questa proposta è già chiusa.");
+      } else if (err instanceof ApiError && err.problem.code === "CONSENT_REQUIRED") {
+        // Fase 7b: foto e PDF veri partono verso il modello solo con il consenso dell'adulto.
+        setError("Per leggere foto e PDF serve il consenso di un adulto: Profilo, «Documenti veri». Il testo si può "
+          + "inviare anche senza allegati.");
       } else if (err instanceof ApiError && err.status === 404) {
         setCaptureId(null);
         setView(null);

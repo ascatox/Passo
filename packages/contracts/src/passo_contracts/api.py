@@ -913,12 +913,16 @@ class SourceView(ApiModel):
     reject_code: ErrorCode | None = None
     created_at: datetime
     ready_at: datetime | None
+    real: bool = Field(default=False, description="Documento vero (Fase 7b), non del catalogo sintetico")
+    expires_at: datetime | None = Field(default=None, description="Documento vero: quando si cancella da solo")
 
 
 class UploadRequest(ApiModel):
     mime: Annotated[str, Field(max_length=100)]
     size: int = Field(ge=1, description="Byte dichiarati. Il server li ricontrolla sull'oggetto")
     sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+    label: Annotated[str, Field(min_length=1, max_length=80)] | None = Field(
+        default=None, description="Nome mostrato per un documento vero; ignorato per il catalogo sintetico")
 
 
 class UploadTicket(ApiModel):
@@ -952,6 +956,49 @@ class DeletionImpact(ApiModel):
     summaries_removed: int
     sessions_unlinked: int
     formulary_entries_removed: int = 0
+
+
+# --- Documenti veri con consenso (Fase 7b, decisione D6) ------------------------------
+
+DOCUMENTS_NOTICE_VERSION = "2026-12-22.1"
+DOCUMENTS_RETENTION_DAYS = 30
+
+
+class DocumentsStatus(StrEnum):
+    OFF = "OFF"
+    ON = "ON"
+
+
+class DocumentsConsentView(ApiModel):
+    """Interruttore della famiglia: spento finché un adulto non dà il consenso registrato."""
+
+    status: DocumentsStatus
+    notice_version: str = Field(description="Versione della nota informativa in vigore")
+    retention_days: int
+    granted_at: datetime | None
+    real_sources: int = Field(description="Documenti veri conservati adesso")
+    ai_live: bool = Field(description="Se vero, foto e PDF partono verso il modello (OpenRouter, ZDR)")
+
+
+class DocumentsConsentGrant(ApiModel):
+    """Consenso dell'adulto. Serve un accesso con password negli ultimi 10 minuti."""
+
+    notice_version: str
+    accept_send: Literal[True] = Field(description="Le foto e i PDF partono verso il modello per essere letti")
+    accept_store: Literal[True] = Field(description="I documenti restano su Passo fino alla cancellazione automatica")
+
+
+class DocumentsRevokeResult(ApiModel):
+    sources_deleted: int
+
+
+class HouseholdErase(ApiModel):
+    confirm: Literal["ELIMINA"] = Field(description="Parola scritta dall'adulto per confermare")
+
+
+class HouseholdEraseResult(ApiModel):
+    rows_deleted: int
+    sources_deleted: int
 
 
 class SessionSourcesPut(ApiModel):

@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../api/client";
-import type { DeletionImpact, MaterialItem, PageLink, SourceView } from "../api/types";
+import type { DeletionImpact, DocumentsConsentView, MaterialItem, PageLink, SourceView } from "../api/types";
+import { shrink } from "../lib/attachments";
+import { expiryLabel, needsShrink } from "../lib/documents";
 import { newKey } from "../lib/ids";
 import { Announcer } from "./Announcer";
 
 /** Messaggi per i controlli del caricamento (B15). Mai il contenuto del file. */
 const UPLOAD_ERRORS: Record<string, string> = {
-  NOT_IN_SYNTHETIC_CATALOG: "Questo file non è tra i materiali di prova. In questa versione si caricano solo i "
-    + "materiali sintetici elencati qui sotto: nessun documento vero.",
+  NOT_IN_SYNTHETIC_CATALOG: "Questo file non è tra i materiali di prova.",
+  CONSENT_REQUIRED: "Questo file non è tra i materiali di prova. Per caricare documenti veri serve il consenso di un "
+    + "adulto: Profilo, «Documenti veri».",
   UNSUPPORTED_TYPE: "Tipo di file non ammesso o diverso da quello dichiarato. Sono ammessi PNG, JPEG e PDF.",
   TOO_LARGE: "Il file supera 10 MB.",
   SIZE_MISMATCH: "La dimensione del file non corrisponde: caricalo di nuovo.",
@@ -33,6 +36,8 @@ export function pagesLabel(s: SourceView): string {
 export function SourcesScreen() {
   const [sources, setSources] = useState<SourceView[] | null>(null);
   const [materials, setMaterials] = useState<MaterialItem[]>([]);
+  const [documents, setDocuments] = useState<DocumentsConsentView | null>(null);
+  const realOn = documents?.status === "ON";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [announce, setAnnounce] = useState("");
@@ -44,6 +49,7 @@ export function SourcesScreen() {
     try {
       setSources(await api<SourceView[]>("/v1/sources"));
       setMaterials(await api<MaterialItem[]>("/v1/materials"));
+      setDocuments(await api<DocumentsConsentView>("/v1/household/documents").catch(() => null));
     } catch {
       setError("Non riesco a leggere i materiali. Riprova quando c'è la rete.");
     }
@@ -61,10 +67,14 @@ export function SourcesScreen() {
     setBusy(true);
     setError(null);
     try {
-      const data = await file.arrayBuffer();
+      // Documenti veri (Fase 7b): le foto si riducono e perdono EXIF e posizione già nel browser.
+      const photo = realOn && needsShrink(file) ? await shrink(file, 2000) : null;
+      const data = photo ? await photo.arrayBuffer() : await file.arrayBuffer();
+      const mime = photo ? "image/jpeg" : file.type || "application/octet-stream";
+      const label = (file.name || "Documento").replace(/\.[a-z0-9]+$/i, "").slice(0, 80) || "Documento";
       const ticket = await api<{ source: SourceView; uploadUrl: string | null }>("/v1/sources/uploads", {
         method: "POST", idempotencyKey: newKey(),
-        body: { mime: file.type || "application/octet-stream", size: file.size, sha256: await sha256(data) },
+        body: { mime, size: data.byteLength, sha256: await sha256(data), label },
       });
       let source = ticket.source;
       if (ticket.uploadUrl) {
@@ -124,19 +134,29 @@ export function SourcesScreen() {
       <Announcer message={announce} />
       <p className="hint">Le pagine che carichi qui servono agli indizi «dal tuo materiale» in Studio. Le scegli tu, per
         ogni esercizio. Puoi eliminarle quando vuoi: spariscono anche indizi e note che le citano.</p>
+      {documents && (realOn ? (
+        <p className="hint" data-testid="documents-state">Documenti veri accesi: foto e PDF della scuola si conservano
+          per {documents.retentionDays} giorni, poi si cancellano da soli.</p>
+      ) : (
+        <p className="hint" data-testid="documents-state">Documenti veri spenti: si caricano solo i materiali di prova.
+          Un adulto li può accendere in Profilo, «Documenti veri».</p>
+      ))}
       {error && <p className="notice" role="alert">{error}</p>}
 
       <section className="card" aria-labelledby="upload-title">
         <h2 id="upload-title">Carica un materiale</h2>
         <div className="field">
-          <label htmlFor="source-file">File PNG, JPEG o PDF (fino a 10 MB e 20 pagine)</label>
-          <input id="source-file" ref={fileInput} type="file" accept="image/png,image/jpeg,application/pdf"
+          <label htmlFor="source-file">{realOn ? "Foto, PNG o PDF (fino a 10 MB e 20 pagine)"
+            : "File PNG, JPEG o PDF (fino a 10 MB e 20 pagine)"}</label>
+          <input id="source-file" ref={fileInput} type="file"
+            accept={realOn ? "image/*,application/pdf" : "image/png,image/jpeg,application/pdf"}
             disabled={busy} onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])} />
         </div>
         {busy && <p role="status">Verifico il file…</p>}
         <details className="materials">
           <summary>Materiali di prova (sintetici)</summary>
-          <p className="hint">Ambiente di prova: si accettano solo questi file, scaricali e poi caricali qui sopra.</p>
+          <p className="hint">{realOn ? "Per provare senza dati veri: scaricali e poi caricali qui sopra."
+            : "Senza documenti veri si accettano solo questi file: scaricali e poi caricali qui sopra."}</p>
           <ul>
             {materials.map((m) => (
               <li key={m.materialId}><a href={m.fileUrl} download>{m.label}</a>
@@ -182,7 +202,8 @@ export function SourcesScreen() {
                 ) : (
                   <>
                     <p className="hint">{s.subject ? `${s.subject} · ` : ""}{pagesLabel(s)}
-                      {s.origin === "CATALOG" && " · dall'import"}</p>
+                      {s.origin === "CATALOG" && " · dall'import"}
+                      {s.real && ` · documento vero, ${expiryLabel(s.expiresAt)}`}</p>
                     <div className="actions">
                       {s.pages.map((p) => (
                         <button key={p.pageNumber} type="button" className="secondary small"

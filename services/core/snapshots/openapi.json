@@ -2130,6 +2130,107 @@
         "title": "DistinctRequest",
         "type": "object"
       },
+      "DocumentsConsentGrant": {
+        "additionalProperties": false,
+        "description": "Consenso dell'adulto. Serve un accesso con password negli ultimi 10 minuti.",
+        "properties": {
+          "acceptSend": {
+            "const": true,
+            "description": "Le foto e i PDF partono verso il modello per essere letti",
+            "title": "Acceptsend",
+            "type": "boolean"
+          },
+          "acceptStore": {
+            "const": true,
+            "description": "I documenti restano su Passo fino alla cancellazione automatica",
+            "title": "Acceptstore",
+            "type": "boolean"
+          },
+          "noticeVersion": {
+            "title": "Noticeversion",
+            "type": "string"
+          }
+        },
+        "required": [
+          "noticeVersion",
+          "acceptSend",
+          "acceptStore"
+        ],
+        "title": "DocumentsConsentGrant",
+        "type": "object"
+      },
+      "DocumentsConsentView": {
+        "additionalProperties": false,
+        "description": "Interruttore della famiglia: spento finché un adulto non dà il consenso registrato.",
+        "properties": {
+          "aiLive": {
+            "description": "Se vero, foto e PDF partono verso il modello (OpenRouter, ZDR)",
+            "title": "Ailive",
+            "type": "boolean"
+          },
+          "grantedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grantedat"
+          },
+          "noticeVersion": {
+            "description": "Versione della nota informativa in vigore",
+            "title": "Noticeversion",
+            "type": "string"
+          },
+          "realSources": {
+            "description": "Documenti veri conservati adesso",
+            "title": "Realsources",
+            "type": "integer"
+          },
+          "retentionDays": {
+            "title": "Retentiondays",
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/DocumentsStatus"
+          }
+        },
+        "required": [
+          "status",
+          "noticeVersion",
+          "retentionDays",
+          "grantedAt",
+          "realSources",
+          "aiLive"
+        ],
+        "title": "DocumentsConsentView",
+        "type": "object"
+      },
+      "DocumentsRevokeResult": {
+        "additionalProperties": false,
+        "properties": {
+          "sourcesDeleted": {
+            "title": "Sourcesdeleted",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sourcesDeleted"
+        ],
+        "title": "DocumentsRevokeResult",
+        "type": "object"
+      },
+      "DocumentsStatus": {
+        "enum": [
+          "OFF",
+          "ON"
+        ],
+        "title": "DocumentsStatus",
+        "type": "string"
+      },
       "DraftCreate": {
         "additionalProperties": false,
         "properties": {
@@ -2671,6 +2772,9 @@
           "CAPTURE_CLOSED",
           "CAPTURE_UNHANDLED",
           "ACTIVITY_DUPLICATE",
+          "CONSENT_REQUIRED",
+          "REAUTH_REQUIRED",
+          "NOTICE_OUTDATED",
           "TRIAL_OPEN_ITEMS",
           "TRIAL_CLOSED",
           "IDEMPOTENCY_KEY_REQUIRED",
@@ -3185,6 +3289,41 @@
           "createdAt"
         ],
         "title": "HelpResponse",
+        "type": "object"
+      },
+      "HouseholdErase": {
+        "additionalProperties": false,
+        "properties": {
+          "confirm": {
+            "const": "ELIMINA",
+            "description": "Parola scritta dall'adulto per confermare",
+            "title": "Confirm",
+            "type": "string"
+          }
+        },
+        "required": [
+          "confirm"
+        ],
+        "title": "HouseholdErase",
+        "type": "object"
+      },
+      "HouseholdEraseResult": {
+        "additionalProperties": false,
+        "properties": {
+          "rowsDeleted": {
+            "title": "Rowsdeleted",
+            "type": "integer"
+          },
+          "sourcesDeleted": {
+            "title": "Sourcesdeleted",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rowsDeleted",
+          "sourcesDeleted"
+        ],
+        "title": "HouseholdEraseResult",
         "type": "object"
       },
       "ImportCreate": {
@@ -5481,6 +5620,19 @@
             "title": "Createdat",
             "type": "string"
           },
+          "expiresAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Documento vero: quando si cancella da solo",
+            "title": "Expiresat"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -5518,6 +5670,12 @@
               }
             ],
             "title": "Readyat"
+          },
+          "real": {
+            "default": false,
+            "description": "Documento vero (Fase 7b), non del catalogo sintetico",
+            "title": "Real",
+            "type": "boolean"
           },
           "rejectCode": {
             "anyOf": [
@@ -6140,6 +6298,20 @@
       "UploadRequest": {
         "additionalProperties": false,
         "properties": {
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Nome mostrato per un documento vero; ignorato per il catalogo sintetico",
+            "title": "Label"
+          },
           "mime": {
             "maxLength": 100,
             "title": "Mime",
@@ -12553,6 +12725,668 @@
         "summary": "Patch Formulary Entry",
         "tags": [
           "studio"
+        ]
+      }
+    },
+    "/v1/household/documents": {
+      "get": {
+        "description": "Stato dell'interruttore «Documenti veri» della famiglia: spento finché un adulto non lo accende.",
+        "operationId": "documents_view_v1_household_documents_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentsConsentView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict"
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Gone"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Failed"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Content Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unprocessable Content"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Required"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Documents View",
+        "tags": [
+          "documenti"
+        ]
+      }
+    },
+    "/v1/household/documents/consent": {
+      "delete": {
+        "description": "Spegne l'interruttore: i documenti veri si cancellano subito, con tutto ciò che ne deriva (B19).",
+        "operationId": "documents_revoke_v1_household_documents_consent_delete",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentsRevokeResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict"
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Gone"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Failed"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Content Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unprocessable Content"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Required"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Documents Revoke",
+        "tags": [
+          "documenti"
+        ]
+      },
+      "put": {
+        "description": "Consenso dell'adulto alla versione in vigore della nota informativa. Serve un accesso con password negli\nultimi 10 minuti (403 REAUTH_REQUIRED); nota cambiata nel frattempo: 409 NOTICE_OUTDATED.",
+        "operationId": "documents_grant_v1_household_documents_consent_put",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentsConsentGrant"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentsConsentView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict"
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Gone"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Failed"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Content Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unprocessable Content"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Required"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Documents Grant",
+        "tags": [
+          "documenti"
+        ]
+      }
+    },
+    "/v1/household/erase": {
+      "post": {
+        "description": "«Elimina tutti i miei dati»: agenda, piani, sessioni, note, appunti, fonti, prove e registri d'uso\ndella famiglia. Restano account, profili e disponibilità. Serve la password dell'adulto da poco.",
+        "operationId": "household_erase_v1_household_erase_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HouseholdErase"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HouseholdEraseResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict"
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Gone"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Failed"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Content Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unprocessable Content"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Required"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Household Erase",
+        "tags": [
+          "documenti"
         ]
       }
     },

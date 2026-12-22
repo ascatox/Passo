@@ -61,7 +61,7 @@ from passo_contracts.capture import (
 from passo_contracts.errors import ErrorCode
 from passo_contracts.extraction import Due
 
-from . import agenda, drafts, inspect_file, profiles
+from . import agenda, documents, drafts, inspect_file, profiles
 from .db import Database, Principal
 from .errors import ApiError
 from .settings import Settings
@@ -908,6 +908,7 @@ def check_attachments(items: list[CaptureAttachmentIn]) -> tuple[list[CaptureAtt
             infos.append({"kind": kind, "status": "REJECTED", "errorCode": exc.code.value})
             continue
         aid = f"a{n}"
+        data = inspect_file.strip_metadata(data, ins.mime)  # Fase 7b: niente EXIF o posizione verso il modello
         if ins.mime == "application/pdf" and all(ins.pages):
             text = "\n\n".join(f"[pagina {i}]\n{t}" for i, t in enumerate(ins.pages, start=1))[: MAX_TEXT * 5]
             out.append(CaptureAttachment(id=aid, mime=ins.mime, pages=ins.page_count, text=text))
@@ -1072,6 +1073,15 @@ def _process(db: Database, settings: Settings, ai: httpx.Client, principal: Prin
         return view(cur, p.capture_id)
 
 
+def _require_consent(cur: psycopg.Cursor, settings: Settings, ai: httpx.Client,
+                     attachments: list[CaptureAttachmentIn] | None) -> None:
+    """Fase 7b (D6): foto e PDF veri partono verso il fornitore reale solo con il consenso dell'adulto. Il replay
+    della demo non manda nulla fuori."""
+    if attachments and capture_mode(settings, ai) == "LIVE" and not documents.active(cur):
+        raise ApiError(403, ErrorCode.CONSENT_REQUIRED,
+                       "Per leggere foto e PDF serve il consenso di un adulto: Profilo, «Documenti veri»")
+
+
 def create(db: Database, settings: Settings, ai: httpx.Client, principal: Principal, text: str | None,
            reference_at: datetime | None, attachments: list[CaptureAttachmentIn] | None = None) -> CaptureView:
     if reference_at is not None and not settings.is_local:
@@ -1080,6 +1090,7 @@ def create(db: Database, settings: Settings, ai: httpx.Client, principal: Princi
     if reference_at is not None and reference_at.tzinfo is None:
         reference_at = reference_at.replace(tzinfo=ROME)
     with db.household_tx(principal) as (cur, ctx):
+        _require_consent(cur, settings, ai, attachments)
         cur.execute("INSERT INTO ingest.capture (household_id, profile_id, reference_at) "
                     "VALUES (%s, %s, coalesce(%s, now())) RETURNING id",
                     (ctx.household_id, profiles.default_profile_id(cur), reference_at))
@@ -1092,6 +1103,7 @@ def add_message(db: Database, settings: Settings, ai: httpx.Client, principal: P
                 revision: int, text: str | None, attachments: list[CaptureAttachmentIn] | None = None) -> CaptureView:
     with db.household_tx(principal) as (cur, ctx):
         _check_open(_row(cur, capture_id, lock=True), revision)
+        _require_consent(cur, settings, ai, attachments)
         p = _prepare(cur, ctx.household_id, capture_id, text, attachments)
     return _process(db, settings, ai, principal, p)
 

@@ -32,11 +32,11 @@ from passo_contracts.api import (
 )
 from passo_contracts.errors import ErrorCode
 
-from . import catalog, signing
+from . import catalog, documents, signing
 from .blobs import BlobStore
 from .db import Database
 from .errors import ApiError
-from .inspect_file import ALLOWED_MIME, InspectError, chunks, inspect
+from .inspect_file import ALLOWED_MIME, InspectError, chunks, inspect, strip_metadata
 from .settings import Settings
 
 log = logging.getLogger("passo.core.sources")
@@ -45,9 +45,10 @@ LIVE = ("PENDING_UPLOAD", "READY")
 SOURCE_COLUMNS = (
     "s.id, s.origin, s.status, s.reject_code, s.created_at, s.ready_at, s.household_id, s.sha256, s.catalog_id, "
     "s.upload_expires_at, s.blob_state, coalesce(s.label, cat.label) AS label, coalesce(s.mime, cat.mime) AS mime, "
-    "coalesce(s.page_count, cat.page_count) AS page_count, cat.subject, cat.printed_from"
+    "coalesce(s.page_count, cat.page_count, 0) AS page_count, cat.subject, cat.printed_from, s.expires_at"
 )
-SOURCE_FROM = "ingest.source s JOIN lab.synthetic_catalog cat ON cat.id = s.catalog_id"
+# Fase 7b: una fonte vera non ha voce nel catalogo sintetico (catalog_id nullo).
+SOURCE_FROM = "ingest.source s LEFT JOIN lab.synthetic_catalog cat ON cat.id = s.catalog_id"
 
 
 # --- letture --------------------------------------------------------------------------
@@ -79,7 +80,7 @@ def to_view(cur: psycopg.Cursor, row: dict) -> SourceView:
     return SourceView(id=row["id"], origin=row["origin"], status=row["status"], label=row["label"],
                       subject=row["subject"], mime=row["mime"], page_count=row["page_count"],
                       pages=_pages(cur, row), reject_code=row["reject_code"], created_at=row["created_at"],
-                      ready_at=row["ready_at"])
+                      ready_at=row["ready_at"], real=row["catalog_id"] is None, expires_at=row["expires_at"])
 
 
 def get(cur: psycopg.Cursor, source_id: UUID) -> SourceView:
@@ -147,8 +148,7 @@ def reserve(cur: psycopg.Cursor, settings: Settings, household_id: UUID,
                 "WHERE sha256 = %s AND purpose = 'MATERIAL'", (req.sha256,))
     cat = cur.fetchone()
     if cat is None:
-        raise ApiError(422, ErrorCode.NOT_IN_SYNTHETIC_CATALOG,
-                       "Si possono caricare solo i materiali sintetici del catalogo di prova")
+        return _reserve_real(cur, settings, household_id, req)
     if cat["mime"] != req.mime:
         raise ApiError(415, ErrorCode.UNSUPPORTED_TYPE, "Il tipo dichiarato non è quello del materiale")
     if cat["size_bytes"] != req.size:
@@ -167,6 +167,30 @@ def reserve(cur: psycopg.Cursor, settings: Settings, household_id: UUID,
         (household_id, cat["id"], req.sha256, req.mime, req.size, cat["page_count"], settings.upload_url_ttl_s))
     source_id = cur.fetchone()["id"]
     log.info("caricamento prenotato")
+    return 201, _ticket(settings, cur, _row(cur, source_id))
+
+
+def _reserve_real(cur: psycopg.Cursor, settings: Settings, household_id: UUID,
+                  req: UploadRequest) -> tuple[int, UploadTicket]:
+    """Fase 7b: un documento vero (fuori dal catalogo) solo con l'interruttore della famiglia acceso."""
+    if not documents.active(cur):
+        raise ApiError(403, ErrorCode.CONSENT_REQUIRED,
+                       "Per caricare documenti veri serve il consenso di un adulto: Profilo, «Documenti veri»")
+    cur.execute("SELECT s.id FROM ingest.source s WHERE s.household_id = %s AND s.sha256 = %s "
+                "AND s.status IN ('PENDING_UPLOAD', 'READY') FOR UPDATE", (household_id, req.sha256))
+    existing = cur.fetchone()
+    if existing is not None:
+        cur.execute("UPDATE ingest.source SET upload_expires_at = now() + make_interval(secs => %s) "
+                    "WHERE id = %s AND status = 'PENDING_UPLOAD'", (settings.upload_url_ttl_s, existing["id"]))
+        return 200, _ticket(settings, cur, _row(cur, existing["id"]))
+    cur.execute(
+        "INSERT INTO ingest.source (household_id, catalog_id, sha256, origin, status, label, mime, size_bytes, "
+        "upload_expires_at) VALUES (%s, NULL, %s, 'UPLOAD', 'PENDING_UPLOAD', %s, %s, %s, "
+        "now() + make_interval(secs => %s)) RETURNING id",
+        (household_id, req.sha256, (req.label or "Documento").strip() or "Documento", req.mime, req.size,
+         settings.upload_url_ttl_s))
+    source_id = cur.fetchone()["id"]
+    log.info("caricamento prenotato (documento vero)")
     return 201, _ticket(settings, cur, _row(cur, source_id))
 
 
@@ -207,23 +231,33 @@ def complete(cur: psycopg.Cursor, settings: Settings, blobs: BlobStore, househol
     data = blobs.get(household_id, source_id)
     if data is None:
         raise ApiError(409, ErrorCode.UPLOAD_MISSING, "Il file non è ancora arrivato")
-    cur.execute("SELECT printed_from, page_count FROM lab.synthetic_catalog WHERE id = %s", (row["catalog_id"],))
-    cat = cur.fetchone()
+    real = row["catalog_id"] is None
+    cat = {"printed_from": None}
+    if not real:
+        cur.execute("SELECT printed_from, page_count FROM lab.synthetic_catalog WHERE id = %s", (row["catalog_id"],))
+        cat = cur.fetchone()
+    days = documents.retention_days(cur) if real else None
     try:
+        if real and days is None:  # consenso ritirato tra prenotazione e conferma
+            raise InspectError(ErrorCode.CONSENT_REQUIRED)
         if len(data) != row_size(cur, source_id):
             raise InspectError(ErrorCode.SIZE_MISMATCH)
         if hashlib.sha256(data).hexdigest() != row["sha256"]:
             raise InspectError(ErrorCode.HASH_MISMATCH)
         found = inspect(data, row["mime"], max_pages=settings.max_pages)
-        if found.page_count != cat["page_count"]:
+        if not real and found.page_count != cat["page_count"]:
             raise InspectError(ErrorCode.UNREADABLE)
+        clean = strip_metadata(data, found.mime) if real else data
     except InspectError as exc:
         blobs.delete(household_id, source_id)
         cur.execute("UPDATE ingest.source SET status = 'REJECTED', reject_code = %s, blob_state = 'GONE', "
                     "upload_expires_at = NULL WHERE id = %s", (exc.code.value, source_id))
         log.info("caricamento rifiutato: %s", exc.code.value)
-        status = 415 if exc.code is ErrorCode.UNSUPPORTED_TYPE else 422
+        status = {ErrorCode.UNSUPPORTED_TYPE: 415, ErrorCode.CONSENT_REQUIRED: 403}.get(exc.code, 422)
         return Completed(get(cur, source_id), ApiError(status, exc.code, "Il file non ha superato i controlli"))
+    if clean != data:  # foto vera: si conserva solo la copia senza metadati (posizione, dispositivo)
+        blobs.put(household_id, source_id, clean)
+        cur.execute("UPDATE ingest.source SET size_bytes = %s WHERE id = %s", (len(clean), source_id))
     for index, text in enumerate(found.pages):
         printed = cat["printed_from"] + index if cat["printed_from"] else None
         cur.execute("INSERT INTO ingest.source_page (source_id, household_id, page_index, printed_number, text, "
@@ -233,7 +267,9 @@ def complete(cur: psycopg.Cursor, settings: Settings, blobs: BlobStore, househol
             cur.execute("INSERT INTO search.chunk (household_id, source_id, page_index, ord, text) "
                         "VALUES (%s, %s, %s, %s, %s)", (household_id, source_id, index, ord_, chunk))
     cur.execute("UPDATE ingest.source SET status = 'READY', ready_at = now(), upload_expires_at = NULL, "
-                "page_count = %s WHERE id = %s", (found.page_count, source_id))
+                "page_count = %s, expires_at = CASE WHEN %s::int IS NULL THEN NULL "
+                "ELSE now() + make_interval(days => %s::int) END WHERE id = %s",
+                (found.page_count, days, days, source_id))
     log.info("fonte verificata: %d pagine", found.page_count)
     return Completed(get(cur, source_id))
 
@@ -313,7 +349,7 @@ def set_session_sources(cur: psycopg.Cursor, household_id: UUID, session_id: UUI
 HIT_SELECT = (
     "SELECT c.id, c.source_id, c.page_index, c.text, p.printed_number, coalesce(s.label, cat.label) AS label "
     "FROM search.chunk c JOIN ingest.source s ON s.id = c.source_id "
-    "JOIN lab.synthetic_catalog cat ON cat.id = s.catalog_id "
+    "LEFT JOIN lab.synthetic_catalog cat ON cat.id = s.catalog_id "
     "JOIN ingest.source_page p ON p.source_id = c.source_id AND p.page_index = c.page_index "
 )
 
@@ -358,7 +394,7 @@ def retrieve(cur: psycopg.Cursor, source_ids: list[UUID], terms: list[str], *, l
         "SELECT * FROM (SELECT c.id, c.source_id, c.page_index, c.text, p.printed_number, "  # noqa: S608
         f"coalesce(s.label, cat.label) AS label, {matches} AS n "
         "FROM search.chunk c JOIN ingest.source s ON s.id = c.source_id "
-        "JOIN lab.synthetic_catalog cat ON cat.id = s.catalog_id "
+        "LEFT JOIN lab.synthetic_catalog cat ON cat.id = s.catalog_id "
         "JOIN ingest.source_page p ON p.source_id = c.source_id AND p.page_index = c.page_index "
         "WHERE c.source_id = ANY(%s) AND s.status = 'READY') x WHERE x.n >= %s "
         "ORDER BY x.n DESC, x.page_index, x.id LIMIT %s",
@@ -467,8 +503,8 @@ def drop_blob(db: Database, blobs: BlobStore, household_id: UUID, source_id: UUI
 # --- sweeper (§3.5) -------------------------------------------------------------------
 
 
-def sweep(db: Database, settings: Settings, blobs: BlobStore) -> dict[str, int]:
-    out = {"pendingExpired": 0, "blobsRemoved": 0, "jobsCancelled": 0, "orphansRemoved": 0}
+def sweep(db: Database, settings: Settings, blobs: BlobStore, recompute=None) -> dict[str, int]:
+    out = {"pendingExpired": 0, "blobsRemoved": 0, "jobsCancelled": 0, "orphansRemoved": 0, "retentionExpired": 0}
     with db.tx() as cur:
         cur.execute("SELECT household_id, source_id, reason FROM ingest.sweep_candidates(%s)",
                     (settings.pending_upload_age_s,))
@@ -484,6 +520,18 @@ def sweep(db: Database, settings: Settings, blobs: BlobStore) -> dict[str, int]:
                 out["pendingExpired"] += cur.rowcount
         elif c["reason"] == "BLOB_LEFT":
             out["blobsRemoved"] += drop_blob(db, blobs, hh, sid)
+        elif c["reason"] == "RETENTION_EXPIRED":
+            # Fase 7b: documento vero scaduto. Stessa cancellazione completa del pulsante «Elimina» (B19).
+            if recompute is None:
+                continue
+            with db.job_tx(hh) as cur:
+                cur.execute("SELECT 1 FROM ingest.source WHERE id = %s AND status = 'READY' AND expires_at <= now() "
+                            "FOR NO KEY UPDATE", (sid,))
+                if cur.fetchone() is None:
+                    continue
+                delete(cur, hh, sid, dry_run=False, recompute=recompute)
+            drop_blob(db, blobs, hh, sid)
+            out["retentionExpired"] += 1
         else:
             with db.job_tx(hh) as cur:
                 cur.execute("UPDATE ingest.import_job SET status = 'CANCELLED', error_code = 'SOURCE_DELETED', "

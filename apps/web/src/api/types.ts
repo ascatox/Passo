@@ -495,7 +495,23 @@ export interface SourceView {
   rejectCode: string | null;
   createdAt: string;
   readyAt: string | null;
+  /** Fase 7b: documento vero (non del catalogo sintetico), che si cancella da solo a expiresAt. */
+  real?: boolean;
+  expiresAt?: string | null;
 }
+
+/** Fase 7b (D6): interruttore «Documenti veri» della famiglia. */
+export interface DocumentsConsentView {
+  status: "OFF" | "ON";
+  noticeVersion: string;
+  retentionDays: number;
+  grantedAt: string | null;
+  realSources: number;
+  aiLive: boolean;
+}
+
+export interface DocumentsRevokeResult { sourcesDeleted: number }
+export interface HouseholdEraseResult { rowsDeleted: number; sourcesDeleted: number }
 
 export interface UploadTicket { source: SourceView; uploadUrl: string | null; expiresAt: string | null }
 
