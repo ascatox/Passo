@@ -662,7 +662,8 @@
         "enum": [
           "CREATE",
           "COMPLETE",
-          "MOVE"
+          "MOVE",
+          "LINK"
         ],
         "title": "CaptureAction",
         "type": "string"
@@ -1270,6 +1271,12 @@
             "title": "Duplicates",
             "type": "integer"
           },
+          "linked": {
+            "default": 0,
+            "description": "Verifiche a cui sono state collegate pagine di studio",
+            "title": "Linked",
+            "type": "integer"
+          },
           "moved": {
             "title": "Moved",
             "type": "integer"
@@ -1319,7 +1326,9 @@
               "COMPLETE_TARGET",
               "PAST_DATE",
               "DATE_MISMATCH",
-              "SIMILAR"
+              "SIMILAR",
+              "LINK_TARGET",
+              "DATE_CONFLICT"
             ],
             "title": "Kind",
             "type": "string"
@@ -1410,6 +1419,17 @@
                 "type": "null"
               }
             ]
+          },
+          "pages": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PageRange"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "LINK: pagine già indicate sulla verifica, prima"
           },
           "subject": {
             "anyOf": [

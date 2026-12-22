@@ -92,7 +92,7 @@ def test_at01_three_tasks_one_confirmation(stack: Stack) -> None:
     assert done.status_code == 200, done.text
     out = done.json()
     assert out["state"] == "APPLIED"
-    assert out["outcome"] | {"commitmentIds": []} == {"created": 3, "completed": 0, "moved": 0, "duplicates": 0,
+    assert out["outcome"] | {"commitmentIds": []} == {"created": 3, "completed": 0, "moved": 0, "linked": 0, "duplicates": 0,
                                                       "deferred": 0, "commitmentIds": []}
     items = agenda(stack, h)["items"]  # dopo «ricarica»: nuova lettura
     assert [(i["commitment"]["subject"], i["commitment"]["due"]["date"]) for i in items] == [
@@ -535,3 +535,106 @@ def test_retry_with_attachments_asks_to_attach_again(stack: Stack, monkeypatch: 
     assert cap["messages"][0]["status"] == "FAILED"
     r = stack.api.post(f"/v1/captures/{cap['id']}/retry", headers=h, json={"revision": cap["revision"]})
     assert r.status_code == 409
+
+
+# --- I6 · fonti diverse (CR-001 AT06, AT07). Fornitore SIMULATO. ------------------------------------------------
+
+
+def _exam(stack: Stack, h: dict, subject: str, title: str, day: str, **extra) -> dict:
+    r = stack.api.post("/v1/commitments", headers={**h, "Idempotency-Key": new_key()},
+                       json={"kind": "EXAM", "variant": "WRITTEN", "subject": subject, "title": title,
+                             "due": {"kind": "KNOWN", "date": day}, **extra})
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def _send(stack: Stack, h: dict, text: str, files: int = 1) -> dict:
+    from .conftest import MAT
+    body = {"referenceAt": REF, **({"text": text} if text else {}),
+            "attachments": [{"mime": "image/png", "dataB64": _b64(MAT / "pagina-127.png")}] * files}
+    r = stack.api.post("/v1/captures", json=body, headers=h)
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def _link(subject: str, pages: tuple[int, int], quote: str) -> dict:
+    return {"op": "LINK", "row": None, "target": None, "match": {"subject": subject},
+            "kind": None, "oral": None, "subject": None, "title": None, "when": None,
+            "pages_from": pages[0], "pages_to": pages[1], "exercises": [], "quote": quote}
+
+
+def test_at07_study_pages_link_preview_then_cancel_or_confirm(stack: Stack, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Caso D: pagine del libro sulla struttura atomica. Nessun compito nuovo: anteprima del collegamento alla verifica
+    di chimica, non selezionata. Annullando non cambia nulla; confermando la verifica prende le pagine."""
+    h = stack.login()
+    exam = _exam(stack, h, "Chimica", "Verifica sull'atomo", "2026-12-17")
+    _fake_provider(stack, monkeypatch, {"a1": "Capitolo 5 La struttura atomica pagina 125 ... pagina 148"},
+                   [_link("Chimica", (125, 148), "La struttura atomica pagina 125")])
+    cap = _send(stack, h, "queste sono le pagine da studiare")
+    assert len(cap["items"]) == 1, (cap["notices"], cap["messages"])
+    [row] = cap["items"]
+    assert row["action"] == "LINK" and row["state"] == "READY" and row["selected"] is False
+    assert row["pages"] == {"from": 125, "to": 148} and row["target"]["id"] == exam["id"]
+    assert row["target"]["pages"] is None
+    r = stack.api.post(f"/v1/captures/{cap['id']}/cancel", headers=h)
+    assert r.status_code == 200
+    after = stack.api.get(f"/v1/commitments/{exam['id']}", headers=h).json()
+    assert after["pages"] is None and after["version"] == exam["version"]
+    assert len(agenda(stack, h)["items"]) == 1
+
+    cap = _send(stack, h, "queste sono le pagine da studiare")
+    out = confirm(stack, h, cap, [cap["items"][0]["id"]]).json()["outcome"]
+    assert out["linked"] == 1 and out["created"] == 0
+    after = stack.api.get(f"/v1/commitments/{exam['id']}", headers=h).json()
+    assert after["pages"] == {"from": 125, "to": 148} and len(agenda(stack, h)["items"]) == 1
+
+
+def test_at07_pages_without_exam_create_nothing(stack: Stack, monkeypatch: pytest.MonkeyPatch) -> None:
+    h = stack.login()
+    _fake_provider(stack, monkeypatch, {"a1": "La struttura atomica pagina 125"},
+                   [_link("Chimica", (125, 125), "La struttura atomica pagina 125")])
+    cap = _send(stack, h, "pagine")
+    assert cap["items"] == [] and any("non creo attività" in n for n in cap["notices"])
+
+
+def test_at06_two_dates_same_exam_conflict_certain_task_saved(stack: Stack, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Due fonti con date diverse per la stessa verifica e un compito certo: un conflitto, nessuna data cambiata da
+    sola, il compito si salva subito. Scegliendo la nuova data la riga diventa uno spostamento esplicito."""
+    h = stack.login()
+    exam = _exam(stack, h, "Chimica", "Verifica sull'atomo", "2026-12-17")
+    _fake_provider(stack, monkeypatch, {"a1": "Chimica verifica sull'atomo venerdì 18. Mate es 4 per domani"}, [
+        _create("Chimica", "Verifica sull'atomo", "Chimica verifica sull'atomo venerdì 18",
+                {"type": "DATE", "date": "2026-12-18", "quote": "venerdì 18"}, "EXAM"),
+        _create("Matematica", "Esercizio 4", "Mate es 4 per domani", {"type": "IN_DAYS", "days": 1, "quote": "domani"}),
+    ])
+    cap = _send(stack, h, "")
+    q = cap["question"]
+    assert q["kind"] == "DATE_CONFLICT" and "17 dic" in q["text"] and "18 dic" in q["text"]
+    states = {i["subject"]: (i["state"], i["selected"]) for i in cap["items"]}
+    assert states == {"Chimica": ("QUESTION", False), "Matematica": ("READY", True)}
+    # Il compito certo si può salvare subito; la verifica resta com'era.
+    out = confirm(stack, h, cap, [i["id"] for i in cap["items"] if i["subject"] == "Matematica"]).json()["outcome"]
+    assert out["created"] == 1
+    still = stack.api.get(f"/v1/commitments/{exam['id']}", headers=h).json()
+    assert still["due"]["date"] == "2026-12-17"
+
+    cap = _send(stack, h, "")
+    cap = reply(stack, h, cap, "new")
+    move = next(i for i in cap["items"] if i["subject"] == "Chimica")
+    assert move["action"] == "MOVE" and move["selected"] is False and move["target"]["due"]["date"] == "2026-12-17"
+
+
+def test_at06_two_sources_in_one_message_ask_which_date(stack: Stack, monkeypatch: pytest.MonkeyPatch) -> None:
+    h = stack.login()
+    _fake_provider(stack, monkeypatch, {"a1": "verifica di storia su Augusto giovedì 17",
+                                        "a2": "verifica di storia su Augusto venerdì 18"}, [
+        _create("Storia", "Verifica su Augusto", "verifica di storia su Augusto giovedì 17",
+                {"type": "DATE", "date": "2026-12-17", "quote": "giovedì 17"}, "EXAM"),
+        _create("Storia", "Verifica su Augusto", "verifica di storia su Augusto venerdì 18",
+                {"type": "DATE", "date": "2026-12-18", "quote": "venerdì 18"}, "EXAM"),
+    ])
+    cap = _send(stack, h, "", files=2)
+    assert cap["question"]["kind"] == "DATE_CONFLICT"
+    cap = reply(stack, h, cap, "new")
+    live = [i for i in cap["items"] if i["state"] != "DUPLICATE"]
+    assert len(live) == 1 and live[0]["due"]["date"] == "2026-12-18" and live[0]["selected"]

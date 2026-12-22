@@ -7,7 +7,7 @@ a parità di versione.
 EXTRACT_VERSION = "extract@1"
 HINT_VERSION = "hint@1"
 FORMULARY_VERSION = "formulary@1"
-CAPTURE_VERSION = "capture@3"
+CAPTURE_VERSION = "capture@4"
 
 EXTRACT_SYSTEM = """\
 Leggi una comunicazione scolastica (screenshot o PDF) e proponi le consegne che contiene, come bozze.
@@ -66,7 +66,7 @@ Uno studente di 11–19 anni (o un genitore) scrive in italiano, anche in modo c
 punteggiatura o in ordine sparso, ciò che deve fare per scuola. Trasforma il messaggio in operazioni sull'agenda.
 Proponi soltanto: lo studente confermerà tutto con un solo comando. Non scrivi nulla.
 
-Operazioni:
+Operazioni (le cancellazioni non esistono):
 - CREATE: un'attività nuova. kind EXAM per verifiche e interrogazioni (oral true per le interrogazioni orali,
   false per le prove scritte), HOMEWORK per compiti ed esercizi, STUDY per studio o ripasso senza consegna, OTHER
   per il resto. subject è la materia con l'iniziale maiuscola; title descrive l'attività in poche parole e conserva
@@ -78,6 +78,9 @@ Operazioni:
   per venerdì»). target se il riferimento è certo, altrimenti match.
 - MOVE: un impegno già in agenda (status COMMITMENT) cambia data («la prof ha spostato la verifica»). target se il
   riferimento è certo, altrimenti match. Non proporre MOVE per attività nuove.
+- LINK: un allegato contiene pagine di libro o appunti da studiare, non una consegna. Non creare attività: proponi di
+  collegare quelle pagine (pages_from, pages_to stampati sulle pagine) a una verifica dell'«agenda» (target se certa,
+  altrimenti match con la materia). Senza numeri di pagina leggibili, nessuna operazione.
 
 Date: non calcolare mai la data. Descrivi come è espressa in when: WEEKDAY con weekday (0 lunedì … 6 domenica) per
 «mercoledì»; IN_DAYS con days per «oggi» (0), «domani» (1), «dopodomani» (2); DATE con date (anno dedotto da

@@ -78,8 +78,10 @@ KIND_WORD = {"EXAM": "Verifica", "HOMEWORK": "Compito", "STUDY": "Studio", "OTHE
 
 # Motivi che impediscono di salvare una riga come impegno: resta in «Da chiarire» o aspetta una risposta.
 BLOCKING = {"DUE_UNKNOWN", "DUE_MISSING", "SUBJECT_MISSING", "TITLE_MISSING", "KIND_MISSING", "PAST_DATE",
-            "DATE_MISMATCH", "SIMILAR"}
+            "DATE_MISMATCH", "SIMILAR", "DATE_CONFLICT"}
 LATER = "LATER"
+# Azioni su impegni già in agenda: mai selezionate per difetto, si scelgono una per una (ACQ07).
+EXPLICIT = ("MOVE", "LINK")
 MAX_ITEMS = 60
 
 CAPTURE_COLUMNS = ("id, state, revision, reference_at, items, question, notices, outcome, next_item, created_at, "
@@ -188,7 +190,7 @@ def settle(it: dict, questions: list[dict]) -> None:
         it["selected"] = False
         return
     reasons = set(it.get("reasons") or [])
-    if it["action"] != "MOVE":
+    if it["action"] not in EXPLICIT:
         for name, code in (("subject", "SUBJECT_MISSING"), ("kind", "KIND_MISSING"), ("title", "TITLE_MISSING")):
             if it.get(name):
                 reasons.discard(code)
@@ -209,7 +211,7 @@ def settle(it: dict, questions: list[dict]) -> None:
         it["state"] = "NEEDS_CLARIFICATION"
     else:
         it["state"] = "READY"
-    it["selected"] = it["state"] == "READY" and it["action"] != "MOVE"
+    it["selected"] = it["state"] == "READY" and it["action"] not in EXPLICIT
 
 
 def _new_item(dr: Draft, action: str, **fields: Any) -> dict:
@@ -242,7 +244,8 @@ class Context:
 
 def load_context(cur: psycopg.Cursor, today: date) -> Context:
     """Impegni attivi e bozze aperte della famiglia (RLS) dal giorno prima in poi: solo quanto serve alla richiesta."""
-    cur.execute("SELECT id, kind, subject, title, due_kind, due_date, due_time, exercises, version, draft_id "
+    cur.execute("SELECT id, kind, subject, title, due_kind, due_date, due_time, exercises, pages_from, pages_to, "
+                "version, draft_id "
                 "FROM app.commitment WHERE status = 'ACTIVE' AND (due_kind <> 'KNOWN' OR due_date >= %s) "
                 "ORDER BY due_date NULLS LAST, created_at LIMIT 40", (today - timedelta(days=1),))
     commitments = cur.fetchall()
@@ -309,6 +312,16 @@ def reconcile(dr: Draft, ctx: Context, it: dict) -> None:
                                                                                   other['title'], other['due'])}")
             settle(it, dr.questions)
             return
+    # 1b · stessa verifica con due date diverse nella stessa proposta (AT06): si chiede, nessuna data scelta da sola
+    if _known(due) and it.get("kind") == "EXAM":
+        for other in dr.items:
+            if (other is it or other["action"] != "CREATE" or other["state"] == "DUPLICATE"
+                    or not _known(other.get("due")) or other["due"] == due):
+                continue
+            if _same_task(other, it.get("kind"), it.get("subject"), it.get("title"), it.get("exercises")):
+                _date_conflict(dr, it, other["due"], {"rowId": other["id"]},
+                               label(other["kind"], other["subject"], other["title"], None))
+                return
     # 2 · bozze aperte senza data: la nuova riga le completa (AT13) o le ripete
     open_unknown = [d for d in ctx.open_drafts
                     if ((d["fields"] or {}).get("due") or {}).get("kind") in (None, "UNKNOWN")
@@ -329,6 +342,11 @@ def reconcile(dr: Draft, ctx: Context, it: dict) -> None:
         if c["kind"] != it.get("kind") or not _same_subject(c["subject"], it.get("subject")):
             continue
         if _commitment_due(c) != due:
+            # Stessa verifica già in agenda con un'altra data (AT06): mai uno spostamento automatico.
+            if (c["kind"] == "EXAM" and _known(due) and c["due_kind"] == "KNOWN" and not dr.item_for_target(c["id"])
+                    and _same_task(it, c["kind"], c["subject"], c["title"], c["exercises"])):
+                _date_conflict(dr, it, _commitment_due(c), {"commitmentId": str(c["id"])}, _commitment_label(c))
+                return
             continue
         if _same_task(it, c["kind"], c["subject"], c["title"], c["exercises"]):
             it.update(state="DUPLICATE", duplicateOf=f"Già in agenda: {_commitment_label(c)}")
@@ -342,6 +360,27 @@ def reconcile(dr: Draft, ctx: Context, it: dict) -> None:
                     "payload": {"commitment": _commitment_label(c)}})
             settle(it, dr.questions)
             return
+
+
+def _known(due: dict | None) -> bool:
+    return bool(due) and due.get("kind") == "KNOWN"
+
+
+def _date_conflict(dr: Draft, it: dict, other_due: dict, payload: dict, other_label: str) -> None:
+    """Due fonti, due date per la stessa verifica (AT06). La riga resta da chiarire finché lo studente non sceglie."""
+    a = date.fromisoformat(other_due["date"])
+    b = date.fromisoformat(it["due"]["date"])
+    in_agenda = "commitmentId" in payload
+    where = "In agenda" if in_agenda else "Nella proposta"
+    it["reasons"] = sorted(set(it.get("reasons") or []) | {"DATE_CONFLICT"})
+    dr.ask({"itemId": it["id"], "kind": "DATE_CONFLICT",
+            "text": f"{where} «{other_label}» è per {long_date(a)}, qui c'è {long_date(b)}. Qual è la data giusta?",
+            "choices": [{"id": "keep", "label": f"{short_date(a)}{' (già in agenda)' if in_agenda else ''}"},
+                        {"id": "new", "label": short_date(b),
+                         "detail": "propongo lo spostamento" if in_agenda else None},
+                        {"id": "both", "label": "Sono due verifiche diverse"}],
+            "payload": {**payload, "due": it["due"]}})
+    settle(it, dr.questions)
 
 
 def _draft_matches(d: dict, it: dict) -> bool:
@@ -401,6 +440,8 @@ def apply_ops(dr: Draft, ctx: Context, ops: list[CaptureOp], seq: int, sent_at: 
             _complete(dr, ctx, op, seq, sent_at)
         elif op.op is OpKind.MOVE:
             _move(dr, ctx, op, seq, sent_at)
+        elif op.op is OpKind.LINK:
+            _link(dr, ctx, op, seq, sent_at)
 
 
 def _create(dr: Draft, ctx: Context, op: CaptureOp, seq: int, sent_at: datetime) -> dict | None:
@@ -594,6 +635,52 @@ def _move_item(dr: Draft, c: dict, due: dict, reasons: list[str], op: CaptureOp,
     settle(it, dr.questions)
 
 
+def _link(dr: Draft, ctx: Context, op: CaptureOp, seq: int, sent_at: datetime) -> None:
+    """Caso D (CR-001, AT07): pagine di studio in un allegato. Nessuna attività nuova: si propone di collegare le pagine
+    a una verifica già in agenda (prima/dopo, non selezionata). Il file non si conserva: si salvano solo i numeri."""
+    if op.pages_from is None:
+        dr.notices.append("Sembrano materiali di studio, non compiti: non creo attività.")
+        return
+    sel = op.match or Selector()
+    today = local_day(sent_at)
+    exams = [c for c in ctx.commitments if c["kind"] == "EXAM" and c["due_kind"] == "KNOWN" and c["due_date"] >= today]
+    if op.target and ctx.refs.get(op.target, ("", None))[0] == "COMMITMENT":
+        found = [c for c in exams if c["id"] == ctx.refs[op.target][1]]
+    else:
+        subject = sel.subject or op.subject
+        found = [c for c in exams if subject and _same_subject(subject, c["subject"])]
+    found = [c for c in found if not dr.item_for_target(c["id"])]
+    pages = {"from": op.pages_from, "to": op.pages_to or op.pages_from}
+    if len(found) == 1:
+        _link_item(dr, found[0], pages, op, seq)
+    elif len(found) > 1:
+        dr.ask({"itemId": None, "kind": "LINK_TARGET",
+                "text": f"A quale verifica collego le pagine {_pages_text(pages)}?",
+                "choices": [{"id": str(c["id"]), "label": c["title"], "detail": due_label(_commitment_due(c))}
+                            for c in found],
+                "payload": {"pages": pages, "op": op.model_dump(mode="json"), "seq": seq}})
+    else:
+        dr.notices.append(f"Sembrano pagine di studio ({_pages_text(pages)}), non compiti: non creo attività. "
+                          "Non trovo una verifica a cui collegarle.")
+
+
+def _pages_text(p: dict) -> str:
+    return f"{p['from']}" if p["from"] == p["to"] else f"{p['from']}–{p['to']}"
+
+
+def _link_item(dr: Draft, c: dict, pages: dict, op: CaptureOp, seq: int) -> None:
+    before = {"from": c["pages_from"], "to": c["pages_to"] or c["pages_from"]} if c.get("pages_from") else None
+    if before == pages:
+        dr.notices.append(f"Le pagine {_pages_text(pages)} sono già sulla «{_commitment_label(c)}».")
+        return
+    it = _new_item(dr, "LINK", kind=c["kind"], subject=c["subject"], title=c["title"], due=_commitment_due(c),
+                   pages=pages, quote=op.quote, messageSeq=seq, provenance={"pages": "INPUT"},
+                   target={"type": "COMMITMENT", "id": str(c["id"]), "version": c["version"], "kind": c["kind"],
+                           "subject": c["subject"], "title": c["title"], "due": _commitment_due(c), "pages": before})
+    dr.items.append(it)
+    settle(it, dr.questions)
+
+
 # --- domande (ACQ05) --------------------------------------------------------------------------------------------------
 
 
@@ -620,6 +707,32 @@ def answer_question(dr: Draft, ctx: Context, q: dict, choice: str) -> None:
         settle(it, dr.questions)
         if choice != LATER:
             reconcile(dr, ctx, it)
+    elif kind == "DATE_CONFLICT" and it is not None:
+        if choice == "both":
+            it["reasons"] = [r for r in it["reasons"] if r != "DATE_CONFLICT"]
+        elif choice == "keep":
+            other = payload.get("commitmentId") and next(
+                (c for c in ctx.commitments if str(c["id"]) == payload["commitmentId"]), None)
+            where = f"Già in agenda: {_commitment_label(other)}" if other else "Già nella proposta"
+            it.update(state="DUPLICATE", duplicateOf=where)
+        elif choice == "new":
+            if payload.get("commitmentId"):
+                c = next((x for x in ctx.commitments if str(x["id"]) == payload["commitmentId"]), None)
+                dr.items.remove(it)
+                dr.questions[:] = [x for x in dr.questions if x.get("itemId") != it["id"]]
+                if c is None:
+                    dr.notices.append("Quella verifica non è più in agenda.")
+                else:  # diventa uno spostamento esplicito, con prima/dopo, non selezionato
+                    _move_item(dr, c, payload["due"], [], CaptureOp(op=OpKind.MOVE, quote=it.get("quote") or "-"),
+                               it.get("messageSeq") or 1)
+                return
+            row = dr.item(payload.get("rowId", ""))
+            if row is not None:  # vale la nuova data: la riga precedente la prende, questa esce
+                row["due"] = payload["due"]
+                settle(row, dr.questions)
+            it.update(state="DUPLICATE", duplicateOf="Già nella proposta, con la data scelta")
+        if it in dr.items:
+            settle(it, dr.questions)
     elif kind == "SIMILAR" and it is not None:
         if choice == "same":
             it.update(state="DUPLICATE", duplicateOf=f"Già in agenda: {payload.get('commitment', '')}")
@@ -640,6 +753,13 @@ def answer_question(dr: Draft, ctx: Context, q: dict, choice: str) -> None:
             else:
                 _move_item(dr, c, payload["due"], payload["reasons"], CaptureOp.model_validate(payload["op"]),
                            payload["seq"])
+    elif kind == "LINK_TARGET":
+        if choice != LATER:
+            c = next((x for x in ctx.commitments if str(x["id"]) == choice), None)
+            if c is None:
+                dr.notices.append("Quella verifica non è più in agenda.")
+            else:
+                _link_item(dr, c, payload["pages"], CaptureOp.model_validate(payload["op"]), payload["seq"])
     elif kind == "MOVE_CREATE":
         if choice == "create":
             op = CaptureOp.model_validate(payload["op"])
@@ -998,6 +1118,8 @@ def patch_item(cur: psycopg.Cursor, capture_id: UUID, item_id: str, body: Captur
     if it["state"] == "DUPLICATE":
         raise ApiError(422, ErrorCode.VALIDATION_FAILED, "Riga già presente in agenda", fields=["state"])
     sent = body.model_fields_set - {"revision"}
+    if it["action"] == "LINK" and sent:
+        raise ApiError(422, ErrorCode.VALIDATION_FAILED, "Un collegamento si sceglie o si toglie", fields=sorted(sent))
     if it["action"] == "MOVE" and sent - {"due"}:
         raise ApiError(422, ErrorCode.VALIDATION_FAILED, "Di uno spostamento si cambia solo la data",
                        fields=sorted(sent - {"due"}))
@@ -1095,7 +1217,7 @@ def confirm(cur: psycopg.Cursor, household_id: UUID, capture_id: UUID, body: Cap
         if it is None or it["state"] != "READY":
             raise ApiError(422, ErrorCode.VALIDATION_FAILED, "Riga non selezionabile", fields=[item_id])
     ctx = load_context(cur, local_day(datetime.now(ROME)))
-    created = completed = moved = duplicates = deferred = 0
+    created = completed = moved = linked = duplicates = deferred = 0
     commitment_ids: list[UUID] = []
     for it in sorted(items, key=_order):
         if it["id"] in selected:
@@ -1110,6 +1232,10 @@ def confirm(cur: psycopg.Cursor, household_id: UUID, capture_id: UUID, body: Cap
             elif it["action"] == "COMPLETE":
                 commitment_ids.append(_complete_draft(cur, household_id, it))
                 completed += 1
+            elif it["action"] == "LINK":
+                _link_commitment(cur, it)
+                commitment_ids.append(UUID(it["target"]["id"]))
+                linked += 1
             else:
                 _move_commitment(cur, household_id, it)
                 commitment_ids.append(UUID(it["target"]["id"]))
@@ -1119,7 +1245,7 @@ def confirm(cur: psycopg.Cursor, household_id: UUID, capture_id: UUID, body: Cap
         elif it["action"] == "CREATE" and it["state"] in ("NEEDS_CLARIFICATION", "QUESTION"):
             _insert_draft(cur, household_id, capture_id, it, deferred=True)  # resta in «Da chiarire»
             deferred += 1
-    outcome = CaptureOutcome(created=created, completed=completed, moved=moved, duplicates=duplicates,
+    outcome = CaptureOutcome(created=created, completed=completed, moved=moved, linked=linked, duplicates=duplicates,
                              deferred=deferred, commitment_ids=commitment_ids)
     cur.execute("UPDATE ingest.capture SET state = 'APPLIED', outcome = %s, question = '[]', revision = revision + 1, "
                 "applied_at = now(), updated_at = now() WHERE id = %s",
@@ -1167,6 +1293,17 @@ def _complete_draft(cur: psycopg.Cursor, household_id: UUID, it: dict) -> UUID:
                 "updated_at = now() WHERE id = %s", (Jsonb(fields), Jsonb(provenance), draft_id))
     _, c = drafts.confirm(cur, household_id, draft_id, target["version"] + 1)
     return c.id
+
+
+def _link_commitment(cur: psycopg.Cursor, it: dict) -> None:
+    target = it["target"]
+    cid = UUID(target["id"])
+    cur.execute("SELECT status, version FROM app.commitment WHERE id = %s FOR UPDATE", (cid,))
+    c = cur.fetchone()
+    if c is None or c["status"] != "ACTIVE" or c["version"] != target["version"]:
+        raise ApiError(409, ErrorCode.CAPTURE_STALE, "L'impegno è cambiato altrove: rivedi la proposta")
+    cur.execute("UPDATE app.commitment SET pages_from = %s, pages_to = %s, version = version + 1, updated_at = now() "
+                "WHERE id = %s", (it["pages"]["from"], it["pages"]["to"], cid))
 
 
 def _move_commitment(cur: psycopg.Cursor, household_id: UUID, it: dict) -> None:

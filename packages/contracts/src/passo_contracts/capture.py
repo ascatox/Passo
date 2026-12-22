@@ -9,7 +9,8 @@ data scritta, nessuna scadenza, da comunicare) e il core la risolve rispetto all
 Europe/Rome. Così la stessa frase dà lo stesso risultato in replay e dal vivo, qualunque sia il giorno.
 
 Operazioni ammesse: CREATE (nuova attività), CORRECT (correzione di una riga della proposta), COMPLETE (completare
-una bozza in «Da chiarire»), MOVE (spostare un impegno già in agenda). Non esistono cancellazioni: una frase che
+una bozza in «Da chiarire»), MOVE (spostare un impegno già in agenda), LINK (pagine di studio da collegare a una
+verifica già in agenda: nessuna attività nuova, il file non si conserva). Non esistono cancellazioni: una frase che
 chiede di cancellare o una richiesta dentro un documento non diventano mai un'operazione.
 """
 
@@ -92,6 +93,7 @@ class OpKind(StrEnum):
     CORRECT = "CORRECT"
     COMPLETE = "COMPLETE"
     MOVE = "MOVE"
+    LINK = "LINK"
 
 
 class CaptureOp(StrictModel):
@@ -99,8 +101,8 @@ class CaptureOp(StrictModel):
     row: Annotated[str, Field(pattern=r"^p\d{1,3}$")] | None = Field(
         default=None, description="CORRECT: riga della proposta, se il riferimento è certo")
     target: Annotated[str, Field(pattern=r"^e\d{1,3}$")] | None = Field(
-        default=None, description="COMPLETE e MOVE: elemento dell'agenda, se il riferimento è certo")
-    match: Selector | None = Field(default=None, description="CORRECT, COMPLETE, MOVE: come viene indicato")
+        default=None, description="COMPLETE, MOVE e LINK: elemento dell'agenda, se il riferimento è certo")
+    match: Selector | None = Field(default=None, description="CORRECT, COMPLETE, MOVE, LINK: come viene indicato")
     kind: DraftKind | None = None
     oral: bool | None = Field(default=None, description="Interrogazione orale (true) o prova scritta (false)")
     subject: Subject | None = None

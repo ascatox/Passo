@@ -3,7 +3,7 @@ import { api, ApiError } from "../api/client";
 import type { CaptureItem, CaptureView, Commitment, DraftKind, Due, Features } from "../api/types";
 import { shortName } from "../lib/activity";
 import {
-  addedSentence, confirmLabel, deferredNote, detail, headline, isNew, moveRange, outcomeText, reasonText, toClarify, whenLabel,
+  addedSentence, confirmLabel, deferredNote, detail, headline, isChange, isNew, pagesText, moveRange, outcomeText, reasonText, toClarify, whenLabel,
 } from "../lib/capture";
 import {
   attachmentProblem, attachmentSummary, dictationSupported, isRejection, MAX_ATTACHMENTS, prepare, room,
@@ -139,7 +139,12 @@ export function CapturePanel({ userId, onClose, onApplied, onDetailed, onAgenda,
       if (said) setText((t) => (t.trim() ? `${t.trimEnd()} ${said}` : said));
     };
     r.onend = () => { setListening(false); setAnnounce("Dettatura finita."); field.current?.focus(); };
-    r.onerror = () => { setListening(false); setError("La dettatura non è disponibile ora: scrivi o usa il microfono della tastiera."); };
+    r.onerror = (e) => {
+      setListening(false);
+      setError(e?.error === "not-allowed" || e?.error === "service-not-allowed"
+        ? "Il microfono non è permesso: scrivi il testo, oppure consenti il microfono nelle impostazioni del browser."
+        : "La dettatura non è disponibile ora: scrivi o usa il microfono della tastiera.");
+    };
     recognizer.current = r;
     setListening(true);
     setAnnounce("Ti ascolto.");
@@ -586,7 +591,7 @@ function Rows({ view, selected, onToggle, editing, onEdit, onPatch, onRemove, bu
   busy: boolean;
 }) {
   const ready = view.items.filter((i) => i.state === "READY" && isNew(i));
-  const moves = view.items.filter((i) => i.action === "MOVE" && i.state !== "DUPLICATE");
+  const moves = view.items.filter((i) => isChange(i) && i.state !== "DUPLICATE");
   const clarify = view.items.filter(toClarify);
   const dupes = view.items.filter((i) => i.state === "DUPLICATE");
   const many = [ready, moves, clarify, dupes].filter((x) => x.length).length > 1;
@@ -598,10 +603,11 @@ function Rows({ view, selected, onToggle, editing, onEdit, onPatch, onRemove, bu
           : <span className="capture-dot" aria-hidden="true" />}
         <label htmlFor={selectable ? `sel-${it.id}` : undefined} className="capture-what">
           <span className="capture-when">{it.action === "MOVE" ? moveRange(it.target?.due ?? null, it.due) : whenLabel(it.due)}</span>
+          {it.action === "LINK" && <span className="capture-subject">Collega {pagesText(it.pages)} a</span>}
           <span className="capture-subject">{it.subject ?? "Materia da chiarire"}</span>
           <span className="capture-title">{it.title ?? "Attività da chiarire"}{detail(it) && <span className="capture-detail"> · {detail(it)}</span>}</span>
         </label>
-        {it.state !== "DUPLICATE" && (
+        {it.state !== "DUPLICATE" && it.action !== "LINK" && (
           <button type="button" className="link-button" aria-expanded={editing === it.id}
             aria-label={`Correggi ${it.subject ?? ""} ${it.title ?? ""}`.trim()}
             onClick={() => onEdit(editing === it.id ? null : it.id)}>Correggi</button>
@@ -613,6 +619,7 @@ function Rows({ view, selected, onToggle, editing, onEdit, onPatch, onRemove, bu
         )}
       </div>
       {it.action === "COMPLETE" && <p className="hint">Completa un&apos;attività che era in Da chiarire.</p>}
+      {it.action === "LINK" && <p className="hint">Prima: {pagesText(it.target?.pages)} · Dopo: {pagesText(it.pages)}. Nessuna attività nuova; la foto non viene conservata.</p>}
       {it.action === "MOVE" && <p className="hint">Prima: {whenLabel(it.target?.due ?? null)} · Dopo: {whenLabel(it.due)}. Il piano non cambia da solo.</p>}
       {toClarify(it) && it.reasons.length > 0 && <p className="hint">{reasonText(it)}</p>}
       {it.duplicateOf && <p className="hint">{it.duplicateOf}</p>}
