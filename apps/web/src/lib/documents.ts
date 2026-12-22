@@ -11,7 +11,7 @@ export const NOTICE: { title: string; text: string }[] = [
   { title: "Che cosa", text: "Foto del diario, pagine del libro e PDF della scuola che carichi in «Materiali» o alleghi in «Aggiungi»." },
   { title: "Prima di partire", text: "Le foto vengono ridotte e perdono i dati nascosti: posizione, data dello scatto, modello del dispositivo." },
   { title: "A chi vanno", text: "Per leggerle Passo le manda al modello Claude di Anthropic attraverso OpenRouter, solo su server che non conservano i dati (Zero Data Retention). Non servono ad addestrare modelli." },
-  { title: "Dove restano e per quanto", text: "I documenti caricati in «Materiali» restano nell'archivio di Passo (Supabase, Londra) per 30 giorni, poi si cancellano da soli insieme a indizi e note che li citano. Gli allegati di «Aggiungi» non si conservano: resta solo quello che confermi in agenda." },
+  { title: "Dove restano e per quanto", text: "I documenti caricati in «Materiali» restano nell'archivio di Passo (Supabase, Londra, Regno Unito) per 30 giorni, poi si cancellano da soli insieme a indizi e note che li citano. Gli allegati di «Aggiungi» non si conservano: resta solo quello che confermi in agenda." },
   { title: "Puoi cambiare idea", text: "Spegnendo l'interruttore i documenti veri si cancellano subito. «Elimina tutti i miei dati» cancella anche agenda, piani, sessioni e note." },
   { title: "Chi decide", text: "Un adulto della famiglia, con la sua password. Passo registra chi ha acconsentito, quando e a quale versione di questa nota." },
 ];

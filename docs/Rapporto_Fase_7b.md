@@ -43,8 +43,11 @@ Cambia un comportamento esistente: un file fuori dal catalogo, a interruttore sp
   30 giorni.
 - **«Elimina tutti i miei dati» lascia profili e disponibilità** (configurazione, non dati prodotti) e il registro
   del consenso (prova di chi ha deciso cosa, senza contenuti). Cancellare l'account resta manuale, da Supabase.
-- **Supabase è a Londra** (`eu-west-2`), non nell'UE come diceva la proposta: Regno Unito con decisione di
-  adeguatezza. La nota informativa dice «Londra».
+
+## Decisioni prese
+
+- **Supabase resta a Londra** (`eu-west-2`, Regno Unito, fuori dall'UE) per il periodo di prova dell'MVP: deciso da
+  Antonio il 22/12. La proposta diceva «UE»; la nota informativa dice «Londra, Regno Unito».
 
 ## Limiti dichiarati
 
