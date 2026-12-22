@@ -63,7 +63,7 @@ from passo_contracts.hint import (
 )
 
 from . import prompts
-from .budget import BudgetExceeded, Price, SpendCap, estimate_input_tokens
+from .budget import BudgetExceeded, LedgerUnavailable, Price, SpendCap, estimate_input_tokens
 from .replay import AdapterError
 
 log = logging.getLogger("passo.ai.anthropic")
@@ -228,6 +228,9 @@ class AnthropicAdapter:
         except BudgetExceeded:
             log.warning("tetto di spesa raggiunto: chiamata non eseguita")
             raise AdapterError(ErrorCode.BUDGET_EXCEEDED) from None
+        except LedgerUnavailable:
+            log.warning("registro della spesa non raggiungibile: chiamata non eseguita")
+            raise AdapterError(ErrorCode.AI_UNAVAILABLE) from None
         params: dict[str, Any] = {
             "model": op.model, "max_tokens": op.max_tokens, "system": system,
             "messages": [{"role": "user", "content": content}],

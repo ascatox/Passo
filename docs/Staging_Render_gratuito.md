@@ -41,6 +41,12 @@ Finché la preparazione non riesce, nginx risponde ma core, ai e worker restano 
 10 minuti (`PASSO_BOOTSTRAP_RETRY_S`). Così non si tiene attivo il blocco del pooler di Supabase, che scatta dopo
 troppi accessi falliti (`ECIRCUITBREAKER`) e si scioglie da solo dopo qualche minuto senza tentativi.
 
+Se nel log compare `Failed to connect to database: {:error, :econnrefused}`, la password è giusta: è il pooler di
+Supabase che non raggiunge il database. Dalla dashboard di Supabase: progetto non in pausa, poi **Restart project**;
+controllare anche status.supabase.com per manutenzioni del pooler nella regione. Con il database giù, passo-ai parte
+lo stesso e rifiuta le chiamate a pagamento (`AI_UNAVAILABLE`) finché il registro della spesa non risponde: il
+container non cade più in un ciclo di riavvii e torna da solo quando torna il database.
+
 In alternativa dal Mac, come nei passi 1 e 2 di `docs/Staging_Render.md` (con in più `PASSO_AI_DB_PASSWORD`):
 
 ```bash

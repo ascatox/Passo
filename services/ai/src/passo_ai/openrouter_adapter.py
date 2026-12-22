@@ -32,7 +32,7 @@ from passo_contracts.errors import ErrorCode
 from passo_contracts.extraction import Usage
 
 from .anthropic_adapter import AnthropicAdapter, ModelConfig, Operation
-from .budget import PDF_PAGE_TOKENS, BudgetExceeded, Price, SpendCap
+from .budget import PDF_PAGE_TOKENS, BudgetExceeded, LedgerUnavailable, Price, SpendCap
 from .replay import AdapterError
 
 log = logging.getLogger("passo.ai.openrouter")
@@ -118,6 +118,9 @@ class OpenRouterAdapter(AnthropicAdapter):
         except BudgetExceeded:
             log.warning("tetto di spesa raggiunto: chiamata non eseguita")
             raise AdapterError(ErrorCode.BUDGET_EXCEEDED) from None
+        except LedgerUnavailable:
+            log.warning("registro della spesa non raggiungibile: chiamata non eseguita")
+            raise AdapterError(ErrorCode.AI_UNAVAILABLE) from None
         price = self.config.prices[op.model]  # presente: _worst_case_eur l'ha già verificato
         body: dict[str, Any] = {
             "model": op.model,
