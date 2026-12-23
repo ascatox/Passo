@@ -12,6 +12,7 @@ import { flush, newer, record, sessionKey } from "../lib/studySync";
 import { usePinOpen } from "../lib/pinLock";
 import { Announcer } from "./Announcer";
 import { FormularyPanel } from "./FormularyPanel";
+import { LearningPanel } from "./LearningPanel";
 import { PinGate } from "./PinGate";
 import { pagesLabel, PageViewer } from "./SourcesScreen";
 
@@ -78,6 +79,7 @@ export function StudyScreen({ userId, profileId, hasPin = false, start, onStartU
   const [ready, setReady] = useState<SourceView[] | null>(null);
   const [checked, setChecked] = useState(false); // sessione aperta già cercata (cache e, se c'è rete, server)
   const [guided, setGuided] = useState(false); // I4: elenco degli esercizi guidati al posto del libro
+  const [learning, setLearning] = useState(false); // CR-003 I7: «Cosa sto imparando» al posto del lavoro
   const autoStarted = useRef(false);
 
   const steps = useMemo(() => exercise?.steps.map((s) => s.id) ?? [], [exercise]);
@@ -277,19 +279,21 @@ export function StudyScreen({ userId, profileId, hasPin = false, start, onStartU
       ? { planId: session.planId, blockSeq: session.blockSeq, localTime: nowHHMM() } : null;
   const planLabel = start?.label ?? (session?.book ? session.blockLabel : null);
 
-  /** ex nullo: percorso sul libro dal blocco del piano (I4). Altrimenti l'esercizio guidato scelto. */
-  async function begin(ex: ExerciseSummary | null) {
+  /** ex nullo: percorso sul libro dal blocco del piano (I4). Altrimenti l'esercizio guidato scelto. fromGoal:
+   *  esercizio dell'obiettivo (I7), fuori dal piano: non fa avanzare nessun compito. */
+  async function begin(ex: ExerciseSummary | null, fromGoal = false) {
     if (busy) return;
     setBusy(true);
     setMessage(null);
     try {
-      const body = { profileId, ...(ex ? { exerciseId: ex.id } : {}), ...(planCtx ?? {}) };
+      const body = { profileId, ...(ex ? { exerciseId: ex.id } : {}), ...((!fromGoal && planCtx) || {}) };
       const s = await api<SessionView>("/v1/sessions", { method: "POST", idempotencyKey: newKey(), body });
       if (ex && !(await store.get<Exercise>(exKey(ex.id)))) {
         await store.set(exKey(ex.id), await api<Exercise>(`/v1/study/exercises/${ex.id}`));
       }
       onStartUsed();
       setGuided(false);
+      setLearning(false);
       await adopt(s);
       setAnnounce(`Iniziato: ${ex?.title ?? s.book?.title ?? "attività"}. Passaggio 1.`);
       focusNext.current = "step-title";
@@ -331,6 +335,12 @@ export function StudyScreen({ userId, profileId, hasPin = false, start, onStartU
       )}
       {message && <p className="notice" role="alert">{message}</p>}
 
+      <LearningPanel profileId={profileId} open={learning} ready={checked && !busy}
+        current={local && local.state !== "COMPLETED" && exercise ? { exerciseId: exercise.id, title: exercise.title } : null}
+        onOpen={setLearning} onAnnounce={setAnnounce} onStart={(ex) => void begin(ex, true)} />
+
+      {/* Nascosto e non smontato: una nota o una domanda a metà non si perde guardando le competenze. */}
+      <div hidden={learning}>
       {start && !session && !message && <p className="hint" role="status">Apro il lavoro del blocco «{start.label}»…</p>}
       {((!session && !start) || guided || (!session && !!message)) && (
         <section aria-labelledby="choose-title">
@@ -425,6 +435,7 @@ export function StudyScreen({ userId, profileId, hasPin = false, start, onStartU
           )}
         </>
       )}
+      </div>
     </main>
   );
 }

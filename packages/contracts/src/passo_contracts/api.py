@@ -700,6 +700,49 @@ class Exercise(ApiModel):
     reviewed: bool = Field(description="Rivisto da un tutor. Falso finché la revisione non c'è")
 
 
+class SkillStatus(StrEnum):
+    """Solo fatti, nessuna stima (CR-003 I7): gli esiti arrivano con i tentativi (I8)."""
+
+    TO_TRY = "TO_TRY"  # Da provare
+    OPENED = "OPENED"  # l'esercizio collegato è già stato aperto; nessun giudizio su com'è andata
+
+
+class SkillRef(ApiModel):
+    id: str
+    title: str
+
+
+class Skill(ApiModel):
+    id: str = Field(description="Stabile: non cambia se cambiano titolo o descrizione")
+    version: int
+    subject: str
+    title: str
+    description: str
+    prerequisites: list[SkillRef]
+    exercise: ExerciseSummary | None = Field(description="Esercizio che allena questa abilità. Nullo: non c'è ancora, "
+                                                         "quindi non si può scegliere come obiettivo")
+    reviewed: bool = Field(description="Rivisto da un tutor. Falso: contenuto sperimentale")
+    status: SkillStatus
+
+
+class LearningGoal(ApiModel):
+    skill_id: str
+    chosen_at: datetime
+
+
+class LearningGoalPut(ApiModel):
+    skill_id: Annotated[str, Field(min_length=1, max_length=40)]
+
+
+class LearningView(ApiModel):
+    """«Cosa sto imparando»: abilità del catalogo e obiettivo scelto dallo studente."""
+
+    profile_id: UUID
+    catalog_version: str
+    skills: list[Skill]
+    goal: LearningGoal | None
+
+
 class AiHelpStatus(StrEnum):
     OK = "OK"  # indizio con almeno una citazione verificata
     NO_SOURCE = "NO_SOURCE"  # nessun estratto pertinente: nessuna chiamata al modello

@@ -1,0 +1,50 @@
+{
+ "version": "2026-12-23.1",
+ "skills": [
+  {
+   "id": "fis-riconoscere-risultante",
+   "version": 1,
+   "subject": "Fisica",
+   "title": "Riconoscere la forza risultante",
+   "description": "Capire quale forza resta quando più forze agiscono sullo stesso corpo.",
+   "prerequisites": [],
+   "exerciseId": null
+  },
+  {
+   "id": "fis-controllare-unita",
+   "version": 1,
+   "subject": "Fisica",
+   "title": "Controllare le unità di misura",
+   "description": "Verificare che dati e risultato abbiano le unità giuste.",
+   "prerequisites": [],
+   "exerciseId": null
+  },
+  {
+   "id": "fis-ricavare-accelerazione",
+   "version": 1,
+   "subject": "Fisica",
+   "title": "Ricavare l'accelerazione",
+   "description": "Conosci la forza risultante e la massa: trovi di quanto accelera il corpo.",
+   "prerequisites": ["fis-riconoscere-risultante", "fis-controllare-unita"],
+   "exerciseId": "fis-newton-01"
+  },
+  {
+   "id": "fis-ricavare-massa",
+   "version": 1,
+   "subject": "Fisica",
+   "title": "Ricavare la massa",
+   "description": "Conosci la forza risultante e l'accelerazione: trovi la massa del corpo.",
+   "prerequisites": ["fis-riconoscere-risultante", "fis-controllare-unita"],
+   "exerciseId": "fis-newton-03"
+  },
+  {
+   "id": "fis-calcolare-forza",
+   "version": 1,
+   "subject": "Fisica",
+   "title": "Calcolare la forza",
+   "description": "Conosci la massa e l'accelerazione: trovi la forza risultante che agisce sul corpo.",
+   "prerequisites": ["fis-controllare-unita"],
+   "exerciseId": "fis-newton-02"
+  }
+ ]
+}

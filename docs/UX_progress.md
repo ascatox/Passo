@@ -13,6 +13,8 @@ iterazione aggiunge qui prove, limiti e la prossima.
 | I4 · Inizia apre il lavoro giusto | consegnata (21/12) | sezione I4 qui sotto |
 | I5 · Se salto un compito so come recuperarlo | consegnata (21/12) | sezione I5 qui sotto |
 | I6 · Acquisizione da fonti diverse (CR-001, seconda consegna) | consegnata (21/12) | sezione I6 qui sotto |
+| I7 · Profilo e competenze (CR-003, prima consegna) | consegnata (23/12) | sezione I7 qui sotto e [Rapporto_CR-003_I7.md](Rapporto_CR-003_I7.md) |
+| I8–I15 · Tutor adattivo (CR-003) | da fare, una per volta | — |
 
 ## CR-001 · prima consegna (21/12/2026)
 
@@ -391,3 +393,30 @@ lette dal modello: la qualità su foto reali non è stata misurata (nessuna chia
 
 Piano UX I1–I6 completato.
 
+## I7 · Profilo e competenze (23/12/2026)
+
+Prima iterazione della CR-003 (tutor personale e apprendimento adattivo, I7–I15). Dettagli, demo, esiti e ripristino nel
+[rapporto](Rapporto_CR-003_I7.md).
+
+**Problema.** Studio elencava gli esercizi per titolo: nessun legame con ciò che lo studente vuole imparare e nessuna
+scelta che restasse salvata.
+
+**Cosa cambia.**
+- In Studio «Cosa sto imparando», chiuso all'inizio: tre competenze di Fisica (ricavare l'accelerazione, ricavare la
+  massa, calcolare la forza) con descrizione, prerequisiti ed esercizio collegato, tutte marcate «Sperimentale».
+- Lo studente sceglie un obiettivo, che resta salvato sul server e compare in Studio; «Inizia» apre l'esercizio esatto,
+  fuori dal piano. Con un altro lavoro aperto, l'obiettivo rimanda a quello.
+- Nessun punteggio: «Da provare», oppure «Esercizio già aperto» quando l'esercizio è stato aperto.
+- Il percorso sul libro di I4 non cambia: un compito non viene mai associato a una competenza.
+
+**Prove.**
+
+| Prova | Esito | Evidenza |
+|---|---|---|
+| AL01 scelta, ricarica, esercizio esatto; nessuna soluzione nella risposta | superato | `tests/integration/test_learning.py`, `e2e/cr003-i7-competenze.spec.ts` |
+| AL02 isolamento via API e RLS; il cambio di account ripulisce la vista | superato | stessi file, `test_ti.py` |
+| AL03 compito di Fisica sul libro; migrazione, ripristino e nuova migrazione su dati preesistenti | superato | stessi file |
+
+**Limiti.** Safari su iPad e lettore di schermo non eseguiti. Contenuti non rivisti da un tutor.
+
+Prossima iterazione: **I8** (tentativi, aiuti e strumenti).

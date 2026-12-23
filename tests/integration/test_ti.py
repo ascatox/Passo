@@ -58,6 +58,9 @@ def build_household(stack: Stack, actor: str) -> dict[str, str]:
     formula = stack.api.post(f"/v1/sessions/{session['id']}/formulary", headers=h,
                              json={"requestId": str(uuid.uuid4())}).json()
     assert formula["entries"], formula
+    # CR-003 I7: obiettivo scelto.
+    goal = stack.api.put(f"/v1/profiles/{pid}/learning/goal", headers=h, json={"skillId": "fis-ricavare-accelerazione"})
+    assert goal.status_code == 200, goal.text
     # CR-001: una proposta aperta (replay) e un messaggio con il canarino, non interpretato (TI08).
     cap = stack.api.post("/v1/captures", headers=h, json={
         "text": "Domani ho matematica esercizi 315, 321 e 326 pagina 801, mercoledì verifica di fisica sulla "
@@ -97,7 +100,8 @@ def snapshot(stack: Stack) -> list:
                   (SELECT json_agg(t ORDER BY t.id) FROM (SELECT id, status, version FROM app.formulary_entry) t),
                   (SELECT count(*) FROM app.formulary),
                   (SELECT json_agg(t ORDER BY t.id) FROM (SELECT id, state, revision, items FROM ingest.capture) t),
-                  (SELECT count(*) FROM ingest.capture_message)"""
+                  (SELECT count(*) FROM ingest.capture_message),
+                  (SELECT json_agg(t ORDER BY t.profile_id) FROM app.learning_goal t)"""
     return list(owner_query(stack.owner_dsn, q)[0])
 
 
@@ -138,6 +142,10 @@ CALLS: list[tuple[str, str, dict | None, dict[str, str]]] = [
     ("POST", "/v1/plans/{plan_id}/accept", None, {}),
     ("POST", "/v1/plans/{plan_id}/reject", None, {}),
     ("PATCH", "/v1/plans/{plan_id}/blocks/{seq}", {"state": "SKIPPED"}, {"If-Match": "1"}),
+    # CR-003 I7 (AL02): competenze e obiettivo del profilo.
+    ("GET", "/v1/profiles/{profile_id}/learning", None, {}),
+    ("PUT", "/v1/profiles/{profile_id}/learning/goal", {"skillId": "fis-ricavare-massa"}, {}),
+    ("DELETE", "/v1/profiles/{profile_id}/learning/goal", None, {}),
     ("GET", "/v1/profiles/{profile_id}/sessions", None, {}),
     ("GET", "/v1/sessions/{session_id}", None, {}),
     ("POST", "/v1/sessions/{session_id}/events",
