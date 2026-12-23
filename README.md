@@ -6,184 +6,194 @@
 
 <p align="center">
   <strong>Da dove comincio? E se mi fermo, da dove riparto?</strong><br>
-  Un assistente per organizzare i compiti e studiare un passo alla volta, dagli 11 ai 19 anni.
+  L’assistente che aiuta ragazze e ragazzi dagli 11 ai 19 anni a organizzare i compiti e a studiare un passo alla volta.
 </p>
 
 <p align="center">
-  <a href="#prova-passo-in-locale">Avvio rapido</a> ·
-  <a href="#aggiungere-i-propri-compiti">Aggiungere i compiti</a> ·
-  <a href="#la-prima-prova-con-gli-esempi-demo">Demo guidata</a> ·
-  <a href="#architettura">Architettura</a> ·
-  <a href="#documentazione">Documentazione</a>
+  <a href="#come-funziona">Come funziona</a> ·
+  <a href="#per-chi-è">Per chi è</a> ·
+  <a href="#privacy-e-controllo">Privacy</a> ·
+  <a href="#a-che-punto-siamo">A che punto siamo</a> ·
+  <a href="#dove-vogliamo-arrivare">Dove vogliamo arrivare</a> ·
+  <a href="#domande-frequenti">Domande</a>
 </p>
 
-## Un pomeriggio con Passo
+![La schermata Oggi: una sola attività da iniziare, Matematica, e sotto il piano del pomeriggio con pause e orari](docs/immagini/oggi.png)
 
-Sul registro c’è una verifica di fisica per il 15 dicembre. Nella stessa comunicazione ci sono anche gli esercizi 31 e 32. Per quando? Il docente deve ancora dirlo.
+> **Passo è un prototipo funzionante, accessibile solo su invito.** Non è ancora un servizio aperto al pubblico.
+> Più sotto trovi [che cosa funziona oggi e che cosa manca](#a-che-punto-siamo). Nomi e compiti nelle immagini sono
+> inventati.
 
-Passo separa le due consegne e mostra allo studente cosa può già confermare.
+## Il problema
 
-| Materia | Attività | Scadenza | Cosa fare |
-| --- | --- | --- | --- |
-| Fisica | Verifica sulla dinamica · pp. 125–148 | 15 dicembre | Conferma in agenda |
-| Fisica | Esercizi 31 e 32 | Da comunicare | Lascia in bozza |
+Un pomeriggio di compiti comincia spesso prima dei compiti. Bisogna ricostruire che cosa c’è da fare tra registro,
+diario e messaggi, decidere da dove partire, ritrovare le pagine giuste. Poi basta un esercizio che non riesce, o un
+allenamento che finisce tardi, e il programma salta.
 
-La data della verifica resta associata solo alla verifica. Lo studente può confrontare le bozze con l’originale, correggerle e decidere cosa entra in agenda.
+Per chi fa fatica con l’attenzione, l’organizzazione o la lettura, questi passaggi possono pesare più dello studio.
+Di solito li copre un genitore: raccoglie, prepara, ricorda, fa ripartire.
 
-**E quando cambia il programma?** Se l’allenamento finisce tardi, lo studente può vedere come cambierebbe il piano prima di accettarlo. Se interrompe un esercizio guidato, può riprenderlo dal passaggio raggiunto.
-
-> **Stato del progetto** · Prototipo in sviluppo. La demo locale usa solo dati sintetici e risposte AI preregistrate (*replay*). Si può provare senza chiavi API, servizi cloud o chiamate a pagamento. Usa esclusivamente i materiali di prova.
+**Passo vuole alleggerire questo lavoro e lasciare le decisioni allo studente.**
 
 ## Come funziona
 
-| Vista | Domanda dello studente | Cosa offre Passo |
-| --- | --- | --- |
-| **Agenda** | «Quale data è giusta?» | Confronto tra fonti, segnalazione dei conflitti e conferma delle attività. |
-| **Oggi** | «Cosa riesco a fare prima di uscire?» | Un piano modificabile con blocchi di lavoro, pause e impegni fissi. |
-| **Studio** | «Mi sono bloccato. Come vado avanti?» | Esercizi a passaggi, indizi, formulario e ripresa della sessione anche senza rete per i contenuti già disponibili. |
-| **Materiali** | «Dove lo trovo negli appunti?» | Indizi con riferimento alla fonte. Se manca un riscontro, Passo lo segnala. |
+### 1. Scrivi che cosa c’è da fare
 
-## Prova Passo in locale
+«Domani ho matematica esercizi 315, 321 e 326, mercoledì verifica di fisica e venerdì interrogazione di storia.»
+Passo trasforma la frase in tre attività con materia e data. Tu controlli, correggi e confermi: **senza la tua
+conferma, niente entra in agenda.**
 
-Servono Git, Docker con Compose v2 e Make. Dalla radice di un clone esistente puoi partire da `make up`.
+Puoi anche allegare una foto del diario, uno screenshot del registro o un PDF, oppure inserire tutto a mano. Se una
+data non è ancora stata comunicata, Passo la lascia «da comunicare» e non la inventa.
+
+![Il pannello Aggiungi: tre attività riconosciute da una frase, con Correggi, Togli e un pulsante di conferma](docs/immagini/aggiungi.png)
+
+### 2. Parti da una cosa sola
+
+La schermata **Oggi** mette in evidenza la prossima attività e un pulsante, **Inizia**. Sotto c’è il piano del
+pomeriggio, costruito sul tempo che hai, sulle scadenze e sugli impegni fissi, con le pause già comprese. Per una
+verifica, il ripasso viene distribuito nei giorni precedenti.
+
+### 3. Se qualcosa cambia, il piano si adatta
+
+Hai finito tardi o hai saltato un compito? Passo mostra che cosa cambierebbe e aspetta la tua risposta. L’allenamento
+resta al suo posto e ciò che non ci sta più viene detto chiaramente.
+
+![La proposta dopo un ritardo: l’elenco di che cosa cambia, il nuovo piano e i pulsanti Accetta le modifiche e Rifiuta](docs/immagini/ritardo.png)
+
+### 4. Quando ti blocchi, scegli tu l’aiuto
+
+Gli esercizi guidati sono divisi in passaggi brevi. Con **Mi sono bloccato** puoi chiedere una spiegazione con altre
+parole, un indizio, la formula o un esempio diverso, oppure segnarti una domanda per una persona. Gli aiuti fanno
+ragionare sul passaggio e **non danno il risultato dell’esercizio**.
+
+Se hai scelto un tuo materiale, l’indizio cita la frase e la pagina da cui viene, e puoi aprirla. Se nel materiale
+non c’è niente di utile, Passo lo dice.
+
+![Un passaggio dell’esercizio di fisica con un indizio che cita la frase e la pagina del materiale](docs/immagini/indizio.png)
+
+### 5. Fermati e riparti dallo stesso punto
+
+Metti in pausa e, quando torni, ritrovi il passaggio e l’aiuto che avevi aperto. Una sessione già aperta si può
+continuare anche senza rete.
+
+A fine esercizio puoi preparare un riepilogo per la famiglia o per il tutor. Scegli tu le voci e lo mostri dal tuo
+schermo: Passo non invia nulla.
+
+<p align="center">
+  <img src="docs/immagini/pausa.png" width="66%" alt="Una sessione in pausa: Passo indica da quale passaggio si riprenderà">
+  &nbsp;
+  <img src="docs/immagini/telefono.png" width="24%" alt="La schermata Oggi sul telefono, con la barra delle sezioni in basso">
+</p>
+
+## Per chi è
+
+| | Che cosa trova in Passo |
+| --- | --- |
+| **Studenti** | Un punto da cui partire, un piano che possono cambiare e aiuti da chiedere quando servono. |
+| **Famiglie** | Meno lavoro per raccogliere consegne e far ripartire lo studio. Vedono ciò che lo studente decide di mostrare. |
+| **Tutor** | Domande precise da cui cominciare, se lo studente sceglie di condividerle. Non c’è ancora un accesso dedicato. |
+
+Passo nasce per l’iPad e si usa dal browser, anche sul telefono. Si possono regolare la grandezza del testo, la durata
+di blocchi e pause, il timer e il tema chiaro o scuro.
+
+**Che cosa Passo non fa.** Non fa diagnosi, non dà voti né punteggi di attenzione e non sostituisce insegnanti, tutor
+o specialisti. Non chiede le credenziali del registro elettronico.
+
+## Privacy e controllo
+
+Passo è pensato per minorenni, quindi le regole sui dati fanno parte del prodotto.
+
+- **Foto e PDF veri sono disattivati finché un adulto non acconsente**, con la propria password e dopo aver letto
+  un’informativa.
+- **I documenti hanno una scadenza.** Quelli caricati in «Materiali» si cancellano dopo 30 giorni, o subito se
+  l’adulto ritira il consenso. Gli allegati usati per aggiungere i compiti non vengono conservati.
+- **Le foto perdono i dati nascosti**, come la posizione e la data dello scatto, prima di essere conservate o inviate.
+  I PDF invece conservano i propri, per esempio il nome dell’autore.
+- **L’AI riceve ciò che le serve per rispondere.** Quando è attiva, testi, foto e PDF passano da un fornitore esterno,
+  su server che dichiarano di non conservarli e di non usarli per addestrare modelli. Vale anche per le frasi scritte
+  in «Aggiungi».
+- **Ogni famiglia vede solo i propri dati.** Un PIN facoltativo copre note private e domande sull’iPad condiviso.
+- **Si può cancellare tutto** dal Profilo: agenda, piani, sessioni, note e materiali. Restano l’account, le
+  impostazioni e il registro dei consensi.
+
+Durante la prova i dati sono conservati a Londra, nel Regno Unito. Prima di aprire Passo ad altre famiglie servirà una
+valutazione specifica sulla protezione dei dati dei minori.
+
+## A che punto siamo
+
+*Aggiornato al 23 dicembre 2026.*
+
+| Funziona oggi | Limite da conoscere |
+| --- | --- |
+| Agenda e piano per **qualsiasi materia** | Gli esercizi guidati sono 10, tutti di **fisica**, e attendono la revisione di un tutor. |
+| Compiti da una frase, da foto e PDF, o a mano | Il testo è stato provato con l’AI reale su frasi inventate. La lettura di foto e PDF in «Aggiungi» finora è stata provata solo con risposte simulate. |
+| Indizi e formulario dal proprio materiale, con la fonte | Servono PDF con testo. Le **foto** caricate in «Materiali» si conservano ma non producono ancora indizi. Il formulario non è ancora stato provato con l’AI reale. |
+| Pausa e ripresa, anche senza rete | Senza rete non si possono preparare nuovi piani. |
+| Consenso, scadenza dei documenti, PIN e cancellazione | L’accesso è solo su invito. |
+| Uso da tastiera, testo ingrandito e contrasto controllati con test automatici | Manca una verifica completa su iPad reale con VoiceOver. |
+
+**Che cosa abbiamo misurato.** Su 20 documenti di prova inventati, il modello scelto ha ricostruito correttamente 25
+consegne su 26: nell’ultima ha tralasciato un esercizio. Non ha aggiunto dati inesistenti. Su 12 frasi scritte in modo
+informale ne ha interpretate 11 come previsto. Sono prove piccole e in laboratorio: **non dimostrano ancora che Passo
+faccia risparmiare tempo o aiuti a studiare meglio.** ([Dettagli delle misure](docs/Rapporto_Fase_6b.md))
+
+## Dove vogliamo arrivare
+
+**Adesso: verificare che serva davvero.** Il prossimo passo è usare Passo per due settimane con compiti veri, in
+una famiglia. Vogliamo rispondere a due domande:
+
+1. Aggiungere i compiti con Passo richiede meno tempo che trascriverli, contando anche il controllo?
+2. Dopo una pausa o un blocco, lo studente riparte con meno aiuto da parte di un adulto e senza più fatica?
+
+In parallelo servono la revisione degli esercizi di fisica da parte di un tutor e la prova completa su iPad.
+
+**Poi, se le risposte sono buone.** Queste sono direzioni possibili, non promesse né date:
+
+- leggere il testo delle foto, per ricavare indizi anche dalle pagine del libro fotografate;
+- esercizi guidati in altre materie, rivisti da chi le insegna;
+- accessi separati per famiglie e tutor, sempre con lo studente che decide che cosa condividere;
+- collegamenti autorizzati con registri elettronici e piattaforme scolastiche.
+
+## Domande frequenti
+
+**Passo fa i compiti al posto mio?**
+No. Organizza, divide in passaggi e dà indizi. Nei passaggi guidati il risultato non viene mostrato.
+
+**Funziona solo con la fisica?**
+No. Agenda e piano valgono per tutte le materie. Per le altre, **Inizia** ti porta alle pagine e agli esercizi che hai
+indicato. Fisica è l’unica con esercizi guidati.
+
+**Posso usarlo senza AI?**
+Sì. Puoi inserire i compiti a mano, usare il piano e seguire gli esercizi con gli aiuti preparati da noi.
+
+**L’AI può sbagliare?**
+Sì. Per questo Passo ti fa controllare ogni attività prima di salvarla e mostra la fonte degli indizi. Il piano segue
+regole fisse, non è scritto dall’AI.
+
+**Un genitore può vedere tutto?**
+Non c’è un accesso a distanza per i genitori. Chi conosce la password della famiglia può però entrare nell’app: il PIN
+copre note private e domande, non agenda e piano.
+
+**Quanto costa? Posso provarlo?**
+Non c’è ancora un prezzo e per ora l’accesso è solo su invito. Chi sa usare Docker può provare la
+[demo sul proprio computer](#per-chi-sviluppa), con dati inventati.
+
+## Per chi sviluppa
+
+Con Git, Docker con Compose v2 e Make:
 
 ```bash
-git clone https://github.com/ascatox/Passo.git
-cd Passo
+git clone https://github.com/ascatox/passo.git
+cd passo
 make up
 make migrate
 make seed
 ```
 
-Apri [localhost:5173](http://localhost:5173) e accedi con **`profilo-a@passo.test`** e password **`passo-locale-2026`**.
+Apri [localhost:5173](http://localhost:5173) e accedi con l’account di prova `profilo-a@passo.test`, password
+`passo-locale-2026`. La demo usa dati sintetici e risposte AI preregistrate: non servono chiavi né servizi a pagamento.
 
-### Aggiungere i propri compiti
-
-Apri **+ Aggiungi** e scegli **Inserisci manualmente**: materia, tipo (compito, verifica scritta, interrogazione,
-studio, progetto o ricerca, altro), cosa fare e quando (Domani, Dopodomani, una data, *Data da comunicare* o *Senza
-scadenza*). Pagine, esercizi, argomento, durata stimata e note sono in **Altri dettagli**. L'attività entra subito in
-**Agenda**, dove si modifica, si duplica o si elimina, e nel piano di **Oggi**. Non servono AI né esempi.
-Una verifica genera il ripasso nei giorni prima (un blocco al giorno, due l'ultimo, oppure la durata stimata divisa
-sui giorni che restano). Se inserisci due volte la stessa attività, Passo chiede prima di aggiungerla di nuovo.
-
-### Scrivere i compiti in una frase (fornitore AI reale)
-
-Con un fornitore configurato, **Organizza i compiti** interpreta il testo libero (anche copiato dal registro o da
-WhatsApp, con abbreviazioni e refusi), mostra il riepilogo «Ho trovato N attività» e salva solo dopo **Conferma e
-aggiungi N attività**. Il modello non scrive mai in Agenda da solo: propone, il core risolve le date in Europe/Rome e
-lo studente conferma. Senza fornitore il pannello apre direttamente l'inserimento manuale.
-
-Il fornitore si accende **solo sul servizio ai**, con variabili lato server (mai nel browser):
-
-| Variabile | Valore |
-| --- | --- |
-| `PASSO_AI_MODE` | `LIVE` |
-| `PASSO_AI_PROVIDER` | `anthropic` (con `ANTHROPIC_API_KEY`) oppure `openrouter` (con `OPENROUTER_API_KEY`) |
-| `PASSO_AI_MODEL` | facoltativo, altrimenti il modello dell'operazione `capture` in `services/ai/src/passo_ai/models.json` |
-| `PASSO_AI_BUDGET_EUR` | tetto mensile di spesa; oltre il tetto non parte nessuna chiamata |
-| `PASSO_AI_SPEND_LEDGER` o `PASSO_AI_SPEND_DATABASE_URL` | dove registrare la spesa |
-| `PASSO_AI_CAPTURE_LIVE` | `1` per abilitare l'interpretazione del testo libero |
-
-Con il fornitore attivo il pannello offre anche **Allega foto o PDF** (diario, lavagna, screenshot del registro,
-circolari; fotocamera o file dell'iPad; al massimo 6 per messaggio, PDF fino a 10 pagine e 5 MB) e accetta immagini
-incollate. Le foto si riducono nel browser e perdono i metadati (posizione compresa). Il core controlla ogni file dal
-contenuto: uno illeggibile viene segnalato senza perdere gli altri. I file vanno al fornitore e **non vengono
-conservati**: si salvano solo tipo ed esito. Dove il browser la offre c'è anche **Detta** (servizio vocale del
-browser; mai nella demo).
-
-Sul core `PASSO_DEMO=0` toglie gli esempi dal pannello. Il pannello avvisa che il testo va a un servizio esterno.
-Le richieste identiche entro 10 minuti non vengono ripetute. Nei log non finiscono né testi né credenziali.
-**Prima di inviare testi reali di minori vanno riviste le misure di tutela.**
-
-Per misurare il fornitore su 12 frasi sintetiche nuove (non presenti nel replay): `make eval-capture` controlla che il
-replay non le conosca; `PASSO_AI_CAPTURE_LIVE=1 make eval-capture-live` le invia davvero al fornitore (**a pagamento**,
-rapporto in `var/eval/`).
-
-### La prima prova con gli esempi (demo)
-
-Nella demo (`PASSO_DEMO=1`, attiva da sola in locale) il pannello mostra anche **Demo: esempi** con le frasi e l'import
-guidato dagli esempi sintetici. Fuori dalla demo questi esempi non compaiono.
-
-1. Apri **Aggiungi**, poi **Demo: esempi** › **Esempi guidati da foto**, scegli **Assistita** e apri **Esempio A**.
-2. Confronta le due bozze con l’originale. Correggi il titolo della verifica in *Dinamica da ripassare*.
-3. Conferma solo la verifica e lascia gli esercizi da chiarire. Termina la prova e apri **Agenda**.
-4. Importa di nuovo lo stesso esempio. Controlla che il titolo corretto sia rimasto e che la verifica compaia una volta sola.
-
-Per provare un conflitto, apri **Esempio A bis**. La stessa verifica compare con una data diversa. Per fermare i servizi conservando i dati locali, esegui `make down`.
-
-<details>
-<summary>Account di prova, catalogo e avvio dei servizi</summary>
-
-`make seed` è ripetibile. Crea due famiglie separate su Supabase Auth locale. Gli account usano il dominio riservato `passo.test` e la stessa password di prova. Per cambiarla imposta `PASSO_DEMO_PASSWORD` in `.env` e ripeti `make seed`. Le registrazioni sono disattivate.
-
-| Account locale | Famiglia | Profilo |
-| --- | --- | --- |
-| `profilo-a@passo.test` | Famiglia di prova 1 · `fam-1` | Profilo A |
-| `profilo-b@passo.test` | Famiglia di prova 2 · `fam-2` | Profilo B |
-
-Il catalogo contiene Esempio A (`case_7f3a`), A bis (`case_9d4e`, conflitto T09) e B (`case_c21b`, utile per la prova manuale).
-
-Prima di `make migrate` i servizi possono essere avviati, ma `/readyz` del core risponde 503 e il worker attende lo schema. Controlla lo stato con `make ps` e i log con `make logs`.
-
-</details>
-
-## Architettura
-
-**Il piano e la progressione dello studio seguono regole deterministiche.** L’AI interviene nell’estrazione delle consegne e nella produzione di indizi. Questo permette di verificare separatamente il comportamento del planner e la qualità delle risposte del modello.
-
-| Componente | Responsabilità |
-| --- | --- |
-| [Web](apps/web/) | React, TypeScript e Vite. IndexedDB e service worker nella build per la ripresa offline. |
-| [Core](services/core/) | FastAPI. Agenda, profili, planner, sessioni, eventi idempotenti e ricerca testuale PostgreSQL sulle fonti. API pubblica `/v1` sulla porta 8000 e API interna per il worker sulla 8001. |
-| [Worker](services/worker/) | Elabora i job dalla coda pgmq e gestisce i tentativi successivi senza accedere alle tabelle delle famiglie. |
-| [AI](services/ai/) | Servizio FastAPI privato per estrazione, indizi e simulazione dei guasti. |
-| [Contratti](packages/contracts/) | Modelli Pydantic, codici di errore e snapshot degli schemi. |
-| [Database](db/) | PostgreSQL, migrazioni Alembic, dati iniziali e reset. |
-| [Dati sintetici](synthetic/) | Documenti, trascrizioni, risposte registrate e risultati attesi per le valutazioni. |
-
-**Isolamento tra famiglie.** Il core verifica il token di Supabase Auth e controlla a ogni richiesta a quale famiglia appartiene l’utente. La famiglia viene ricavata sul server. Una revoca ha effetto dalla richiesta successiva.
-
-## Test e valutazione
-
-Per i controlli di sviluppo servono anche [uv](https://docs.astral.sh/uv/) e Node.js 22. Per le prove end-to-end avvia prima lo stack con migrazioni e dati di prova.
-
-| Comando | Verifica |
-| --- | --- |
-| `make check` | Ruff, snapshot dei contratti e tipi TypeScript |
-| `make test` | Test Python, [integrazione](tests/integration/) su database effimero `passo_test` e test unitari web |
-| `make e2e` | Percorsi utente con Playwright |
-| `make eval` | Estrazione e indizi su 20 casi sintetici in replay. Rapporti in `var/eval/` |
-
-Il replay rende ripetibili le prove. Per misurare l’accuratezza di un modello reale segui la [procedura di valutazione con limite di spesa](docs/Valutazione_modello.md). I test di login reale vengono saltati con avviso se Supabase Auth locale non risponde su `127.0.0.1:9999`.
-
-<details>
-<summary>Prove su iPad, simulazione dei guasti e manutenzione</summary>
-
-| Comando | Effetto |
-| --- | --- |
-| `make ipad` | Avvia l’interfaccia in HTTPS sulla rete locale per Safari su iPad. |
-| `make ipad-offline` | Prepara la build con service worker per provare la riapertura di Studio senza rete. |
-| `make demo-fault FAULT=TIMEOUT CASE=case_7f3a ATTEMPT=1` | Simula un timeout nel replay locale o di test. |
-| `make demo-fault-clear` | Rimuove i guasti simulati. |
-| `make contracts` | Rigenera gli snapshot, OpenAPI e i codici di errore dopo una modifica intenzionale. |
-| `make reset-trials HOUSEHOLD=fam-1` | **Cancella** prove, bozze, impegni, piani e sessioni della famiglia indicata, mantenendo i dati iniziali. |
-| `make c1` | **Elimina il volume locale del database** e misura l’avvio da zero. |
-
-</details>
-
-## Documentazione
-
-- [Protocollo della demo](docs/Demo.md) · [Guida all’interfaccia](design/Guida.md) · [Tutti i documenti di progetto](docs/)
-- [Staging su Render e Supabase](docs/Staging_Render.md) · [Configurazione Render](render.yaml) · [Valutazione del modello](docs/Valutazione_modello.md)
-
-<details>
-<summary>Rapporti di sviluppo per fase</summary>
-
-1. [Importazione e conferma delle consegne](docs/Rapporto_Sprint_1.md)
-2. [Identità, profili e agenda](docs/Rapporto_Fase_2.md)
-3. [Pianificazione della giornata](docs/Rapporto_Fase_3.md)
-4. [Studio guidato e ripresa offline](docs/Rapporto_Fase_4.md)
-5. [Materiali e indizi con fonti](docs/Rapporto_Fase_5.md)
-6. [Accessibilità, valutazione e prova generale della demo](docs/Rapporto_Fase_6a.md)
-
-</details>
+- [Guida per chi sviluppa](docs/Sviluppo.md): demo guidata, configurazione dell’AI, architettura e test
+- [Documenti di progetto](docs/) e [guida all’interfaccia](design/Guida.md)
+- Interfaccia in React e TypeScript, servizi in Python con FastAPI, dati su PostgreSQL con Supabase
