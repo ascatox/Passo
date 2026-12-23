@@ -48,6 +48,11 @@ test("Telefono · barra in basso, niente scorrimento orizzontale, axe su ogni sc
   const nav = await page.getByRole("navigation", { name: "Sezioni" }).boundingBox();
   expect(nav!.y + nav!.height).toBeGreaterThan(830);
   expect(nav!.width).toBeGreaterThan(380);
+  // «Profilo» sta in alto, nell'intestazione, non nella barra in basso.
+  await expect(page.getByRole("navigation", { name: "Sezioni" }).getByRole("button", { name: "Profilo" })).toBeHidden();
+  const prof = await page.getByRole("banner").getByRole("button", { name: "Profilo", exact: true }).boundingBox();
+  expect(prof!.y).toBeLessThan(80);
+  expect(prof!.height).toBeGreaterThanOrEqual(44);
 
   await page.getByLabel("Assistita").check();
   await page.getByRole("button", { name: "Apri esempio" }).click();

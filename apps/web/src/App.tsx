@@ -190,7 +190,8 @@ export function App() {
 
   const header = (
     <Header household={me?.householdLabel} alias={profile?.alias} simulated={!!me?.synthetic}
-      onSignOut={session ? () => void signOut() : undefined} />
+      onSignOut={session ? () => void signOut() : undefined}
+      onProfile={session && me ? () => go("profile") : undefined} profileCurrent={view === "profile"} />
   );
   const banner = offline && view !== "study" && (
     <p className="notice offline-banner" role="status">

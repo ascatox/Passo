@@ -46,14 +46,18 @@ export function Mark() {
   );
 }
 
-/** Barra laterale: marchio, sezioni con icona ed etichetta, «Aggiungi» (pannello, CR-001) e profilo. */
+/** Barra laterale: sezioni con icona ed etichetta, «Aggiungi» (pannello, CR-001) e profilo. */
+function initialOf(alias?: string): string {
+  return (alias ?? "").trim().split(/\s+/).pop()?.charAt(0).toUpperCase() || "?";
+}
+
 export function Sidebar({ alias, view, onView, onAdd }: {
   alias?: string;
   view: View;
   onView: (v: View) => void;
   onAdd: (opener: HTMLElement) => void;
 }) {
-  const initial = (alias ?? "").trim().split(/\s+/).pop()?.charAt(0).toUpperCase() || "?";
+  const initial = initialOf(alias);
   const item = (v: View, label: string, icon: React.ReactNode, extra = "") => (
     <button key={v} type="button" className={`nav-item ${extra}`} aria-current={view === v ? "page" : undefined}
       onClick={() => onView(v)}>
@@ -63,7 +67,6 @@ export function Sidebar({ alias, view, onView, onAdd }: {
   );
   return (
     <nav aria-label="Sezioni" className="sidebar">
-      <div className="brand" aria-label="Passo" role="img"><Mark /></div>
       <div className="nav-main">
         {MAIN.map((v) => item(v.id, v.label, <Icon view={v.id} />))}
         <button type="button" className="nav-item add" aria-haspopup="dialog" data-testid="nav-add"
@@ -77,22 +80,23 @@ export function Sidebar({ alias, view, onView, onAdd }: {
   );
 }
 
-/** Riga in alto: ambiente di prova, chi è collegato, Esci. Sullo schermo di accesso solo marchio e ambiente. */
-export function Header({ household, alias, simulated = false, onSignOut }: {
+/** Riga in alto: ambiente di prova, chi è collegato, Esci. Marchio e nome sempre visibili in alto, su ogni schermo.
+ *  Sul telefono qui c'è anche «Profilo» (nella barra laterale è nascosto): la barra in basso tiene solo le sezioni. */
+export function Header({ household, alias, simulated = false, onSignOut, onProfile, profileCurrent = false }: {
   household?: string;
   alias?: string;
+  onProfile?: () => void;
+  profileCurrent?: boolean;
   /** Solo nelle famiglie di prova: la scritta «Ambiente di prova · Simulazione». */
   simulated?: boolean;
   onSignOut?: () => void;
 }) {
   return (
     <header className="app-header">
-      {!onSignOut && (
-        <div className="brand">
-          <Mark />
-          <span className="brand-name">Passo</span>
-        </div>
-      )}
+      <div className="brand">
+        <Mark />
+        <span className="brand-name">Passo</span>
+      </div>
       {simulated && (
         <p className="sim-banner" data-testid="sim-banner">
           <span aria-hidden="true">●</span> Ambiente di prova · Simulazione
@@ -101,6 +105,13 @@ export function Header({ household, alias, simulated = false, onSignOut }: {
       {onSignOut && (
         <div className="profile">
           <span data-testid="who">{alias}{household && <span className="household"> · {household}</span>}</span>
+          {onProfile && (
+            <button type="button" className="header-profile" aria-current={profileCurrent ? "page" : undefined}
+              onClick={onProfile}>
+              <span className="avatar" aria-hidden="true">{initialOf(alias)}</span>
+              <span className="nav-label">Profilo</span>
+            </button>
+          )}
           <button type="button" className="secondary small" onClick={onSignOut}>Esci</button>
         </div>
       )}
