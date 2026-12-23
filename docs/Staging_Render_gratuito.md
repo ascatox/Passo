@@ -184,3 +184,8 @@ senza dati di esempio. Tutto dal browser, anche da iPad:
 Poi, se servono: AI vera con `PASSO_AI_MODE=LIVE` e, per «Aggiungi», `PASSO_AI_CAPTURE_LIVE=1`; foto e PDF veri da
 Profilo > «Documenti veri». Nella famiglia vera, con l'AI in replay «Aggiungi» apre direttamente l'inserimento
 manuale: il replay capisce solo le frasi di esempio. `PASSO_DEMO` può restare a 1: vale solo per le famiglie di prova.
+
+## 8. Competenze e obiettivo (CR-003 I7)
+
+**Migrazione 0015**: come per la 0014, rimetti `PASSO_MIGRATION_DATABASE_URL` per un avvio, aspetta `bootstrap staging:
+completato`, poi toglila. Finché manca, «Cosa sto imparando» mostra un errore con «Riprova»; il resto dell'app funziona.

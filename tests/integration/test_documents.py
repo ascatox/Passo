@@ -24,7 +24,7 @@ import pytest
 
 from passo_contracts.api import DOCUMENTS_NOTICE_VERSION
 
-from .conftest import ACTOR_IDS, MAT, Stack, new_key, owner_query, supabase_token
+from .conftest import ACTOR_IDS, MAT, PROFILE_A, PROFILE_B, Stack, new_key, owner_query, supabase_token
 
 CANARY = b"CANARIO-DOC-7B"
 GRANT = {"noticeVersion": DOCUMENTS_NOTICE_VERSION, "acceptSend": True, "acceptStore": True}
@@ -210,6 +210,9 @@ def test_doc07_erase_all_household_data(stack: Stack) -> None:
     upload_real(stack, h, real_pdf(), "application/pdf")
     assert create(stack, h).status_code == 201
     stack.session(h)
+    goal = {"skillId": "fis-ricavare-massa"}  # CR-003 I7
+    assert stack.api.put(f"/v1/profiles/{PROFILE_A}/learning/goal", headers=h, json=goal).status_code == 200
+    assert stack.api.put(f"/v1/profiles/{PROFILE_B}/learning/goal", headers=other, json=goal).status_code == 200
     other_src = stack.upload(other)
     assert create(stack, other).status_code == 201
     r = stack.api.post("/v1/household/erase", headers=h, json={"confirm": "ELIMINA"})
@@ -224,7 +227,9 @@ def test_doc07_erase_all_household_data(stack: Stack) -> None:
     me = stack.api.get("/v1/me", headers=h).json()
     assert len(me["profiles"]) >= 1  # account e profili restano
     assert stack.api.get(f"/v1/profiles/{me['profiles'][0]['id']}/sessions", headers=h).json() == []
+    assert stack.api.get(f"/v1/profiles/{PROFILE_A}/learning", headers=h).json()["goal"] is None
     # L'altra famiglia non perde nulla.
+    assert stack.api.get(f"/v1/profiles/{PROFILE_B}/learning", headers=other).json()["goal"]["skillId"] == goal["skillId"]
     assert [s["id"] for s in stack.api.get("/v1/sources", headers=other).json()] == [other_src["id"]]
     assert len(stack.api.get("/v1/agenda", headers=other).json()["items"]) == 1
     hh = owner_query(stack.owner_dsn, "SELECT household_id::text FROM ingest.source WHERE id = %s",

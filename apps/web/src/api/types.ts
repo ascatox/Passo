@@ -400,6 +400,27 @@ export interface Exercise {
   reviewed: boolean;
 }
 
+/** Competenze e obiettivo (CR-003 I7). OPENED: esercizio già aperto, nessun giudizio su com'è andato. */
+export interface Skill {
+  id: string;
+  version: number;
+  subject: string;
+  title: string;
+  description: string;
+  prerequisites: { id: string; title: string }[];
+  /** Nullo: non c'è ancora un esercizio, quindi non si può scegliere come obiettivo. */
+  exercise: ExerciseSummary | null;
+  reviewed: boolean;
+  status: "TO_TRY" | "OPENED";
+}
+
+export interface LearningView {
+  profileId: string;
+  catalogVersion: string;
+  skills: Skill[];
+  goal: { skillId: string; chosenAt: string } | null;
+}
+
 export interface OpenedHelp { stepId: string; kind: HelpKind }
 
 export interface SessionNote { id: string; kind: NoteKind; body: string; updatedAt: string; sourceIds?: string[] }

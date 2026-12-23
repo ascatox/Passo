@@ -58,6 +58,8 @@ from passo_contracts.api import (
     HouseholdEraseResult,
     ImportCreate,
     ImportView,
+    LearningGoalPut,
+    LearningView,
     MaterialItem,
     Me,
     PageLink,
@@ -111,6 +113,7 @@ from . import (
     idempotency,
     imports,
     internal,
+    learning,
     pins,
     planning,
     profiles,
@@ -827,6 +830,29 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
     def get_exercise(p: Auth, exercise_id: str) -> JSONResponse:
         """Consegna, passaggi e aiuti curati. Il client li conserva per lo studio offline. Mai il risultato."""
         return _json(content.exercise(exercise_id))
+
+    # --- competenze e obiettivo (CR-003 I7) ----------------------------------------
+
+    @app.get("/v1/profiles/{profile_id}/learning", response_model=LearningView, tags=["competenze"],
+             responses=ERRORS)
+    def get_learning(p: Auth, profile_id: UUID) -> JSONResponse:
+        """«Cosa sto imparando»: abilità, esercizio collegato e obiettivo del profilo. Nessun punteggio."""
+        with db.household_tx(p) as (cur, _):
+            return _json(learning.view(cur, profile_id))
+
+    @app.put("/v1/profiles/{profile_id}/learning/goal", response_model=LearningView, tags=["competenze"],
+             responses=ERRORS)
+    def put_learning_goal(p: Auth, profile_id: UUID, body: LearningGoalPut) -> JSONResponse:
+        """Sceglie l'obiettivo, uno per profilo. Ripetere la stessa scelta non cambia nulla. 422 UNKNOWN_SKILL se
+        l'abilità non è in catalogo; 422 VALIDATION_FAILED se non ha ancora un esercizio."""
+        with db.household_tx(p) as (cur, ctx):
+            return _json(learning.set_goal(cur, ctx.household_id, profile_id, body.skill_id))
+
+    @app.delete("/v1/profiles/{profile_id}/learning/goal", response_model=LearningView, tags=["competenze"],
+                responses=ERRORS)
+    def delete_learning_goal(p: Auth, profile_id: UUID) -> JSONResponse:
+        with db.household_tx(p) as (cur, _):
+            return _json(learning.clear_goal(cur, profile_id))
 
     @app.post("/v1/sessions", response_model=SessionView, status_code=201, tags=["studio"], responses=ERRORS)
     def start_session(p: Auth, body: SessionStart, key: IdemKey = None) -> JSONResponse:

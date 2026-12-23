@@ -79,6 +79,8 @@ class ErrorCode(StrEnum):
     # Famiglia vera (uscita dalla simulazione)
     HOUSEHOLD_MISSING = "HOUSEHOLD_MISSING"
     HOUSEHOLD_EXISTS = "HOUSEHOLD_EXISTS"
+    # Competenze e obiettivo (CR-003)
+    UNKNOWN_SKILL = "UNKNOWN_SKILL"
     # Prove
     TRIAL_OPEN_ITEMS = "TRIAL_OPEN_ITEMS"
     TRIAL_CLOSED = "TRIAL_CLOSED"
