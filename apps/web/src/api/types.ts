@@ -144,6 +144,14 @@ export interface PinResetResult {
 export interface Me {
   householdLabel: string;
   profiles: StudentProfile[];
+  /** Famiglia di prova: scritta «Simulazione», esempi e materiali sintetici. Una famiglia vera non li mostra. */
+  synthetic: boolean;
+}
+
+/** Prima famiglia vera dell'adulto invitato (POST /v1/household). */
+export interface HouseholdCreate {
+  householdLabel: string;
+  studentAlias: string;
 }
 
 export type AvailabilityKind = "AVAILABLE" | "UNAVAILABLE";

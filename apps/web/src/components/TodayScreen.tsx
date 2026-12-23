@@ -422,9 +422,10 @@ export function TodayScreen({ userId, profileId, alias, onStudy, onAdd, onAgenda
     focusNext.current = "form-title";
   }
 
-  // Focus dopo un'azione: sull'elemento indicato appena esiste ed è attivo (dopo il ricaricamento).
+  // Focus dopo un'azione: sull'elemento indicato appena esiste ed è attivo, e solo ad azione finita. Se il focus
+  // arrivasse prima, chi usa la tastiera (o un test) premerebbe pulsanti ancora disattivati e il tasto andrebbe perso.
   useEffect(() => {
-    if (!focusNext.current) return;
+    if (!focusNext.current || busy) return;
     const el = document.getElementById(focusNext.current) as (HTMLElement & { disabled?: boolean }) | null;
     if (el && !el.disabled) {
       focusNext.current = null;

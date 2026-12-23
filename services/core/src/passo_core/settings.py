@@ -72,6 +72,14 @@ class Settings:
     # il percorso ordinario non mostra esempi, replay né cataloghi. Predefinito: solo in locale e nei test.
     demo_flag: str = field(default_factory=lambda: os.environ.get("PASSO_DEMO", ""))
 
+    # Uscita dalla simulazione: email degli adulti che possono creare la prima famiglia vera (separate da virgole).
+    # Vuota: nessuno può creare famiglie (restano solo quelle di prova del seed).
+    household_invites_raw: str = field(default_factory=lambda: os.environ.get("PASSO_HOUSEHOLD_INVITES", ""))
+
+    @property
+    def household_invites(self) -> frozenset[str]:
+        return frozenset(e.strip().lower() for e in self.household_invites_raw.split(",") if e.strip())
+
     @property
     def demo(self) -> bool:
         return self.demo_flag == "1" if self.demo_flag else self.is_local

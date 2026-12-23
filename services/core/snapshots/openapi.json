@@ -2775,6 +2775,8 @@
           "CONSENT_REQUIRED",
           "REAUTH_REQUIRED",
           "NOTICE_OUTDATED",
+          "HOUSEHOLD_MISSING",
+          "HOUSEHOLD_EXISTS",
           "TRIAL_OPEN_ITEMS",
           "TRIAL_CLOSED",
           "IDEMPOTENCY_KEY_REQUIRED",
@@ -3291,6 +3293,32 @@
         "title": "HelpResponse",
         "type": "object"
       },
+      "HouseholdCreate": {
+        "additionalProperties": false,
+        "description": "Prima famiglia di un adulto invitato: nome della famiglia e pseudonimo dello studente (RF01: niente nomi\nreali obbligatori, nessuna diagnosi). Nessun dato di esempio.",
+        "properties": {
+          "householdLabel": {
+            "maxLength": 60,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Householdlabel",
+            "type": "string"
+          },
+          "studentAlias": {
+            "maxLength": 40,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Studentalias",
+            "type": "string"
+          }
+        },
+        "required": [
+          "householdLabel",
+          "studentAlias"
+        ],
+        "title": "HouseholdCreate",
+        "type": "object"
+      },
       "HouseholdErase": {
         "additionalProperties": false,
         "properties": {
@@ -3522,6 +3550,12 @@
             },
             "title": "Profiles",
             "type": "array"
+          },
+          "synthetic": {
+            "default": false,
+            "description": "Famiglia di prova: scritta «Simulazione», esempi e materiali sintetici. Una famiglia vera non li mostra.",
+            "title": "Synthetic",
+            "type": "boolean"
           }
         },
         "required": [
@@ -12728,6 +12762,177 @@
         ]
       }
     },
+    "/v1/household": {
+      "post": {
+        "description": "Prima famiglia vera dell'adulto invitato: famiglia, adulto e un profilo studente, senza dati di esempio.\n403 FORBIDDEN se l'email del token non è in PASSO_HOUSEHOLD_INVITES; 409 HOUSEHOLD_EXISTS se c'è già.",
+        "operationId": "create_household_v1_household_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HouseholdCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict"
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Gone"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Failed"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Content Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unprocessable Content"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Required"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Create Household",
+        "tags": [
+          "identità"
+        ]
+      }
+    },
     "/v1/household/documents": {
       "get": {
         "description": "Stato dell'interruttore «Documenti veri» della famiglia: spento finché un adulto non lo accende.",
@@ -14088,6 +14293,7 @@
     },
     "/v1/me": {
       "get": {
+        "description": "Famiglia e profili dell'account. Senza famiglia: 403 HOUSEHOLD_MISSING se l'adulto è invitato a crearla\n(PASSO_HOUSEHOLD_INVITES), altrimenti 403 FORBIDDEN.",
         "operationId": "me_v1_me_get",
         "parameters": [
           {

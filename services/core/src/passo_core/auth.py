@@ -109,7 +109,9 @@ def verify_token(settings: Settings, token: str) -> Principal:
         user = UUID(str(claims["sub"]))
     except ValueError as exc:
         raise ApiError(401, ErrorCode.UNAUTHENTICATED) from exc
-    return Principal(user_id=user, password_at=_password_at(claims))
+    email = claims.get("email")
+    return Principal(user_id=user, password_at=_password_at(claims),
+                     email=email.strip().lower() if isinstance(email, str) and email.strip() else None)
 
 
 def _password_at(claims: dict) -> datetime | None:

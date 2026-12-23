@@ -25,7 +25,7 @@ from passo_contracts.formulary import FormularyEnvelope, FormularyRequest
 from passo_contracts.hint import HintEnvelope, HintRequest
 
 from .anthropic_adapter import AnthropicAdapter, ModelConfig
-from .budget import PgSpendCap, SpendCap
+from .budget import LedgerUnavailable, PgSpendCap, SpendCap
 from .openrouter_adapter import OpenRouterAdapter
 from .openrouter_adapter import load_config as openrouter_config
 from .replay import AdapterError, ReplayAdapter, Scenario
@@ -100,8 +100,14 @@ def live_adapter(env: dict[str, str] | None = None) -> AnthropicAdapter:
     if spend_db:
         try:
             cap = PgSpendCap(limit, spend_db)
-        except Exception as exc:  # connessione o permessi: senza registro il tetto non è garantito
-            raise RuntimeError(f"registro della spesa nel database non raggiungibile ({type(exc).__name__})") from None
+        except LedgerUnavailable:
+            # Database giù (es. pooler di Supabase): il servizio parte comunque, ma ogni chiamata a pagamento
+            # è rifiutata (AI_UNAVAILABLE) finché il registro non risponde. Così il container dello staging
+            # non cade in un ciclo di riavvii e torna da solo quando torna il database.
+            log.warning("registro della spesa non raggiungibile all'avvio: niente chiamate LIVE finché non torna")
+            cap = PgSpendCap(limit, spend_db, verify=False)
+        except Exception as exc:  # permessi o tabella mancante: configurazione sbagliata, meglio fermarsi
+            raise RuntimeError(f"registro della spesa nel database non utilizzabile ({type(exc).__name__})") from None
     else:
         _check_writable(Path(ledger))
         cap = SpendCap(limit, Path(ledger))

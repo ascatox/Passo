@@ -37,6 +37,7 @@ export function ActivityForm({ editing, initial, storageKey, onSaved, onCancel, 
   const [errors, setErrors] = useState<FieldErrors>({});
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const focusDup = useRef(false);
   const [duplicate, setDuplicate] = useState(false);
   const dupRef = useRef<HTMLDivElement>(null);
   const key = useRef(newKey()); // stessa chiave per i tentativi dello stesso salvataggio: mai un doppione
@@ -68,6 +69,13 @@ export function ActivityForm({ editing, initial, storageKey, onSaved, onCancel, 
     setDuplicate(false);
   };
 
+  // Un pulsante disabilitato non prende il focus: si sposta su «Aggiungi comunque» solo a salvataggio finito.
+  useEffect(() => {
+    if (!focusDup.current || busy || !duplicate) return;
+    focusDup.current = false;
+    dupRef.current?.querySelector<HTMLElement>("button")?.focus();
+  }, [busy, duplicate]);
+
   async function save(allowDuplicate = false) {
     if (busy) return;
     const { fields, errors: errs } = toFields(d);
@@ -94,7 +102,7 @@ export function ActivityForm({ editing, initial, storageKey, onSaved, onCancel, 
         // Stessa attività già in agenda (CR-002 I3.5): decide lo studente, niente doppioni in silenzio.
         key.current = newKey();
         setDuplicate(true);
-        requestAnimationFrame(() => dupRef.current?.querySelector<HTMLElement>("button")?.focus());
+        focusDup.current = true; // il focus arriva quando il pulsante è di nuovo attivo (vedi effetto sotto)
       } else if (err instanceof ApiError && err.status === 412) {
         setFailure("L'attività è stata cambiata in un'altra scheda. Chiudi e riapri per vedere la versione attuale.");
       } else if (err instanceof ApiError && err.status === 404) {

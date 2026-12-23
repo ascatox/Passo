@@ -21,7 +21,7 @@ import pytest
 
 from passo_ai.anthropic_adapter import AnthropicAdapter, ModelConfig
 from passo_ai.app import catalog_sha256, create_app, live_adapter
-from passo_ai.budget import BudgetExceeded, SpendCap, estimate_input_tokens
+from passo_ai.budget import BudgetExceeded, LedgerUnavailable, PgSpendCap, Reservation, SpendCap, estimate_input_tokens
 from passo_ai.replay import AdapterError
 from passo_contracts.capture import CaptureRequest
 from passo_contracts.errors import ErrorCode
@@ -369,3 +369,26 @@ def test_replay_never_reads_attachments():
     with pytest.raises(AdapterError) as err:
         run(replay.capture(req))
     assert err.value.code is ErrorCode.CAPTURE_UNHANDLED
+
+
+# --- staging: database giù all'avvio ---------------------------------------------------------------------------
+
+DOWN_DSN = "postgresql://passo_ai:x@127.0.0.1:1/postgres"  # porta chiusa: connessione rifiutata subito
+
+
+def test_live_adapter_starts_when_spend_database_is_down():
+    """Il servizio parte (niente ciclo di riavvii del container) ma non fa chiamate a pagamento senza registro."""
+    env = {**BASE, "PASSO_AI_SPEND_LEDGER": "", "PASSO_AI_SPEND_DATABASE_URL": DOWN_DSN}
+    a = live_adapter(env)
+    with pytest.raises(LedgerUnavailable):
+        a.cap.reserve(0.01)
+    a.cap.settle(Reservation(0.01, "2026-12"), 0.005)  # registro giù: non solleva, resta la prenotazione
+
+
+def test_ledger_down_means_ai_unavailable_and_no_call(tmp_path):
+    a, client, _ = adapter(tmp_path, message(A_REPLAY))
+    a.cap = PgSpendCap(5.0, DOWN_DSN, verify=False)
+    with pytest.raises(AdapterError) as err:
+        run(a.extract(req()))
+    assert err.value.code is ErrorCode.AI_UNAVAILABLE
+    assert client.messages.calls == [] and client.beta.messages.calls == []

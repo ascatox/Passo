@@ -41,6 +41,12 @@ Finché la preparazione non riesce, nginx risponde ma core, ai e worker restano 
 10 minuti (`PASSO_BOOTSTRAP_RETRY_S`). Così non si tiene attivo il blocco del pooler di Supabase, che scatta dopo
 troppi accessi falliti (`ECIRCUITBREAKER`) e si scioglie da solo dopo qualche minuto senza tentativi.
 
+Se nel log compare `Failed to connect to database: {:error, :econnrefused}`, la password è giusta: è il pooler di
+Supabase che non raggiunge il database. Dalla dashboard di Supabase: progetto non in pausa, poi **Restart project**;
+controllare anche status.supabase.com per manutenzioni del pooler nella regione. Con il database giù, passo-ai parte
+lo stesso e rifiuta le chiamate a pagamento (`AI_UNAVAILABLE`) finché il registro della spesa non risponde: il
+container non cade più in un ciclo di riavvii e torna da solo quando torna il database.
+
 In alternativa dal Mac, come nei passi 1 e 2 di `docs/Staging_Render.md` (con in più `PASSO_AI_DB_PASSWORD`):
 
 ```bash
@@ -157,3 +163,24 @@ password), lo staging accetta solo i materiali sintetici, come prima. Nessuna va
   di scuola).
 - **Dove restano i file**: Supabase Storage del progetto, regione `eu-west-2` (Londra, Regno Unito: fuori dall'UE,
   con decisione di adeguatezza). Le copie di sicurezza del piano Free di Supabase non sono garantite né configurabili.
+
+## 7. Famiglia vera: uscire dalla simulazione
+
+Le famiglie del seed (`profilo-a`, `profilo-b`) restano di prova: solo lì compaiono la scritta «Ambiente di prova ·
+Simulazione», gli esempi di «Aggiungi» e i materiali sintetici. Una famiglia vera la crea l'adulto al primo accesso,
+senza dati di esempio. Tutto dal browser, anche da iPad:
+
+1. **Migrazione 0014**: rimetti `PASSO_MIGRATION_DATABASE_URL` per un avvio, aspetta `bootstrap staging: completato`,
+   poi toglila.
+2. **Account dell'adulto** (Supabase > Authentication > Users > Add user > Create new user): la tua email e una
+   password nuova dal gestore di password, con **Auto Confirm User** attivo. Email e password non vanno né nel
+   repository né in chat.
+3. **Iscrizioni chiuse** (consigliato; Authentication > Sign In / Providers): disattiva «Allow new users to sign
+   up». Anche se restassero aperte, senza invito un account nuovo non entra.
+4. **Invito** (Render > Environment): `PASSO_HOUSEHOLD_INVITES` = la stessa email. Più adulti: separale con virgole.
+5. **Primo accesso**: apri l'app, accedi con la tua email. Compare «Crea la tua famiglia»: nome della famiglia e come
+   chiamare lo studente (basta un soprannome). Si entra in Oggi con l'agenda vuota.
+
+Poi, se servono: AI vera con `PASSO_AI_MODE=LIVE` e, per «Aggiungi», `PASSO_AI_CAPTURE_LIVE=1`; foto e PDF veri da
+Profilo > «Documenti veri». Nella famiglia vera, con l'AI in replay «Aggiungi» apre direttamente l'inserimento
+manuale: il replay capisce solo le frasi di esempio. `PASSO_DEMO` può restare a 1: vale solo per le famiglie di prova.

@@ -72,9 +72,10 @@ def seed(dsn: str | None = None) -> dict[str, dict[str, int]]:
     with psycopg.connect(dsn or owner_dsn()) as conn, conn.cursor() as cur:
         for hid, slug, label in HOUSEHOLDS:
             count("app.household", _upsert(cur, """
-                INSERT INTO app.household (id, slug, label) VALUES (%s, %s, %s)
-                ON CONFLICT (id) DO UPDATE SET slug = excluded.slug, label = excluded.label
-                WHERE (app.household.slug, app.household.label) IS DISTINCT FROM (excluded.slug, excluded.label)
+                INSERT INTO app.household (id, slug, label, synthetic) VALUES (%s, %s, %s, true)
+                ON CONFLICT (id) DO UPDATE SET slug = excluded.slug, label = excluded.label, synthetic = true
+                WHERE (app.household.slug, app.household.label, app.household.synthetic)
+                  IS DISTINCT FROM (excluded.slug, excluded.label, true)
                 RETURNING (xmax = 0)""", (hid, slug, label)))
         slug_to_id = {slug: hid for hid, slug, _ in HOUSEHOLDS}
         for aid, handle, label, fam in ACTORS:
