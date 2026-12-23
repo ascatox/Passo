@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-21.1",
+  "version": "2026-12-23.1",
   "reviewedBy": null,
   "exercises": [
     {
@@ -9,6 +9,7 @@
       "title": "Forza e massa: trova l'accelerazione",
       "statement": "Una forza risultante di 20 N agisce su un corpo di 5 kg. Quanto vale l'accelerazione del corpo?",
       "answer": "4 m/s²",
+   "solution": {"value": 4, "unit": "m/s²"},
       "forbidden": ["4 m/s²", "4 m/s^2", "4 m/s2", "4 metri al secondo", "a = 4", "a=4", "4,0 m/s", "4.0 m/s"],
       "steps": [
         {
@@ -68,6 +69,7 @@
       "title": "Massa e accelerazione: trova la forza",
       "statement": "Un carrello di 2 kg accelera di 3 m/s². Quanto vale la forza risultante che agisce sul carrello?",
       "answer": "6 N",
+   "solution": {"value": 6, "unit": "N"},
       "forbidden": ["6 N", "6N", "6 newton", "F = 6", "F=6", "6,0 N", "6.0 N"],
       "steps": [
         {
@@ -127,6 +129,7 @@
       "title": "Forza e accelerazione: trova la massa",
       "statement": "Una forza risultante di 30 N fa accelerare un corpo di 6 m/s². Quanto vale la massa del corpo?",
       "answer": "5 kg",
+   "solution": {"value": 5, "unit": "kg"},
       "forbidden": ["5 kg", "5kg", "5 chilogrammi", "m = 5", "m=5", "5,0 kg", "5.0 kg"],
       "steps": [
         {
@@ -186,6 +189,7 @@
       "title": "Massa e peso: trova il peso",
       "statement": "Uno zaino ha una massa di 6 kg. Quanto vale il suo peso sulla Terra? Usa g = 9,8 N/kg.",
       "answer": "58,8 N",
+   "solution": {"value": 58.8, "unit": "N"},
       "forbidden": ["58,8", "58.8", "58,8 N", "59 N", "P = 58", "P=58"],
       "steps": [
         {
@@ -245,6 +249,7 @@
       "title": "Spazio e tempo: trova la velocità",
       "statement": "Una bicicletta percorre 900 m in 180 s a velocità costante. Quanto vale la sua velocità?",
       "answer": "5 m/s",
+   "solution": {"value": 5, "unit": "m/s"},
       "forbidden": ["5 m/s", "v = 5", "v=5", "5 metri al secondo", "5,0 m/s", "5.0 m/s"],
       "steps": [
         {
@@ -304,6 +309,7 @@
       "title": "Velocità e tempo: trova lo spazio",
       "statement": "Un treno viaggia a velocità costante di 25 m/s. Quanta strada percorre in 40 s?",
       "answer": "1000 m",
+   "solution": {"value": 1000, "unit": "m"},
       "forbidden": ["1000 m", "1000m", "1.000 m", "1 km", "s = 1000", "s=1000", "1000 metri", "mille metri"],
       "steps": [
         {
@@ -363,6 +369,7 @@
       "title": "Velocità e tempo: trova l'accelerazione",
       "statement": "Un'auto parte da ferma e in 8 s raggiunge la velocità di 24 m/s. Quanto vale la sua accelerazione media?",
       "answer": "3 m/s²",
+   "solution": {"value": 3, "unit": "m/s²"},
       "forbidden": ["3 m/s²", "3 m/s^2", "3 m/s2", "a = 3", "a=3", "3 metri al secondo", "3,0 m/s", "3.0 m/s"],
       "steps": [
         {
@@ -422,6 +429,7 @@
       "title": "Massa e volume: trova la densità",
       "statement": "Un oggetto ha una massa di 270 g e un volume di 100 cm³. Quanto vale la sua densità in g/cm³?",
       "answer": "2,7 g/cm³",
+   "solution": {"value": 2.7, "unit": "g/cm³"},
       "forbidden": ["2,7", "2.7", "d = 2", "d=2"],
       "steps": [
         {
@@ -481,6 +489,7 @@
       "title": "Forza e superficie: trova la pressione",
       "statement": "Una cassa che pesa 600 N appoggia su una base di 0,3 m². Quale pressione esercita sul pavimento?",
       "answer": "2000 Pa",
+   "solution": {"value": 2000, "unit": "Pa"},
       "forbidden": ["2000 Pa", "2000Pa", "2.000 Pa", "2 kPa", "p = 2000", "p=2000", "2000 pascal", "duemila"],
       "steps": [
         {
@@ -540,6 +549,7 @@
       "title": "Forza e spostamento: trova il lavoro",
       "statement": "Spingi una scatola con una forza costante di 50 N per 4 m, nella stessa direzione del movimento. Quanto lavoro compi?",
       "answer": "200 J",
+   "solution": {"value": 200, "unit": "J"},
       "forbidden": ["200 J", "200J", "L = 200", "L=200", "200 joule", "duecento"],
       "steps": [
         {

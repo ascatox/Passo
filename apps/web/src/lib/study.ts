@@ -1,4 +1,4 @@
-import type { HelpKind, OpenedHelp, SessionEventIn, SessionNote, SessionView } from "../api/types";
+import type { AttemptIn, AttemptView, HelpKind, OpenedHelp, SessionEventIn, SessionNote, SessionView } from "../api/types";
 
 /**
  * Stato della sessione sul dispositivo (B13, B14): lo stato ricevuto dal server più gli eventi ancora in coda.
@@ -6,7 +6,28 @@ import type { HelpKind, OpenedHelp, SessionEventIn, SessionNote, SessionView } f
  * senza il calcolo del tempo, che fa solo il server e non si mostra durante lo studio (RN02).
  */
 export type LocalSession = Pick<SessionView,
-  "state" | "currentStepId" | "stepsDone" | "openedHelps" | "visibleHelp" | "notes">;
+  "state" | "currentStepId" | "stepsDone" | "openedHelps" | "visibleHelp" | "notes"> & { attempts?: LocalAttempt[] | null };
+
+/** `pending`: salvato sul dispositivo, non ancora corretto dal server. */
+export type LocalAttempt = AttemptView & { pending?: boolean };
+
+/** Il dispositivo non conosce la soluzione: una risposta nuova resta «da controllare» finché non risponde il server.
+ *  Se cambia solo il modo in cui ci si è arrivati, la correzione già ricevuta vale ancora. */
+function saveAttempt(attempts: LocalAttempt[], a: AttemptIn, at: string): LocalAttempt[] {
+  const old = attempts.find((x) => x.id === a.attemptId);
+  const answer = a.answer?.trim() || null;
+  const kept = old && old.answer === answer && !a.selfOutcome;
+  const next: LocalAttempt = {
+    id: a.attemptId, ordinal: old?.ordinal ?? attempts.length + 1, at: old?.at ?? at, timeZone: a.timeZone ?? "Europe/Rome",
+    localDate: old?.localDate ?? at.slice(0, 10), contentVersion: old?.contentVersion ?? "", answer,
+    outcome: a.selfOutcome ?? (kept ? old.outcome : "NOT_ASSESSED"),
+    assessedBy: a.selfOutcome ? "SELF" : kept ? old.assessedBy : null, issue: kept ? old.issue : null,
+    autonomy: a.autonomy ?? "UNKNOWN", toClarify: false, tools: a.tools ?? [], usedHelps: a.usedHelps ?? [],
+    helpedByPerson: !!a.helpedByPerson, revisions: old?.revisions ?? 0,
+    pending: a.selfOutcome ? false : kept ? old.pending : true,
+  };
+  return old ? attempts.map((x) => (x.id === old.id ? next : x)) : [...attempts, next];
+}
 
 export function initial(steps: string[]): LocalSession {
   return { state: "ACTIVE", currentStepId: steps[0] ?? null, stepsDone: [], openedHelps: [], visibleHelp: null,
@@ -28,6 +49,10 @@ export function apply(steps: string[], s: LocalSession, e: SessionEventIn): { s:
     const notes: SessionNote[] = e.type === "NOTE_DELETED" || !body || !e.noteKind ? others
       : [...others, { id: e.noteId, kind: e.noteKind, body, updatedAt: e.at, sourceIds }];
     return { s: { ...s, notes }, ignored: false };
+  }
+  if (e.type === "ATTEMPT_SAVED") {
+    return e.attempt ? { s: { ...s, attempts: saveAttempt(s.attempts ?? [], e.attempt, e.at) }, ignored: false }
+      : { s, ignored: true };
   }
   if (s.state === "COMPLETED") return { s, ignored: e.type !== "HEARTBEAT" };
   switch (e.type) {

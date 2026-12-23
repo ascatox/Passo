@@ -11,6 +11,7 @@ import { HELP_LABEL, HELP_ORDER, fold, type LocalSession } from "../lib/study";
 import { flush, newer, record, sessionKey } from "../lib/studySync";
 import { usePinOpen } from "../lib/pinLock";
 import { Announcer } from "./Announcer";
+import { AttemptCard } from "./AttemptCard";
 import { FormularyPanel } from "./FormularyPanel";
 import { LearningPanel } from "./LearningPanel";
 import { PinGate } from "./PinGate";
@@ -804,6 +805,10 @@ function Summary({ session, local, exercise, pendingCount, offline, onAnother, o
       <h3 id="summary-title" tabIndex={-1}>Riepilogo</h3>
       <p>Hai segnato {doneSteps === 1 ? "1 passaggio" : `${doneSteps} passaggi`} su {exercise.steps.length}. Scegli tu cosa
         mostrare: niente viene inviato.</p>
+      {/* Senza la migrazione 0016 il server rifiuterebbe il tentativo e la coda resterebbe ferma: non si chiede. */}
+      {session.attempts && (
+        <AttemptCard key={session.id} local={local} onBook={!!session.book} offline={offline} act={act} />
+      )}
       {!ready && <p className="hint">{offline ? "Il riepilogo si prepara quando torna la rete."
         : "Sto salvando le ultime modifiche…"}</p>}
       {!local.notes.some((n) => n.kind === "QUESTION") && (

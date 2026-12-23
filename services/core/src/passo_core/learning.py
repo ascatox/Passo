@@ -2,8 +2,8 @@
 
 Il catalogo è un file del pacchetto. Ogni abilità nomina l'esercizio che la allena: l'associazione è scritta a mano,
 mai dedotta dalla materia, e un esercizio non mappato (o una consegna sul libro) resta senza abilità.
-L'obiettivo è una preferenza, uno per profilo. Qui non ci sono esiti, punteggi né stime: si dice solo se
-l'esercizio collegato è già stato aperto. Tentativi e regole arrivano con I8 e I9.
+L'obiettivo è una preferenza, uno per profilo. Lo storico (I8) elenca i tentativi e li conta senza percentuali né
+stime; le proposte arrivano con I9.
 """
 
 from __future__ import annotations
@@ -17,10 +17,21 @@ from uuid import UUID
 import psycopg
 from pydantic import Field
 
-from passo_contracts.api import LearningGoal, LearningView, Skill, SkillRef, SkillStatus
+from passo_contracts.api import (
+    Autonomy,
+    LearningGoal,
+    LearningView,
+    Outcome,
+    Skill,
+    SkillAttempt,
+    SkillCounts,
+    SkillHistory,
+    SkillRef,
+    SkillStatus,
+)
 from passo_contracts.errors import ErrorCode, StrictModel
 
-from . import content, profiles
+from . import content, profiles, study
 from .content import Id
 from .errors import ApiError
 
@@ -66,13 +77,57 @@ def catalog() -> SkillCatalog:
     return validate(SkillCatalog.model_validate(json.loads(CATALOG.read_text(encoding="utf-8"))))
 
 
+def _status(tried: bool | None) -> SkillStatus:
+    return {None: SkillStatus.TO_TRY, False: SkillStatus.OPENED, True: SkillStatus.ATTEMPTED}[tried]
+
+
+def count(attempts: list[SkillAttempt]) -> SkillCounts:
+    """Conteggi su una prova per sessione: il primo tentativo valutato. I successivi restano nello storico."""
+    done = [a.attempt for a in attempts if a.counted]
+    right = [a for a in done if a.outcome is Outcome.CORRECT]
+    unknown = sum(a.autonomy is Autonomy.UNKNOWN for a in done)
+    assessed = {a.session_id for a in attempts if a.counted}
+    return SkillCounts(
+        assessed=len(done), correct=len(right), partial=sum(a.outcome is Outcome.PARTIAL for a in done),
+        wrong=sum(a.outcome is Outcome.WRONG for a in done), autonomy_known=len(done) - unknown,
+        correct_alone=sum(a.autonomy is Autonomy.ALONE for a in right),
+        correct_with_tools=sum(a.autonomy is Autonomy.ALLOWED_TOOLS for a in right), autonomy_unknown=unknown,
+        not_assessed=len({a.session_id for a in attempts} - assessed))
+
+
+def history(cur: psycopg.Cursor, profile_id: UUID, skill_id: str) -> SkillHistory:
+    profiles.get(cur, profile_id)
+    skill = next((s for s in catalog().skills if s.id == skill_id), None)
+    if skill is None:
+        raise ApiError(404, ErrorCode.UNKNOWN_SKILL, "Abilità sconosciuta")
+    out: list[SkillAttempt] = []
+    if skill.exerciseId:
+        title = content.exercise(skill.exerciseId).title
+        cur.execute("SELECT a.*, s.exercise_id FROM app.attempt a JOIN app.study_session s ON s.id = a.session_id "
+                    "WHERE s.profile_id = %s AND s.exercise_id = %s ORDER BY s.started_at, s.id, a.ordinal",
+                    (profile_id, skill.exerciseId))
+        counted: set[UUID] = set()
+        for r in cur.fetchall():
+            a = study.attempt_view(r)
+            first = a.outcome is not Outcome.NOT_ASSESSED and r["session_id"] not in counted
+            if first:
+                counted.add(r["session_id"])
+            out.append(SkillAttempt(session_id=r["session_id"], exercise_title=title, counted=first, attempt=a))
+    return SkillHistory(profile_id=profile_id, skill_id=skill_id, counts=count(out), attempts=out[::-1][:50])
+
+
 def view(cur: psycopg.Cursor, profile_id: UUID) -> LearningView:
     profiles.get(cur, profile_id)  # 404 per un profilo di un'altra famiglia
     c = catalog()
     titles = {s.id: s.title for s in c.skills}
     exercises = {e.id: e for e in content.summaries()}
-    cur.execute("SELECT DISTINCT exercise_id FROM app.study_session WHERE profile_id = %s", (profile_id,))
-    opened = {r["exercise_id"] for r in cur.fetchall()}
+    if study.attempts_ready(cur):
+        cur.execute("SELECT s.exercise_id, bool_or(a.id IS NOT NULL) AS tried FROM app.study_session s "
+                    "LEFT JOIN app.attempt a ON a.session_id = s.id WHERE s.profile_id = %s GROUP BY 1", (profile_id,))
+    else:
+        cur.execute("SELECT DISTINCT exercise_id, false AS tried FROM app.study_session WHERE profile_id = %s",
+                    (profile_id,))
+    tried = {r["exercise_id"]: r["tried"] for r in cur.fetchall()}
     cur.execute("SELECT skill_id, chosen_at FROM app.learning_goal WHERE profile_id = %s", (profile_id,))
     row = cur.fetchone()
     # Un'abilità tolta dal catalogo non si può più mostrare: per lo studente è come non avere un obiettivo.
@@ -83,7 +138,7 @@ def view(cur: psycopg.Cursor, profile_id: UUID) -> LearningView:
                       prerequisites=[SkillRef(id=p, title=titles[p]) for p in s.prerequisites],
                       exercise=exercises[s.exerciseId] if s.exerciseId else None,
                       reviewed=content.pack().reviewedBy is not None,
-                      status=SkillStatus.OPENED if s.exerciseId in opened else SkillStatus.TO_TRY)
+                      status=_status(tried.get(s.exerciseId)))
                 for s in c.skills])
 
 

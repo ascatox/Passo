@@ -620,3 +620,14 @@ main.today .now-subject { overflow-wrap: anywhere; }
 .skill-goal { font-weight: 700; color: var(--action-dark); }
 .skill-badges { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .badge.plain { background: var(--ground); color: var(--ink); border: 1px solid var(--line); }
+
+/* CR-003 I8 · tentativo a fine esercizio e storico dell'abilità */
+.attempt { background: var(--ground); border-radius: var(--radius-sm); padding: 0.9rem 1.1rem; margin: 1rem 0; }
+.attempt h4 { font-size: 1.1rem; margin-top: 0; }
+.attempt .field { margin-bottom: 0; }
+.attempt-answer { font-size: 1.3rem; font-weight: 700; margin: 0.25rem 0; overflow-wrap: anywhere; }
+.attempt .how { border-top: 1px solid var(--line-soft); margin-top: 1rem; padding-top: 0.75rem; }
+.attempt button[aria-pressed="true"] { background: var(--action-soft); border-color: var(--action); color: var(--action-dark); }
+.skill-history summary { padding: 0.7rem 0; font-weight: 600; cursor: pointer; }
+.skill-history ul { padding-left: 1.1rem; margin: 0.5rem 0; }
+.skill-history li { overflow-wrap: anywhere; }

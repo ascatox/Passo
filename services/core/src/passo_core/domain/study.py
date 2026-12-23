@@ -14,15 +14,19 @@ Regole:
   segmento all'ultimo segnale ricevuto, non all'ora di riapertura.
 - Le note si possono scrivere anche a sessione conclusa: vale l'ultima scrittura. Una nota salvata da un indizio
   con fonte porta con sé le fonti citate, anche se poi viene riscritta.
+- I tentativi (CR-003 I8) seguono la stessa regola: per attemptId vale l'ultima versione. Un aiuto aperto non dice come
+  si è arrivati al risultato: conta solo ciò che lo studente dichiara, e una dichiarazione contraddittoria vale
+  «sconosciuta».
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
+from uuid import UUID
 
-from passo_contracts.api import HelpKind, NoteKind, PauseReason, SessionEventType, SessionState
+from passo_contracts.api import AttemptIn, Autonomy, HelpKind, NoteKind, PauseReason, SessionEventType, SessionState
 
 GAP_S = 90  # il client manda un segnale ogni 30 s mentre la sessione è attiva e visibile
 
@@ -42,6 +46,8 @@ class Event:
     note_kind: NoteKind | None = None
     body: str | None = None
     source_ids: tuple[str, ...] = ()
+    attempt: AttemptIn | None = None
+    content_version: str = ""
 
 
 @dataclass(frozen=True)
@@ -54,6 +60,17 @@ class Note:
 
 
 @dataclass(frozen=True)
+class Attempt:
+    data: AttemptIn  # ultima versione
+    at: datetime  # del primo invio: una rettifica non sposta la prova a un altro giorno
+    content_version: str
+    revisions: int
+    autonomy: Autonomy = Autonomy.UNKNOWN
+    to_clarify: bool = False
+    used_helps: tuple[tuple[str, HelpKind], ...] = ()
+
+
+@dataclass(frozen=True)
 class State:
     state: SessionState
     current_step: str | None
@@ -61,10 +78,18 @@ class State:
     opened_helps: tuple[tuple[str, HelpKind], ...]
     visible_help: tuple[str, HelpKind] | None
     notes: tuple[Note, ...]
+    attempts: tuple[Attempt, ...]
     active_seconds: int
     last_event_at: datetime
     completed_at: datetime | None
     ignored: int
+
+
+def _declared(a: Attempt, opened: Sequence[tuple[str, HelpKind]]) -> Attempt:
+    used = tuple(h for h in opened if any((u.step_id, u.kind) == h for u in a.data.used_helps))
+    autonomy = a.data.autonomy or Autonomy.UNKNOWN
+    unclear = autonomy in (Autonomy.ALONE, Autonomy.ALLOWED_TOOLS) and bool(used or a.data.helped_by_person)
+    return replace(a, used_helps=used, autonomy=Autonomy.UNKNOWN if unclear else autonomy, to_clarify=unclear)
 
 
 def replay(steps: Sequence[str], started_at: datetime, events: Iterable[Event], gap_s: int = GAP_S) -> State:
@@ -78,6 +103,7 @@ def replay(steps: Sequence[str], started_at: datetime, events: Iterable[Event], 
     opened: list[tuple[str, HelpKind]] = []
     visible: tuple[str, HelpKind] | None = None
     notes: dict[str, Note] = {}
+    attempts: dict[UUID, Attempt] = {}
     seconds = 0.0
     segment: datetime | None = started_at  # inizio del segmento attivo aperto
     last = started_at  # ultimo segnale ricevuto
@@ -105,6 +131,17 @@ def replay(steps: Sequence[str], started_at: datetime, events: Iterable[Event], 
                 prev = notes.get(e.note_id)
                 sources = tuple(dict.fromkeys((prev.source_ids if prev else ()) + e.source_ids))
                 notes[e.note_id] = Note(e.note_id, e.note_kind, e.body.strip(), t, sources)
+            last = max(last, t)
+            continue
+        if e.type is T.ATTEMPT_SAVED:
+            if e.attempt is None:
+                ignored += 1
+            elif (old := attempts.get(e.attempt.attempt_id)) is None:
+                attempts[e.attempt.attempt_id] = Attempt(e.attempt, t, e.content_version, 0)
+            else:
+                rewritten = (e.attempt.answer or "").strip() != (old.data.answer or "").strip()
+                attempts[e.attempt.attempt_id] = replace(old, data=e.attempt, revisions=old.revisions + rewritten,
+                                                         content_version=e.content_version)
             last = max(last, t)
             continue
         if state is SessionState.COMPLETED:
@@ -162,4 +199,5 @@ def replay(steps: Sequence[str], started_at: datetime, events: Iterable[Event], 
         close(last)  # il segmento aperto conta fino all'ultimo segnale, mai fino a «adesso»
     return State(state=state, current_step=current(), steps_done=tuple(done), opened_helps=tuple(opened),
                  visible_help=visible, notes=tuple(sorted(notes.values(), key=lambda n: (n.updated_at, n.id))),
+                 attempts=tuple(_declared(a, opened) for a in attempts.values()),
                  active_seconds=int(seconds), last_event_at=last, completed_at=completed, ignored=ignored)

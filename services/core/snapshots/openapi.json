@@ -448,6 +448,247 @@
         "title": "AiHelpStatus",
         "type": "string"
       },
+      "AnswerIssue": {
+        "description": "Perché una risposta non si può valutare: è da sistemare, non è un errore.",
+        "enum": [
+          "NUMBER_UNREADABLE",
+          "UNIT_MISSING",
+          "UNIT_UNKNOWN",
+          "UNIT_INCOMPATIBLE"
+        ],
+        "title": "AnswerIssue",
+        "type": "string"
+      },
+      "AssessedBy": {
+        "enum": [
+          "RUBRIC",
+          "SELF"
+        ],
+        "title": "AssessedBy",
+        "type": "string"
+      },
+      "AttemptIn": {
+        "additionalProperties": false,
+        "description": "Stato completo del tentativo: un nuovo evento con lo stesso attemptId lo rettifica, non ne aggiunge un altro.",
+        "properties": {
+          "answer": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Come l'ha scritta lo studente. Solo per gli esercizi con una soluzione curata",
+            "title": "Answer"
+          },
+          "attemptId": {
+            "format": "uuid",
+            "title": "Attemptid",
+            "type": "string"
+          },
+          "autonomy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Autonomy"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Dichiarata dallo studente. Assente: sconosciuta"
+          },
+          "helpedByPerson": {
+            "default": false,
+            "description": "Una persona ha aiutato sulla soluzione. Ricordare di iniziare è un'altra cosa e non si registra qui",
+            "title": "Helpedbyperson",
+            "type": "boolean"
+          },
+          "selfOutcome": {
+            "anyOf": [
+              {
+                "enum": [
+                  "CORRECT",
+                  "PARTIAL",
+                  "WRONG"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Autovalutazione, solo per il percorso sul libro",
+            "title": "Selfoutcome"
+          },
+          "timeZone": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Fuso IANA",
+            "title": "Timezone"
+          },
+          "tools": {
+            "items": {
+              "$ref": "#/components/schemas/StudyTool"
+            },
+            "maxItems": 5,
+            "title": "Tools",
+            "type": "array"
+          },
+          "usedHelps": {
+            "description": "Aiuti che lo studente dice di aver usato, tra quelli aperti. Aprire un aiuto non basta per finire qui",
+            "items": {
+              "$ref": "#/components/schemas/OpenedHelp"
+            },
+            "maxItems": 60,
+            "title": "Usedhelps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "attemptId"
+        ],
+        "title": "AttemptIn",
+        "type": "object"
+      },
+      "AttemptView": {
+        "additionalProperties": false,
+        "properties": {
+          "answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer"
+          },
+          "assessedBy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AssessedBy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "autonomy": {
+            "$ref": "#/components/schemas/Autonomy"
+          },
+          "contentVersion": {
+            "title": "Contentversion",
+            "type": "string"
+          },
+          "helpedByPerson": {
+            "title": "Helpedbyperson",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "issue": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnswerIssue"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "localDate": {
+            "format": "date",
+            "title": "Localdate",
+            "type": "string"
+          },
+          "ordinal": {
+            "description": "Nella sessione, da 1. Per i conteggi vale il primo tentativo valutato",
+            "title": "Ordinal",
+            "type": "integer"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/Outcome"
+          },
+          "revisions": {
+            "description": "Quante volte la risposta è stata riscritta. Le versioni restano negli eventi",
+            "title": "Revisions",
+            "type": "integer"
+          },
+          "timeZone": {
+            "title": "Timezone",
+            "type": "string"
+          },
+          "toClarify": {
+            "description": "Dati contraddittori («da solo» con un aiuto usato): autonomia sconosciuta",
+            "title": "Toclarify",
+            "type": "boolean"
+          },
+          "tools": {
+            "items": {
+              "$ref": "#/components/schemas/StudyTool"
+            },
+            "title": "Tools",
+            "type": "array"
+          },
+          "usedHelps": {
+            "items": {
+              "$ref": "#/components/schemas/OpenedHelp"
+            },
+            "title": "Usedhelps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "ordinal",
+          "at",
+          "timeZone",
+          "localDate",
+          "contentVersion",
+          "answer",
+          "outcome",
+          "assessedBy",
+          "issue",
+          "autonomy",
+          "toClarify",
+          "tools",
+          "usedHelps",
+          "helpedByPerson",
+          "revisions"
+        ],
+        "title": "AttemptView",
+        "type": "object"
+      },
+      "Autonomy": {
+        "enum": [
+          "ALONE",
+          "ALLOWED_TOOLS",
+          "WITH_HINT",
+          "GUIDED",
+          "UNKNOWN"
+        ],
+        "title": "Autonomy",
+        "type": "string"
+      },
       "AvailabilityKind": {
         "enum": [
           "AVAILABLE",
@@ -3710,6 +3951,16 @@
         "title": "OrderReason",
         "type": "string"
       },
+      "Outcome": {
+        "enum": [
+          "CORRECT",
+          "PARTIAL",
+          "WRONG",
+          "NOT_ASSESSED"
+        ],
+        "title": "Outcome",
+        "type": "string"
+      },
       "PageLink": {
         "additionalProperties": false,
         "properties": {
@@ -5170,6 +5421,16 @@
             "title": "At",
             "type": "string"
           },
+          "attempt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AttemptIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "body": {
             "anyOf": [
               {
@@ -5288,7 +5549,8 @@
           "HELP_CLOSED",
           "NOTE_SAVED",
           "NOTE_DELETED",
-          "FINISH"
+          "FINISH",
+          "ATTEMPT_SAVED"
         ],
         "title": "SessionEventType",
         "type": "string"
@@ -5317,6 +5579,12 @@
         "properties": {
           "accepted": {
             "title": "Accepted",
+            "type": "integer"
+          },
+          "diverged": {
+            "default": 0,
+            "description": "Tentativi con un eventId già ricevuto ma contenuto diverso: resta il primo, il client rilegge la sessione e chiede allo studente",
+            "title": "Diverged",
             "type": "integer"
           },
           "duplicates": {
@@ -5493,6 +5761,21 @@
             },
             "title": "Aihelps",
             "type": "array"
+          },
+          "attempts": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/AttemptView"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: il server non può ancora salvarli (manca la 0016), il client non li chiede",
+            "title": "Attempts"
           },
           "blockLabel": {
             "anyOf": [
@@ -5730,6 +6013,127 @@
         "title": "Skill",
         "type": "object"
       },
+      "SkillAttempt": {
+        "additionalProperties": false,
+        "properties": {
+          "attempt": {
+            "$ref": "#/components/schemas/AttemptView"
+          },
+          "counted": {
+            "description": "È il primo tentativo valutato della prova: entra nei conteggi",
+            "title": "Counted",
+            "type": "boolean"
+          },
+          "exerciseTitle": {
+            "title": "Exercisetitle",
+            "type": "string"
+          },
+          "sessionId": {
+            "format": "uuid",
+            "title": "Sessionid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sessionId",
+          "exerciseTitle",
+          "counted",
+          "attempt"
+        ],
+        "title": "SkillAttempt",
+        "type": "object"
+      },
+      "SkillCounts": {
+        "additionalProperties": false,
+        "description": "Conteggi sul primo tentativo valutato di ogni prova. Nessuna percentuale: con pochi dati ingannerebbe.",
+        "properties": {
+          "assessed": {
+            "title": "Assessed",
+            "type": "integer"
+          },
+          "autonomyKnown": {
+            "title": "Autonomyknown",
+            "type": "integer"
+          },
+          "autonomyUnknown": {
+            "title": "Autonomyunknown",
+            "type": "integer"
+          },
+          "correct": {
+            "title": "Correct",
+            "type": "integer"
+          },
+          "correctAlone": {
+            "description": "Corrette da solo, senza strumenti",
+            "title": "Correctalone",
+            "type": "integer"
+          },
+          "correctWithTools": {
+            "description": "Corrette con i soli strumenti consentiti",
+            "title": "Correctwithtools",
+            "type": "integer"
+          },
+          "notAssessed": {
+            "description": "Prove con risposta da sistemare",
+            "title": "Notassessed",
+            "type": "integer"
+          },
+          "partial": {
+            "title": "Partial",
+            "type": "integer"
+          },
+          "wrong": {
+            "title": "Wrong",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "assessed",
+          "correct",
+          "partial",
+          "wrong",
+          "autonomyKnown",
+          "correctAlone",
+          "correctWithTools",
+          "autonomyUnknown",
+          "notAssessed"
+        ],
+        "title": "SkillCounts",
+        "type": "object"
+      },
+      "SkillHistory": {
+        "additionalProperties": false,
+        "properties": {
+          "attempts": {
+            "description": "Dal più recente, al massimo 50",
+            "items": {
+              "$ref": "#/components/schemas/SkillAttempt"
+            },
+            "title": "Attempts",
+            "type": "array"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/SkillCounts"
+          },
+          "profileId": {
+            "format": "uuid",
+            "title": "Profileid",
+            "type": "string"
+          },
+          "skillId": {
+            "title": "Skillid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "profileId",
+          "skillId",
+          "counts",
+          "attempts"
+        ],
+        "title": "SkillHistory",
+        "type": "object"
+      },
       "SkillRef": {
         "additionalProperties": false,
         "properties": {
@@ -5753,6 +6157,7 @@
         "description": "Solo fatti, nessuna stima (CR-003 I7): gli esiti arrivano con i tentativi (I8).",
         "enum": [
           "TO_TRY",
+          "ATTEMPTED",
           "OPENED"
         ],
         "title": "SkillStatus",
@@ -6013,6 +6418,13 @@
         "title": "StudyStep",
         "type": "object"
       },
+      "StudyTool": {
+        "enum": [
+          "FORMULARY"
+        ],
+        "title": "StudyTool",
+        "type": "string"
+      },
       "SummaryAudience": {
         "enum": [
           "FAMILY",
@@ -6033,7 +6445,7 @@
             "type": "array"
           },
           "id": {
-            "description": "done, remaining, helps, time oppure note:<id>",
+            "description": "done, remaining, helps, time, result oppure note:<id>",
             "title": "Id",
             "type": "string"
           },
@@ -6065,6 +6477,7 @@
           "REMAINING",
           "HELPS",
           "TIME",
+          "RESULT",
           "QUESTION",
           "PRIVATE_NOTE"
         ],
@@ -16959,6 +17372,186 @@
           }
         },
         "summary": "Put Learning Goal",
+        "tags": [
+          "competenze"
+        ]
+      }
+    },
+    "/v1/profiles/{profile_id}/learning/skills/{skill_id}": {
+      "get": {
+        "description": "Storico dei tentativi su un'abilità, con conteggi sul primo tentativo valutato di ogni prova.",
+        "operationId": "get_skill_history_v1_profiles__profile_id__learning_skills__skill_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "profile_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Profile Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "skill_id",
+            "required": true,
+            "schema": {
+              "title": "Skill Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillHistory"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict"
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Gone"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Failed"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Content Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unprocessable Content"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Required"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Get Skill History",
         "tags": [
           "competenze"
         ]

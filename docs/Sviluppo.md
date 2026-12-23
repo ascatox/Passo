@@ -153,5 +153,6 @@ Il replay rende ripetibili le prove. Per misurare l’accuratezza di un modello 
 9. [Documenti veri con consenso](Rapporto_Fase_7b.md)
 10. [Compiti in linguaggio naturale](Rapporto_CR-001.md) e [avanzamento del piano UX](UX_progress.md)
 11. [Tutor adattivo, I7: competenze e obiettivo](Rapporto_CR-003_I7.md)
+12. [Tutor adattivo, I8: tentativi, aiuti e strumenti](Rapporto_CR-003_I8.md)
 
 </details>

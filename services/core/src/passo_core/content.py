@@ -16,9 +16,10 @@ from typing import Annotated
 
 from pydantic import Field
 
-from passo_contracts.api import Exercise, ExerciseSummary, HelpKind, StudyStep
+from passo_contracts.api import Exercise, ExerciseSummary, HelpKind, Outcome, StudyStep
 from passo_contracts.errors import ErrorCode, StrictModel
 
+from .domain import grading
 from .errors import ApiError
 
 PACK = Path(__file__).resolve().parent / "content" / "fisica.json"
@@ -35,6 +36,11 @@ class _Step(StrictModel):
     helps: dict[HelpKind, str]
 
 
+class _Solution(StrictModel):
+    value: float
+    unit: str
+
+
 class _Exercise(StrictModel):
     id: Id
     subject: str
@@ -42,6 +48,7 @@ class _Exercise(StrictModel):
     title: str
     statement: str
     answer: str
+    solution: _Solution  # per la correzione (CR-003 I8): come answer, non esce mai dal core
     forbidden: list[str] = Field(min_length=1)
     steps: list[_Step] = Field(min_length=1, max_length=10)
 
@@ -63,6 +70,10 @@ def leaks(text: str, forbidden: list[str]) -> list[str]:
     return [f for f in forbidden if normalize(f) in norm]
 
 
+def _solution(ex: _Exercise) -> grading.Solution:
+    return grading.Solution(ex.solution.value, ex.solution.unit)
+
+
 @cache
 def pack() -> _Pack:
     p = _Pack.model_validate(json.loads(PACK.read_text(encoding="utf-8")))
@@ -70,6 +81,8 @@ def pack() -> _Pack:
         ids = [s.id for s in ex.steps]
         if len(set(ids)) != len(ids):
             raise ValueError(f"{ex.id}: passaggi duplicati")
+        if grading.grade(ex.answer, _solution(ex)).outcome is not Outcome.CORRECT:
+            raise ValueError(f"{ex.id}: soluzione e risposta attesa non coincidono")
         for s in ex.steps:
             if set(s.helps) != set(CURATED_KINDS):
                 raise ValueError(f"{ex.id}/{s.id}: aiuti curati incompleti")
@@ -100,6 +113,10 @@ def exercise(exercise_id: str) -> Exercise:
     return Exercise(id=e.id, subject=e.subject, topic=e.topic, title=e.title, statement=e.statement,
                     steps=[StudyStep(id=s.id, title=s.title, prompt=s.prompt, helps=dict(s.helps)) for s in e.steps],
                     content_version=pack().version, reviewed=pack().reviewedBy is not None)
+
+
+def grade(exercise_id: str, answer: str) -> grading.Grade:
+    return grading.grade(answer, _solution(_find(exercise_id)))
 
 
 @dataclass(frozen=True)

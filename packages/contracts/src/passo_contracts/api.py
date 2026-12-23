@@ -704,6 +704,7 @@ class SkillStatus(StrEnum):
     """Solo fatti, nessuna stima (CR-003 I7): gli esiti arrivano con i tentativi (I8)."""
 
     TO_TRY = "TO_TRY"  # Da provare
+    ATTEMPTED = "ATTEMPTED"  # almeno un tentativo registrato (I8): il dettaglio è nello storico
     OPENED = "OPENED"  # l'esercizio collegato è già stato aperto; nessun giudizio su com'è andata
 
 
@@ -723,6 +724,34 @@ class Skill(ApiModel):
                                                          "quindi non si può scegliere come obiettivo")
     reviewed: bool = Field(description="Rivisto da un tutor. Falso: contenuto sperimentale")
     status: SkillStatus
+
+
+class SkillCounts(ApiModel):
+    """Conteggi sul primo tentativo valutato di ogni prova. Nessuna percentuale: con pochi dati ingannerebbe."""
+
+    assessed: int
+    correct: int
+    partial: int
+    wrong: int
+    autonomy_known: int
+    correct_alone: int = Field(description="Corrette da solo, senza strumenti")
+    correct_with_tools: int = Field(description="Corrette con i soli strumenti consentiti")
+    autonomy_unknown: int
+    not_assessed: int = Field(description="Prove con risposta da sistemare")
+
+
+class SkillAttempt(ApiModel):
+    session_id: UUID
+    exercise_title: str
+    counted: bool = Field(description="È il primo tentativo valutato della prova: entra nei conteggi")
+    attempt: AttemptView
+
+
+class SkillHistory(ApiModel):
+    profile_id: UUID
+    skill_id: str
+    counts: SkillCounts
+    attempts: list[SkillAttempt] = Field(description="Dal più recente, al massimo 50")
 
 
 class LearningGoal(ApiModel):
@@ -767,6 +796,7 @@ class SessionEventType(StrEnum):
     NOTE_SAVED = "NOTE_SAVED"
     NOTE_DELETED = "NOTE_DELETED"
     FINISH = "FINISH"
+    ATTEMPT_SAVED = "ATTEMPT_SAVED"  # risposta e come ci si è arrivati (CR-003 I8), anche a sessione conclusa
 
 
 class PauseReason(StrEnum):
@@ -778,6 +808,80 @@ class PauseReason(StrEnum):
 class NoteKind(StrEnum):
     PRIVATE = "PRIVATE"
     QUESTION = "QUESTION"
+
+
+class Outcome(StrEnum):
+    CORRECT = "CORRECT"
+    PARTIAL = "PARTIAL"
+    WRONG = "WRONG"
+    NOT_ASSESSED = "NOT_ASSESSED"
+
+
+class AssessedBy(StrEnum):
+    RUBRIC = "RUBRIC"  # confronto con la soluzione curata: verificato
+    SELF = "SELF"  # lo dice lo studente (libro, senza soluzione attendibile): mai mescolato ai risultati verificati
+
+
+class AnswerIssue(StrEnum):
+    """Perché una risposta non si può valutare: è da sistemare, non è un errore."""
+
+    NUMBER_UNREADABLE = "NUMBER_UNREADABLE"
+    UNIT_MISSING = "UNIT_MISSING"
+    UNIT_UNKNOWN = "UNIT_UNKNOWN"
+    UNIT_INCOMPATIBLE = "UNIT_INCOMPATIBLE"  # unità di un'altra grandezza
+
+
+class Autonomy(StrEnum):
+    ALONE = "ALONE"
+    ALLOWED_TOOLS = "ALLOWED_TOOLS"  # compatibile con l'autonomia
+    WITH_HINT = "WITH_HINT"
+    GUIDED = "GUIDED"  # passo passo
+    UNKNOWN = "UNKNOWN"
+
+
+class StudyTool(StrEnum):
+    FORMULARY = "FORMULARY"
+
+
+class OpenedHelp(ApiModel):
+    step_id: str
+    kind: HelpKind
+
+
+class AttemptIn(ApiModel):
+    """Stato completo del tentativo: un nuovo evento con lo stesso attemptId lo rettifica, non ne aggiunge un altro."""
+
+    attempt_id: UUID
+    answer: Annotated[str, Field(max_length=60)] | None = Field(
+        default=None, description="Come l'ha scritta lo studente. Solo per gli esercizi con una soluzione curata")
+    self_outcome: Literal[Outcome.CORRECT, Outcome.PARTIAL, Outcome.WRONG] | None = Field(
+        default=None, description="Autovalutazione, solo per il percorso sul libro")
+    autonomy: Autonomy | None = Field(default=None, description="Dichiarata dallo studente. Assente: sconosciuta")
+    tools: list[StudyTool] = Field(default_factory=list, max_length=5)
+    used_helps: list[OpenedHelp] = Field(default_factory=list, max_length=60, description=(
+        "Aiuti che lo studente dice di aver usato, tra quelli aperti. Aprire un aiuto non basta per finire qui"))
+    helped_by_person: bool = Field(default=False, description="Una persona ha aiutato sulla soluzione. Ricordare di "
+                                                              "iniziare è un'altra cosa e non si registra qui")
+    time_zone: Annotated[str, Field(max_length=60)] | None = Field(default=None, description="Fuso IANA")
+
+
+class AttemptView(ApiModel):
+    id: UUID
+    ordinal: int = Field(description="Nella sessione, da 1. Per i conteggi vale il primo tentativo valutato")
+    at: datetime
+    time_zone: str
+    local_date: date
+    content_version: str
+    answer: str | None
+    outcome: Outcome
+    assessed_by: AssessedBy | None
+    issue: AnswerIssue | None
+    autonomy: Autonomy
+    to_clarify: bool = Field(description="Dati contraddittori («da solo» con un aiuto usato): autonomia sconosciuta")
+    tools: list[StudyTool]
+    used_helps: list[OpenedHelp]
+    helped_by_person: bool
+    revisions: int = Field(description="Quante volte la risposta è stata riscritta. Le versioni restano negli eventi")
 
 
 class SessionEventIn(ApiModel):
@@ -793,6 +897,7 @@ class SessionEventIn(ApiModel):
     body: Annotated[str, Field(max_length=1000)] | None = None
     source_ids: list[UUID] | None = Field(default=None, max_length=3,
                                           description="Nota derivata da un indizio: fonti citate (B19)")
+    attempt: AttemptIn | None = None
 
 
 class SessionEventsIn(ApiModel):
@@ -806,11 +911,6 @@ class SessionStart(ApiModel):
     plan_id: UUID | None = Field(default=None, description="Piano attivo da cui parte la sessione (Inizia in Oggi)")
     block_seq: int | None = None
     local_time: time | None = Field(default=None, description="Ora locale di inizio, per il blocco del piano")
-
-
-class OpenedHelp(ApiModel):
-    step_id: str
-    kind: HelpKind
 
 
 class SessionNote(ApiModel):
@@ -852,6 +952,8 @@ class SessionView(ApiModel):
     events: int
     source_ids: list[UUID] = Field(default_factory=list, description="Materiali scelti per la sessione (RF14)")
     ai_helps: list[AiHelpRef] = Field(default_factory=list)
+    attempts: list[AttemptView] | None = Field(default=None, description="null: il server non può ancora salvarli "
+                                                                        "(manca la 0016), il client non li chiede")
     revision: int = Field(default=0, description="Cresce quando il server toglie dati derivati da una fonte "
                                                  "eliminata: il client scarta la copia in cache")
 
@@ -861,6 +963,8 @@ class SessionEventsResult(ApiModel):
     duplicates: int
     ignored: int = Field(description="Eventi registrati ma senza effetto (es. passaggio già fatto)")
     rejected: int = Field(default=0, description="Eventi scartati perché citano una fonte eliminata (B19)")
+    diverged: int = Field(default=0, description="Tentativi con un eventId già ricevuto ma contenuto diverso: resta il "
+                                                 "primo, il client rilegge la sessione e chiede allo studente")
     session: SessionView
 
 
@@ -874,12 +978,13 @@ class SummaryItemKind(StrEnum):
     REMAINING = "REMAINING"
     HELPS = "HELPS"
     TIME = "TIME"
+    RESULT = "RESULT"
     QUESTION = "QUESTION"
     PRIVATE_NOTE = "PRIVATE_NOTE"
 
 
 class SummaryItem(ApiModel):
-    id: str = Field(description="done, remaining, helps, time oppure note:<id>")
+    id: str = Field(description="done, remaining, helps, time, result oppure note:<id>")
     kind: SummaryItemKind
     label: str
     text: str

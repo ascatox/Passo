@@ -8,18 +8,24 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import psycopg
 from psycopg.types.json import Jsonb
 
 from passo_contracts.api import (
     AiHelpRef,
+    AssessedBy,
+    AttemptIn,
+    AttemptView,
+    Autonomy,
     BlockProgress,
     BlockState,
     Exercise,
     HelpKind,
     NoteKind,
     OpenedHelp,
+    Outcome,
     PauseReason,
     SessionEventIn,
     SessionEventsResult,
@@ -37,7 +43,7 @@ from passo_contracts.api import (
 from passo_contracts.errors import ErrorCode
 
 from . import book, content, planning, profiles
-from .domain import study
+from .domain import grading, study
 from .errors import ApiError
 
 MAX_EVENTS = 5000  # per sessione: circa 40 ore di segnali ogni 30 s
@@ -48,6 +54,13 @@ HELP_LABEL = {
     HelpKind.EXAMPLE: "Esempio diverso", HelpKind.HUMAN: "Chiedi a una persona",
     HelpKind.AI_HINT: "Indizio dal tuo materiale",
 }
+OUTCOME_LABEL = {Outcome.CORRECT: "giusta", Outcome.PARTIAL: "giusta in parte", Outcome.WRONG: "da rivedere",
+                 Outcome.NOT_ASSESSED: "non valutata"}
+SELF_LABEL = {Outcome.CORRECT: "mi è riuscito", Outcome.PARTIAL: "mi è riuscito in parte",
+              Outcome.WRONG: "non mi è riuscito"}
+AUTONOMY_LABEL = {Autonomy.ALONE: "da solo", Autonomy.ALLOWED_TOOLS: "con il formulario",
+                  Autonomy.WITH_HINT: "con un suggerimento", Autonomy.GUIDED: "con una guida passo passo"}
+DEFAULT_ZONE = "Europe/Rome"
 BOTH = [SummaryAudience.FAMILY, SummaryAudience.TUTOR]
 
 COLUMNS = ("id, profile_id, exercise_id, plan_id, block_seq, block_label, state, current_step, steps_done, "
@@ -84,6 +97,22 @@ def _help(h: list | None) -> OpenedHelp | None:
     return OpenedHelp(step_id=h[0], kind=h[1]) if h else None
 
 
+ATTEMPT_COLUMNS = ("id, ordinal, at, time_zone, local_date, content_version, answer, outcome, assessed_by, issue, "
+                   "autonomy, to_clarify, tools, used_helps, helped_by_person, revisions")
+
+
+def attempts_ready(cur: psycopg.Cursor) -> bool:
+    """Il codice può arrivare in produzione prima della migrazione 0016: lo studio di sempre deve continuare."""
+    cur.execute("SELECT to_regclass('app.attempt') IS NOT NULL AS ready")
+    row = cur.fetchone()
+    return row is not None and bool(row["ready"])
+
+
+def attempt_view(r: dict) -> AttemptView:
+    return AttemptView.model_validate({k.strip(): r[k.strip()] for k in ATTEMPT_COLUMNS.split(",")}
+                                      | {"used_helps": [_help(h) for h in r["used_helps"]]})
+
+
 def _view(cur: psycopg.Cursor, row: dict) -> SessionView:
     cur.execute("SELECT id, kind, body, updated_at, source_ids FROM app.note WHERE session_id = %s "
                 "ORDER BY updated_at, id", (row["id"],))
@@ -95,6 +124,11 @@ def _view(cur: psycopg.Cursor, row: dict) -> SessionView:
                 "ORDER BY created_at, request_id", (row["id"],))
     ai_helps = [AiHelpRef(request_id=r["request_id"], step_id=r["step_id"], status=r["outcome"])
                 for r in cur.fetchall()]
+    attempts: list[AttemptView] | None = None
+    if attempts_ready(cur):
+        cur.execute(f"SELECT {ATTEMPT_COLUMNS} FROM app.attempt WHERE session_id = %s ORDER BY ordinal",  # noqa: S608
+                    (row["id"],))
+        attempts = [attempt_view(r) for r in cur.fetchall()]
     return SessionView(
         id=row["id"], profile_id=row["profile_id"], exercise_id=row["exercise_id"], plan_id=row["plan_id"],
         block_seq=row["block_seq"], block_label=row["block_label"], state=row["state"],
@@ -102,7 +136,7 @@ def _view(cur: psycopg.Cursor, row: dict) -> SessionView:
         opened_helps=[_help(h) for h in row["opened_helps"]], visible_help=_help(row["visible_help"]),
         notes=notes, active_minutes=round(row["active_seconds"] / 60), started_at=row["started_at"],
         last_event_at=row["last_event_at"], completed_at=row["completed_at"], events=row["event_count"],
-        source_ids=source_ids, ai_helps=ai_helps, revision=row["revision"],
+        source_ids=source_ids, ai_helps=ai_helps, attempts=attempts, revision=row["revision"],
         book=Exercise.model_validate(row["book"]) if row["book"] else None)
 
 
@@ -177,11 +211,13 @@ def start(cur: psycopg.Cursor, household_id: UUID, body: SessionStart) -> Sessio
 # --- eventi ---------------------------------------------------------------------------
 
 
-def _payload(e: SessionEventIn) -> dict:
+def _payload(e: SessionEventIn, content_version: str) -> dict:
     return {k: v for k, v in {"stepId": e.step_id, "kind": e.kind, "reason": e.reason,
                               "noteId": str(e.note_id) if e.note_id else None, "noteKind": e.note_kind,
                               "body": e.body,
-                              "sourceIds": [str(x) for x in e.source_ids] if e.source_ids else None}.items()
+                              "sourceIds": [str(x) for x in e.source_ids] if e.source_ids else None,
+                              "attempt": e.attempt.model_dump(mode="json", by_alias=True) if e.attempt else None,
+                              "contentVersion": content_version if e.attempt else None}.items()
             if v is not None}
 
 
@@ -192,10 +228,12 @@ def _domain_event(r: dict) -> study.Event:
         step_id=p.get("stepId"), kind=HelpKind(p["kind"]) if p.get("kind") else None,
         reason=PauseReason(p["reason"]) if p.get("reason") else None, note_id=p.get("noteId"),
         note_kind=NoteKind(p["noteKind"]) if p.get("noteKind") else None, body=p.get("body"),
-        source_ids=tuple(p.get("sourceIds") or ()))
+        source_ids=tuple(p.get("sourceIds") or ()),
+        attempt=AttemptIn.model_validate(p["attempt"]) if p.get("attempt") else None,
+        content_version=p.get("contentVersion", ""))
 
 
-def _validate(events: list[SessionEventIn]) -> None:
+def _validate(events: list[SessionEventIn], *, on_book: bool) -> None:
     fields: list[str] = []
     T = SessionEventType
     for i, e in enumerate(events):
@@ -209,6 +247,15 @@ def _validate(events: list[SessionEventIn]) -> None:
             fields.append(f"events.{i}.noteId")
         if e.type is T.NOTE_SAVED and e.note_kind is None:
             fields.append(f"events.{i}.noteKind")
+        if e.type is T.ATTEMPT_SAVED:
+            # Sul libro non c'è una soluzione attendibile: si può solo dire com'è andata. Altrove decide la rubrica.
+            a = e.attempt
+            if a is None:
+                fields.append(f"events.{i}.attempt")
+            elif on_book and a.answer is not None:
+                fields.append(f"events.{i}.attempt.answer")
+            elif not on_book and a.self_outcome is not None:
+                fields.append(f"events.{i}.attempt.selfOutcome")
     if fields:
         raise ApiError(422, ErrorCode.VALIDATION_FAILED, "Eventi non validi", fields=fields)
 
@@ -224,27 +271,61 @@ def _dead_sources(cur: psycopg.Cursor, events: list[SessionEventIn]) -> set[UUID
 
 def add_events(cur: psycopg.Cursor, household_id: UUID, session_id: UUID,
                events: list[SessionEventIn]) -> SessionEventsResult:
-    _validate(events)
     row = _row(cur, session_id, lock=True)
+    _validate(events, on_book=row["book"] is not None)
+    version = _exercise(row["exercise_id"], row["book"]).content_version
     if row["event_count"] + len(events) > MAX_EVENTS:
         raise ApiError(422, ErrorCode.SESSION_EVENTS_LIMIT, "Troppi eventi per una sessione")
+    if any(e.attempt for e in events) and not attempts_ready(cur):
+        raise ApiError(503, ErrorCode.NOT_READY, "Migrazioni non applicate")  # il client tiene la coda e riprova
     limit = _now() + FUTURE_SKEW
     dead = _dead_sources(cur, events)
-    accepted = rejected = 0
+    accepted = rejected = diverged = 0
     for e in events:
         if dead.intersection(e.source_ids or ()):
             # B19: una nota derivata da una fonte eliminata, rimasta nella coda offline, non la fa rinascere.
             rejected += 1
             continue
+        payload = _payload(e, version)
         cur.execute(
             "INSERT INTO app.session_event (event_id, household_id, session_id, seq, type, at, payload) "
             "VALUES (%s, %s, %s, %s, %s, %s, %s) ON CONFLICT (event_id) DO NOTHING RETURNING 1",
             (e.event_id, household_id, session_id, e.seq, e.type.value, min(e.at, limit),
-             Jsonb(_payload(e))))
-        accepted += cur.fetchone() is not None
+             Jsonb(payload)))
+        fresh = cur.fetchone() is not None
+        accepted += fresh
+        if not fresh and e.attempt:
+            cur.execute("SELECT payload->'attempt' AS attempt FROM app.session_event WHERE event_id = %s",
+                        (e.event_id,))
+            stored = cur.fetchone()
+            diverged += stored is None or stored["attempt"] != payload["attempt"]
     ignored = recompute(cur, household_id, session_id)
     return SessionEventsResult(accepted=accepted, duplicates=len(events) - accepted - rejected, ignored=ignored,
-                               rejected=rejected, session=view(cur, session_id))
+                               rejected=rejected, diverged=diverged, session=view(cur, session_id))
+
+
+def _save_attempt(cur: psycopg.Cursor, household_id: UUID, session: dict, ordinal: int, a: study.Attempt) -> None:
+    answer = (a.data.answer or "").strip() or None
+    if session["book"] is not None:
+        g = grading.Grade(a.data.self_outcome or Outcome.NOT_ASSESSED)
+        by = AssessedBy.SELF
+    else:
+        g = content.grade(session["exercise_id"], answer or "")
+        by = AssessedBy.RUBRIC
+    zone = a.data.time_zone or DEFAULT_ZONE
+    try:
+        local = a.at.astimezone(ZoneInfo(zone))
+    except (ZoneInfoNotFoundError, ValueError, OSError):  # fuso sconosciuto: quello dell'app
+        zone, local = DEFAULT_ZONE, a.at.astimezone(ZoneInfo(DEFAULT_ZONE))
+    cur.execute(
+        "INSERT INTO app.attempt (id, household_id, session_id, ordinal, content_version, at, time_zone, local_date, "
+        "answer, normalized, outcome, assessed_by, issue, autonomy, to_clarify, tools, used_helps, helped_by_person, "
+        "revisions) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+        (a.data.attempt_id, household_id, session["id"], ordinal, a.content_version, a.at, zone, local.date(), answer,
+         g.normalized, g.outcome.value, None if g.outcome is Outcome.NOT_ASSESSED else by.value,
+         g.issue.value if g.issue else None, a.autonomy.value, a.to_clarify,
+         [t.value for t in dict.fromkeys(a.data.tools)], Jsonb([[x, k.value] for x, k in a.used_helps]),
+         a.data.helped_by_person, a.revisions))
 
 
 def recompute(cur: psycopg.Cursor, household_id: UUID, session_id: UUID, *, bump: bool = False) -> int:
@@ -268,6 +349,10 @@ def recompute(cur: psycopg.Cursor, household_id: UUID, session_id: UUID, *, bump
                     "VALUES (%s, %s, %s, %s, %s, %s, %s)",
                     (n.id, household_id, session_id, n.kind.value, n.body[:1000], n.updated_at,
                      [UUID(x) for x in n.source_ids]))
+    if attempts_ready(cur):
+        cur.execute("DELETE FROM app.attempt WHERE session_id = %s", (session_id,))
+    for i, a in enumerate(s.attempts, start=1):
+        _save_attempt(cur, household_id, row, i, a)
     return s.ignored
 
 
@@ -293,6 +378,14 @@ def _plan_left(cur: psycopg.Cursor, s: SessionView) -> list[str]:
                 "WHERE b.plan_id = %s AND b.type = 'WORK' AND b.state IN ('PENDING', 'IN_PROGRESS') "
                 "AND b.seq <> %s ORDER BY b.seq", (s.plan_id, s.block_seq))
     return [r["label"] for r in cur.fetchall() if r["status"] == "ACTIVE"]
+
+
+def _attempt_text(a: AttemptView) -> str:
+    if a.answer is None:
+        return (f"Secondo me: {SELF_LABEL[a.outcome]} (non verificato da Passo)."
+                if a.outcome in SELF_LABEL else "Non valutato.")
+    how = AUTONOMY_LABEL.get(a.autonomy, "non so dire con quali aiuti")
+    return f"Risposta «{a.answer}»: {OUTCOME_LABEL[a.outcome]}, {how}."
 
 
 def summary_items(cur: psycopg.Cursor, session_id: UUID) -> list[SummaryItem]:
@@ -321,6 +414,10 @@ def summary_items(cur: psycopg.Cursor, session_id: UUID) -> list[SummaryItem]:
     items.append(SummaryItem(id="time", kind=SummaryItemKind.TIME, label="Tempo di studio",
                              text=f"Circa {s.active_minutes} minuti, senza il tempo in pausa o a schermo chiuso.",
                              default_for=[]))
+    if s.attempts:
+        # Mai selezionato all'inizio: è lo studente a decidere se mostrare com'è andata.
+        items.append(SummaryItem(id="result", kind=SummaryItemKind.RESULT, label="Risultato",
+                                 text=" ".join(_attempt_text(a) for a in s.attempts), default_for=[]))
     for n in s.notes:
         if n.kind is NoteKind.QUESTION:
             items.append(SummaryItem(id=f"note:{n.id}", kind=SummaryItemKind.QUESTION, label="Domanda",

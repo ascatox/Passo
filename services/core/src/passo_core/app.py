@@ -83,6 +83,7 @@ from passo_contracts.api import (
     SessionSourcesPut,
     SessionStart,
     SessionView,
+    SkillHistory,
     SourcePayload,
     SourceView,
     StudentProfile,
@@ -839,6 +840,13 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
         """«Cosa sto imparando»: abilità, esercizio collegato e obiettivo del profilo. Nessun punteggio."""
         with db.household_tx(p) as (cur, _):
             return _json(learning.view(cur, profile_id))
+
+    @app.get("/v1/profiles/{profile_id}/learning/skills/{skill_id}", response_model=SkillHistory,
+             tags=["competenze"], responses=ERRORS)
+    def get_skill_history(p: Auth, profile_id: UUID, skill_id: str) -> JSONResponse:
+        """Storico dei tentativi su un'abilità, con conteggi sul primo tentativo valutato di ogni prova."""
+        with db.household_tx(p) as (cur, _):
+            return _json(learning.history(cur, profile_id, skill_id))
 
     @app.put("/v1/profiles/{profile_id}/learning/goal", response_model=LearningView, tags=["competenze"],
              responses=ERRORS)

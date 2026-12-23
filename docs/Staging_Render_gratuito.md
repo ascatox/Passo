@@ -189,3 +189,8 @@ manuale: il replay capisce solo le frasi di esempio. `PASSO_DEMO` può restare a
 
 **Migrazione 0015**: come per la 0014, rimetti `PASSO_MIGRATION_DATABASE_URL` per un avvio, aspetta `bootstrap staging:
 completato`, poi toglila. Finché manca, «Cosa sto imparando» mostra un errore con «Riprova»; il resto dell'app funziona.
+
+## 9. Tentativi (CR-003 I8)
+
+**Migrazione 0016**: stessa procedura; si può applicare insieme alla 0015 con un solo avvio. Finché manca, gli esercizi
+funzionano come prima e la domanda sul risultato non compare.

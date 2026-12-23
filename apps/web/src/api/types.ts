@@ -376,7 +376,7 @@ export type HelpKind = "REPHRASE" | "HINT" | "FORMULA" | "EXAMPLE" | "HUMAN" | "
 export type SessionState = "ACTIVE" | "PAUSED" | "COMPLETED";
 export type SessionEventType =
   | "PAUSE" | "RESUME" | "HEARTBEAT" | "STEP_DONE" | "HELP_OPENED" | "HELP_CLOSED" | "NOTE_SAVED" | "NOTE_DELETED"
-  | "FINISH";
+  | "FINISH" | "ATTEMPT_SAVED";
 export type PauseReason = "USER" | "HIDDEN" | "RECOVERED";
 export type NoteKind = "PRIVATE" | "QUESTION";
 
@@ -411,7 +411,7 @@ export interface Skill {
   /** Nullo: non c'è ancora un esercizio, quindi non si può scegliere come obiettivo. */
   exercise: ExerciseSummary | null;
   reviewed: boolean;
-  status: "TO_TRY" | "OPENED";
+  status: "TO_TRY" | "OPENED" | "ATTEMPTED";
 }
 
 export interface LearningView {
@@ -449,8 +449,56 @@ export interface SessionView {
   events: number;
   sourceIds: string[];
   aiHelps: AiHelpRef[];
+  /** null: il server non può ancora salvarli (migrazione 0016). Assente nelle copie salvate prima di I8. */
+  attempts?: AttemptView[] | null;
   /** Cresce quando il server toglie dati derivati da una fonte eliminata: la copia in cache non vale più. */
   revision: number;
+}
+
+/** Tentativo (CR-003 I8): lo stesso attemptId rettifica, non aggiunge. La correzione la fa solo il server. */
+export type Outcome = "CORRECT" | "PARTIAL" | "WRONG" | "NOT_ASSESSED";
+export type AnswerIssue = "NUMBER_UNREADABLE" | "UNIT_MISSING" | "UNIT_UNKNOWN" | "UNIT_INCOMPATIBLE";
+export type Autonomy = "ALONE" | "ALLOWED_TOOLS" | "WITH_HINT" | "GUIDED" | "UNKNOWN";
+
+export interface AttemptIn {
+  attemptId: string;
+  answer?: string;
+  /** Solo sul libro: lo dice lo studente, Passo non può verificarlo. */
+  selfOutcome?: Exclude<Outcome, "NOT_ASSESSED">;
+  autonomy?: Autonomy;
+  tools?: "FORMULARY"[];
+  usedHelps?: OpenedHelp[];
+  helpedByPerson?: boolean;
+  timeZone?: string;
+}
+
+export interface AttemptView {
+  id: string;
+  ordinal: number;
+  at: string;
+  timeZone: string;
+  localDate: string;
+  contentVersion: string;
+  answer: string | null;
+  outcome: Outcome;
+  assessedBy: "RUBRIC" | "SELF" | null;
+  issue: AnswerIssue | null;
+  autonomy: Autonomy;
+  toClarify: boolean;
+  tools: "FORMULARY"[];
+  usedHelps: OpenedHelp[];
+  helpedByPerson: boolean;
+  revisions: number;
+}
+
+export interface SkillHistory {
+  profileId: string;
+  skillId: string;
+  counts: {
+    assessed: number; correct: number; partial: number; wrong: number; autonomyKnown: number; correctAlone: number;
+    correctWithTools: number; autonomyUnknown: number; notAssessed: number;
+  };
+  attempts: { sessionId: string; exerciseTitle: string; counted: boolean; attempt: AttemptView }[];
 }
 
 export interface SessionEventIn {
@@ -465,6 +513,7 @@ export interface SessionEventIn {
   noteKind?: NoteKind;
   body?: string;
   sourceIds?: string[];
+  attempt?: AttemptIn;
 }
 
 export interface SessionEventsResult {
@@ -476,7 +525,7 @@ export interface SessionEventsResult {
 }
 
 export type SummaryAudience = "FAMILY" | "TUTOR";
-export type SummaryItemKind = "DONE" | "REMAINING" | "HELPS" | "TIME" | "QUESTION" | "PRIVATE_NOTE";
+export type SummaryItemKind = "DONE" | "REMAINING" | "HELPS" | "TIME" | "RESULT" | "QUESTION" | "PRIVATE_NOTE";
 
 export interface SummaryItem {
   id: string;

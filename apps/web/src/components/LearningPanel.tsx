@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../api/client";
 import type { ExerciseSummary, LearningView, Skill } from "../api/types";
+import { SkillHistoryPanel } from "./SkillHistoryPanel";
 
-const STATUS: Record<Skill["status"], string> = { TO_TRY: "Da provare", OPENED: "Esercizio già aperto" };
+const STATUS: Record<Skill["status"], string> = { TO_TRY: "Da provare", OPENED: "Esercizio già aperto",
+  ATTEMPTED: "Già provato" };
 
 /**
  * «Cosa sto imparando» (CR-003 I7): competenze con l'esercizio che le allena e un obiettivo scelto dallo studente.
@@ -104,7 +106,7 @@ export function LearningPanel({ profileId, open, ready, current, onOpen, onAnnou
       )}
       <ul className="exercise-list">
         {withExercise.map((s) => (
-          <SkillCard key={s.id} skill={s} chosen={s.id === goal?.id} saving={saving} ready={ready} current={current}
+          <SkillCard key={s.id} profileId={profileId} skill={s} chosen={s.id === goal?.id} saving={saving} ready={ready} current={current}
             onChoose={() => void save(s)} onClear={() => void save(null)} onStart={onStart} onBack={close} />
         ))}
       </ul>
@@ -119,7 +121,8 @@ export function LearningPanel({ profileId, open, ready, current, onOpen, onAnnou
   );
 }
 
-function SkillCard({ skill, chosen, saving, ready, current, onChoose, onClear, onStart, onBack }: {
+function SkillCard({ profileId, skill, chosen, saving, ready, current, onChoose, onClear, onStart, onBack }: {
+  profileId: string;
   skill: Skill;
   chosen: boolean;
   saving: boolean;
@@ -144,6 +147,7 @@ function SkillCard({ skill, chosen, saving, ready, current, onChoose, onClear, o
       {skill.prerequisites.length > 0 && (
         <p className="hint">Utile sapere prima: {skill.prerequisites.map((p) => p.title.toLowerCase()).join(", ")}.</p>
       )}
+      {skill.status === "ATTEMPTED" && <SkillHistoryPanel profileId={profileId} skill={skill} />}
       {!chosen ? (
         <button type="button" className="secondary" disabled={saving} onClick={onChoose}
           aria-label={`Scegli come obiettivo: ${skill.title}`}>Scegli come obiettivo</button>

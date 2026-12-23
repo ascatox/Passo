@@ -132,11 +132,11 @@ def alembic(dsn: str, *args: str) -> None:
 
 
 def rows(dsn: str) -> dict[str, list]:
-    """Tutte le righe delle tabelle dell'applicazione, tranne quella nuova."""
+    """Tutte le righe delle tabelle dell'applicazione, tranne quelle nuove."""
     with psycopg.connect(dsn) as conn:
         tables = [t for (t,) in conn.execute(
             "SELECT format('%I.%I', schemaname, tablename) FROM pg_tables WHERE schemaname IN "
-            "('app', 'ingest', 'search', 'lab') AND tablename <> 'learning_goal' ORDER BY 1")]
+            "('app', 'ingest', 'search', 'lab') AND tablename NOT IN ('learning_goal', 'attempt') ORDER BY 1")]
         return {t: sorted(str(r) for (r,) in conn.execute(f"SELECT to_jsonb(t) FROM {t} t"))  # noqa: S608
                 for t in tables}
 
@@ -184,7 +184,7 @@ def test_al03_migration_and_rollback_keep_existing_data(old_stack: Stack) -> Non
     assert v["goal"] is None  # una vecchia sessione non diventa un obiettivo né un risultato
     assert {s["id"]: s["status"] for s in v["skills"]}[MASS] == "OPENED"
     assert choose(stack, h, ACC).status_code == 200
-    assert stack.api.get(f"/v1/sessions/{book['id']}", headers=h).json() == book
+    assert stack.api.get(f"/v1/sessions/{book['id']}", headers=h).json() == book | {"attempts": []}  # prima null: 0016 assente
 
     alembic(stack.owner_dsn, "downgrade", "0014_real_household")
     assert rows(stack.owner_dsn) == before
