@@ -163,3 +163,24 @@ password), lo staging accetta solo i materiali sintetici, come prima. Nessuna va
   di scuola).
 - **Dove restano i file**: Supabase Storage del progetto, regione `eu-west-2` (Londra, Regno Unito: fuori dall'UE,
   con decisione di adeguatezza). Le copie di sicurezza del piano Free di Supabase non sono garantite né configurabili.
+
+## 7. Famiglia vera: uscire dalla simulazione
+
+Le famiglie del seed (`profilo-a`, `profilo-b`) restano di prova: solo lì compaiono la scritta «Ambiente di prova ·
+Simulazione», gli esempi di «Aggiungi» e i materiali sintetici. Una famiglia vera la crea l'adulto al primo accesso,
+senza dati di esempio. Tutto dal browser, anche da iPad:
+
+1. **Migrazione 0014**: rimetti `PASSO_MIGRATION_DATABASE_URL` per un avvio, aspetta `bootstrap staging: completato`,
+   poi toglila.
+2. **Account dell'adulto** (Supabase > Authentication > Users > Add user > Create new user): la tua email e una
+   password nuova dal gestore di password, con **Auto Confirm User** attivo. Email e password non vanno né nel
+   repository né in chat.
+3. **Iscrizioni chiuse** (consigliato; Authentication > Sign In / Providers): disattiva «Allow new users to sign
+   up». Anche se restassero aperte, senza invito un account nuovo non entra.
+4. **Invito** (Render > Environment): `PASSO_HOUSEHOLD_INVITES` = la stessa email. Più adulti: separale con virgole.
+5. **Primo accesso**: apri l'app, accedi con la tua email. Compare «Crea la tua famiglia»: nome della famiglia e come
+   chiamare lo studente (basta un soprannome). Si entra in Oggi con l'agenda vuota.
+
+Poi, se servono: AI vera con `PASSO_AI_MODE=LIVE` e, per «Aggiungi», `PASSO_AI_CAPTURE_LIVE=1`; foto e PDF veri da
+Profilo > «Documenti veri». Nella famiglia vera, con l'AI in replay «Aggiungi» apre direttamente l'inserimento
+manuale: il replay capisce solo le frasi di esempio. `PASSO_DEMO` può restare a 1: vale solo per le famiglie di prova.

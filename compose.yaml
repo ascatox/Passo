@@ -107,6 +107,8 @@ services:
       PASSO_BLOB_DIR: /var/passo/blobs
       PASSO_URL_SIGNING_SECRET: ${PASSO_URL_SIGNING_SECRET:-dev-only-url-signing-secret-0123456789abcdef}
       PASSO_AI_URL: http://ai:8100
+      # Uscita dalla simulazione: in locale solo l'account di prova famiglia-vera@passo.test crea una famiglia vera.
+      PASSO_HOUSEHOLD_INVITES: ${PASSO_HOUSEHOLD_INVITES:-famiglia-vera@passo.test}
     volumes:
       - blobs:/var/passo/blobs
     ports:

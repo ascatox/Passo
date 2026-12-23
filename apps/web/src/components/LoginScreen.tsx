@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { AuthError, signIn } from "../api/auth";
 
-/** Accesso con Supabase Auth (B08). Solo account di prova di famiglie fittizie, in locale. */
+/** Accesso con Supabase Auth (B08): account della famiglia o account di prova di famiglie fittizie. */
 export function LoginScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -27,8 +27,8 @@ export function LoginScreen() {
   return (
     <main className="login">
       <h1 id="page-title" tabIndex={-1}>Accedi a Passo</h1>
-      <p className="hint">Ambiente di prova: account di famiglie fittizie, per esempio profilo-a@passo.test.
-        La password è nel README.</p>
+      <p className="hint">Usa l&apos;account della tua famiglia. Per provare senza dati veri ci sono gli account di
+        famiglie fittizie, per esempio profilo-a@passo.test (password nel README).</p>
       <form onSubmit={submit} noValidate>
         <div className="field">
           <label htmlFor="login-email">Email</label>

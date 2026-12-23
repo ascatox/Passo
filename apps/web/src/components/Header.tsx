@@ -78,9 +78,11 @@ export function Sidebar({ alias, view, onView, onAdd }: {
 }
 
 /** Riga in alto: ambiente di prova, chi è collegato, Esci. Sullo schermo di accesso solo marchio e ambiente. */
-export function Header({ household, alias, onSignOut }: {
+export function Header({ household, alias, simulated = false, onSignOut }: {
   household?: string;
   alias?: string;
+  /** Solo nelle famiglie di prova: la scritta «Ambiente di prova · Simulazione». */
+  simulated?: boolean;
   onSignOut?: () => void;
 }) {
   return (
@@ -91,9 +93,11 @@ export function Header({ household, alias, onSignOut }: {
           <span className="brand-name">Passo</span>
         </div>
       )}
-      <p className="sim-banner" data-testid="sim-banner">
-        <span aria-hidden="true">●</span> Ambiente di prova · Simulazione
-      </p>
+      {simulated && (
+        <p className="sim-banner" data-testid="sim-banner">
+          <span aria-hidden="true">●</span> Ambiente di prova · Simulazione
+        </p>
+      )}
       {onSignOut && (
         <div className="profile">
           <span data-testid="who">{alias}{household && <span className="household"> · {household}</span>}</span>

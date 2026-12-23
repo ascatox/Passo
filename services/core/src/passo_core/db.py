@@ -35,6 +35,7 @@ class Principal:
 
     user_id: UUID
     password_at: datetime | None = None  # ultimo accesso con password (claim amr), per le azioni dell'adulto
+    email: str | None = None  # claim email di Supabase Auth: solo per l'invito a creare la prima famiglia
 
 
 @dataclass(frozen=True)
@@ -43,6 +44,7 @@ class HouseholdContext:
     actor: str
     household_id: UUID
     household_label: str
+    synthetic: bool = False  # famiglia di prova del seed (scritta «Simulazione», esempi sintetici)
 
 
 class Database:
@@ -97,12 +99,13 @@ class Database:
 
 def resolve_membership(cur: psycopg.Cursor, user_id: UUID) -> HouseholdContext:
     """Membership letta a ogni richiesta: nessuna riga attiva (revocata o mai concessa) = 403 (TI06)."""
-    cur.execute("SELECT household_id, household_label, actor_handle FROM app.resolve_member(%s)", (user_id,))
+    cur.execute("SELECT household_id, household_label, actor_handle, household_synthetic FROM app.resolve_member(%s)",
+                (user_id,))
     row = cur.fetchone()
     if row is None:
         raise ApiError(403, ErrorCode.FORBIDDEN, "Nessuna famiglia attiva per questo account")
     return HouseholdContext(user_id=user_id, actor=row["actor_handle"], household_id=row["household_id"],
-                            household_label=row["household_label"])
+                            household_label=row["household_label"], synthetic=row["household_synthetic"])
 
 
 def enter_household(cur: psycopg.Cursor, household_id: UUID) -> None:

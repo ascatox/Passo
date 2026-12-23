@@ -53,6 +53,7 @@ from passo_contracts.api import (
     FormularyView,
     HelpRequest,
     HelpResponse,
+    HouseholdCreate,
     HouseholdErase,
     HouseholdEraseResult,
     ImportCreate,
@@ -106,6 +107,7 @@ from . import (
     drafts,
     formulary,
     hints,
+    household,
     idempotency,
     imports,
     internal,
@@ -204,8 +206,25 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
 
     @app.get("/v1/me", response_model=Me, tags=["identità"], responses=ERRORS)
     def me(p: Auth) -> JSONResponse:
+        """Famiglia e profili dell'account. Senza famiglia: 403 HOUSEHOLD_MISSING se l'adulto è invitato a crearla
+        (PASSO_HOUSEHOLD_INVITES), altrimenti 403 FORBIDDEN."""
+        try:
+            with db.household_tx(p) as (cur, ctx):
+                return _json(Me(household_label=ctx.household_label, profiles=profiles.list_all(cur),
+                                synthetic=ctx.synthetic))
+        except ApiError as exc:
+            if exc.code is ErrorCode.FORBIDDEN:
+                raise household.missing(settings, p) from None
+            raise
+
+    @app.post("/v1/household", response_model=Me, status_code=201, tags=["identità"], responses=ERRORS)
+    def create_household(p: Auth, body: HouseholdCreate) -> JSONResponse:
+        """Prima famiglia vera dell'adulto invitato: famiglia, adulto e un profilo studente, senza dati di esempio.
+        403 FORBIDDEN se l'email del token non è in PASSO_HOUSEHOLD_INVITES; 409 HOUSEHOLD_EXISTS se c'è già."""
+        household.create(db, settings, p, body)
         with db.household_tx(p) as (cur, ctx):
-            return _json(Me(household_label=ctx.household_label, profiles=profiles.list_all(cur)))
+            return _json(Me(household_label=ctx.household_label, profiles=profiles.list_all(cur),
+                            synthetic=ctx.synthetic), 201)
 
     # --- profilo e disponibilità (B09) ------------------------------------------------
 

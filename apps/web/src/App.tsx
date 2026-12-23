@@ -5,6 +5,7 @@ import type { Me, StudentProfile } from "./api/types";
 import { AgendaScreen } from "./components/AgendaScreen";
 import { CapturePanel } from "./components/CapturePanel";
 import { Header, Sidebar, type View } from "./components/Header";
+import { HouseholdSetup } from "./components/HouseholdSetup";
 import { ImportScreen } from "./components/ImportScreen";
 import { LoginScreen } from "./components/LoginScreen";
 import { ProfileScreen } from "./components/ProfileScreen";
@@ -24,7 +25,7 @@ function applyTextSize(p: StudentProfile | undefined) {
 export function App() {
   const [session, setSession] = useState<AuthSession | null>(() => currentSession());
   const [me, setMe] = useState<Me | null>(null);
-  const [problem, setProblem] = useState<"forbidden" | "waking" | "unreachable" | null>(null);
+  const [problem, setProblem] = useState<"forbidden" | "missing" | "waking" | "unreachable" | null>(null);
   const [view, setView] = useState<View>(() => (sessionStorage.getItem(VIEW_KEY) as View | null) ?? "today");
   const [offline, setOffline] = useState(false);
   const [studyStart, setStudyStart] = useState<StartContext | null>(null);
@@ -63,7 +64,8 @@ export function App() {
         return;
       }
       setMe(null);
-      if (err instanceof ApiError && err.status === 403) setProblem("forbidden");
+      if (err instanceof ApiError && err.problem.code === "HOUSEHOLD_MISSING") setProblem("missing");
+      else if (err instanceof ApiError && err.status === 403) setProblem("forbidden");
       else if (err instanceof ApiError && err.status === 401) return;
       else if (!afterWake && isWaking(err instanceof ApiError ? err.status : undefined)) {
         // B25: il servizio si sta avviando (staging gratuito addormentato). Si aspetta /readyz, poi si riprova.
@@ -127,11 +129,19 @@ export function App() {
   const profile = me?.profiles[0];
   let content;
   if (!session) content = <LoginScreen />;
-  else if (problem === "forbidden") {
+  else if (problem === "missing") {
+    content = <HouseholdSetup onCreated={(m) => {
+      setProblem(null);
+      setMe(m);
+      sessionStorage.setItem(ME_KEY, JSON.stringify(m));
+      applyTextSize(m.profiles[0]);
+      go("today");
+    }} />;
+  } else if (problem === "forbidden") {
     content = (
       <main className="import">
         <h1 id="page-title" tabIndex={-1}>Accesso non consentito</h1>
-        <p className="notice" role="alert">Questo account non appartiene più a nessuna famiglia di prova.</p>
+        <p className="notice" role="alert">Questo account non appartiene a nessuna famiglia.</p>
       </main>
     );
   } else if (problem === "waking") {
@@ -169,7 +179,7 @@ export function App() {
         hasPin={!!profile.hasPin} start={studyStart}
         onStartUsed={() => setStudyStart(null)} onToday={() => go("today")} onSources={() => go("sources")} />;
     }
-    else if (view === "sources") content = <SourcesScreen />;
+    else if (view === "sources") content = <SourcesScreen synthetic={me.synthetic} />;
     else if (view === "profile" && profile) {
       content = <ProfileScreen profile={profile} onSaved={(p) => {
         setMe({ ...me, profiles: me.profiles.map((x) => (x.id === p.id ? p : x)) });
@@ -179,7 +189,7 @@ export function App() {
   }
 
   const header = (
-    <Header household={me?.householdLabel} alias={profile?.alias}
+    <Header household={me?.householdLabel} alias={profile?.alias} simulated={!!me?.synthetic}
       onSignOut={session ? () => void signOut() : undefined} />
   );
   const banner = offline && view !== "study" && (
@@ -209,7 +219,7 @@ export function App() {
         {content}
       </div>
       {adding && session && (
-        <CapturePanel key={session.userId} userId={session.userId} onClose={closeAdd}
+        <CapturePanel key={session.userId} userId={session.userId} synthetic={me.synthetic} onClose={closeAdd}
           onApplied={() => setChanges((n) => n + 1)}
           onDetailed={() => { setAdding(false); go("import"); }}
           onAgenda={() => { setAdding(false); go("agenda"); }}

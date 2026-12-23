@@ -282,6 +282,8 @@ class TrialView(ApiModel):
 class Me(ApiModel):
     household_label: str
     profiles: list[StudentProfile]
+    synthetic: bool = Field(False, description="Famiglia di prova: scritta «Simulazione», esempi e materiali "
+                                                 "sintetici. Una famiglia vera non li mostra.")
 
 
 # --- Profilo e disponibilità (B09, RF01) ----------------------------------------
@@ -999,6 +1001,17 @@ class HouseholdErase(ApiModel):
 class HouseholdEraseResult(ApiModel):
     rows_deleted: int
     sources_deleted: int
+
+
+# --- Famiglia vera (uscita dalla simulazione) -----------------------------------------------
+
+
+class HouseholdCreate(ApiModel):
+    """Prima famiglia di un adulto invitato: nome della famiglia e pseudonimo dello studente (RF01: niente nomi
+    reali obbligatori, nessuna diagnosi). Nessun dato di esempio."""
+
+    household_label: Annotated[str, Field(min_length=1, max_length=60, pattern=r"\S")]
+    student_alias: Annotated[str, Field(min_length=1, max_length=40, pattern=r"\S")]
 
 
 class SessionSourcesPut(ApiModel):

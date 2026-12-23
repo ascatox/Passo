@@ -33,7 +33,7 @@ export function pagesLabel(s: SourceView): string {
 }
 
 /** Materiali (B15, B19, RF09, RF11): caricamento verificato, pagine, eliminazione con impatto. */
-export function SourcesScreen() {
+export function SourcesScreen({ synthetic = true }: { synthetic?: boolean }) {
   const [sources, setSources] = useState<SourceView[] | null>(null);
   const [materials, setMaterials] = useState<MaterialItem[]>([]);
   const [documents, setDocuments] = useState<DocumentsConsentView | null>(null);
@@ -156,7 +156,7 @@ export function SourcesScreen() {
             disabled={busy} onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])} />
         </div>
         {busy && <p role="status">Verifico il file…</p>}
-        <details className="materials">
+        {synthetic && <details className="materials">
           <summary>Materiali di prova (sintetici)</summary>
           <p className="hint">{realOn ? "Per provare senza dati veri: scaricali e poi caricali qui sopra."
             : "Senza documenti veri si accettano solo questi file: scaricali e poi caricali qui sopra."}</p>
@@ -166,7 +166,10 @@ export function SourcesScreen() {
                 <span className="hint"> · {m.subject ?? "—"} · {m.pages === 1 ? "1 pagina" : `${m.pages} pagine`}</span></li>
             ))}
           </ul>
-        </details>
+        </details>}
+        {!synthetic && !realOn && documents && (
+          <p className="hint" data-testid="real-upload-off">Per caricare foto e PDF accendi «Documenti veri» in Profilo.</p>
+        )}
       </section>
 
       {impact && (

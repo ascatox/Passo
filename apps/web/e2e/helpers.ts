@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { createHmac } from "node:crypto";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,6 +22,32 @@ export function resetHousehold(slug = "fam-1", profiles = false): void {
     stdio: "pipe",
   });
 }
+
+/**
+ * Uscita dalla simulazione: account famiglia-vera@passo.test in Supabase Auth locale, senza famiglia. Cancella la
+ * famiglia vera creata da una prova precedente; le famiglie di prova restano.
+ */
+export async function freshRealFamilyAccount(request: APIRequestContext): Promise<void> {
+  const db = process.env.PASSO_E2E_DB_URL ?? "postgresql://postgres:postgres@localhost:54322/postgres";
+  execFileSync("uv", ["run", "--quiet", "python", "-c",
+    "from passo_db.real_family import drop_households; drop_households()"], {
+    cwd: ROOT,
+    env: { ...process.env, PASSO_MIGRATION_DATABASE_URL: db },
+    stdio: "pipe",
+  });
+  const secret = process.env.PASSO_AUTH_JWT_SECRET ?? "dev-only-supabase-jwt-secret-0123456789abcdef";
+  const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
+  const unsigned = `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ role: "service_role", iss: "passo-e2e", exp: Math.floor(Date.now() / 1000) + 300 })}`;
+  const jwt = `${unsigned}.${createHmac("sha256", secret).update(unsigned).digest("base64url")}`;
+  const r = await request.post("/auth/v1/admin/users", {
+    headers: { Authorization: `Bearer ${jwt}` },
+    data: { id: REAL_FAMILY_ID, email: email("famiglia-vera"), password: PASSWORD, email_confirm: true },
+  });
+  // 422: l'account c'è già (prova precedente). Va bene: la famiglia è stata cancellata sopra.
+  expect([200, 201, 422]).toContain(r.status());
+}
+
+export const REAL_FAMILY_ID = "00000000-0000-4000-8000-0000000000d1";
 
 export function setFault(lines: string | null): void {
   mkdirSync(path.dirname(SCENARIO), { recursive: true });

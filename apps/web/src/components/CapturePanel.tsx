@@ -61,8 +61,10 @@ const FOCUSABLE = "button:not([disabled]), [href], input:not([disabled]), select
  * (Oggi, Agenda, Studio, Materiali) senza smontarla: lo studio in corso resta com'era. Testo e proposta restano nel
  * dispositivo e sul server: chiudere e riaprire non perde nulla.
  */
-export function CapturePanel({ userId, onClose, onApplied, onDetailed, onAgenda, onToday }: {
+export function CapturePanel({ userId, synthetic, onClose, onApplied, onDetailed, onAgenda, onToday }: {
   userId: string;
+  /** Famiglia di prova: solo qui esempi e interpretazione simulata (replay). */
+  synthetic: boolean;
   onClose: () => void;
   onApplied: () => void;
   onDetailed: () => void;
@@ -155,13 +157,15 @@ export function CapturePanel({ userId, onClose, onApplied, onDetailed, onAgenda,
     let live = true;
     void features().then((f) => {
       if (!live) return;
-      setDemo(f.demo);
-      setCaptureMode(f.capture);
+      // In una famiglia vera niente esempi né replay: il replay capisce solo le frasi sintetiche.
+      const mode = f.capture === "REPLAY" && !synthetic ? "OFF" : f.capture;
+      setDemo(f.demo && synthetic);
+      setCaptureMode(mode);
       // Senza interpretazione del testo il pannello apre direttamente l'inserimento manuale (CR-002).
-      if (f.capture === "OFF" && !initial.current.captureId && !initial.current.text) setMode("manual");
+      if (mode === "OFF" && !initial.current.captureId && !initial.current.text) setMode("manual");
     });
     return () => { live = false; };
-  }, []);
+  }, [synthetic]);
 
   function manual() {
     setMode("manual");
