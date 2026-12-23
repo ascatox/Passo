@@ -500,6 +500,18 @@
             ],
             "description": "Dichiarata dallo studente. Assente: sconosciuta"
           },
+          "errorConfirmed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Lo studente conferma o esclude l'errore ipotizzato",
+            "title": "Errorconfirmed"
+          },
           "helpedByPerson": {
             "default": false,
             "description": "Una persona ha aiutato sulla soluzione. Ricordare di iniziare è un'altra cosa e non si registra qui",
@@ -595,6 +607,40 @@
           "contentVersion": {
             "title": "Contentversion",
             "type": "string"
+          },
+          "errorConfirmed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errorconfirmed"
+          },
+          "errorKind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorKind"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Errore ipotizzato dal risultato"
+          },
+          "errorText": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Lo stesso, da chiedere allo studente",
+            "title": "Errortext"
           },
           "helpedByPerson": {
             "title": "Helpedbyperson",
@@ -3033,6 +3079,19 @@
         "title": "ErrorCode",
         "type": "string"
       },
+      "ErrorKind": {
+        "description": "Errori riconoscibili dal risultato. È un'ipotesi: conta solo se lo studente la conferma.",
+        "enum": [
+          "WRONG_OPERATION",
+          "INVERTED",
+          "FORCES_ADDED",
+          "ONE_FORCE",
+          "UNIT_NOT_CONVERTED",
+          "UNIT_MULTIPLE"
+        ],
+        "title": "ErrorKind",
+        "type": "string"
+      },
       "Evidence": {
         "additionalProperties": false,
         "properties": {
@@ -3082,6 +3141,18 @@
             "description": "Rivisto da un tutor. Falso finché la revisione non c'è",
             "title": "Reviewed",
             "type": "boolean"
+          },
+          "skillId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Abilità principale (CR-003). Nulla: nessuna associazione",
+            "title": "Skillid"
           },
           "statement": {
             "description": "Consegna originale, sempre consultabile",
@@ -3914,6 +3985,24 @@
           "NO_RELEVANT_EXCERPT"
         ],
         "title": "MissingReason",
+        "type": "string"
+      },
+      "NextAction": {
+        "description": "Azioni del motore di adattamento (CR-003 I9). Le sceglie il core con regole fisse, mai un modello.",
+        "enum": [
+          "CLARIFY",
+          "INITIAL_CHECK",
+          "FIRST_EXERCISE",
+          "CHANGE_EXPLANATION",
+          "ANOTHER_EXAMPLE",
+          "HINTS_CLOSED",
+          "ASK_HOW",
+          "CHALLENGE",
+          "CHANGE_CONTEXT",
+          "BACK_TO_LEVEL",
+          "ANOTHER_DAY"
+        ],
+        "title": "NextAction",
         "type": "string"
       },
       "NoteKind": {
@@ -5021,6 +5110,23 @@
         "title": "PreparationRule",
         "type": "string"
       },
+      "Prerequisite": {
+        "additionalProperties": false,
+        "properties": {
+          "exercise": {
+            "$ref": "#/components/schemas/ExerciseSummary"
+          },
+          "skill": {
+            "$ref": "#/components/schemas/SkillRef"
+          }
+        },
+        "required": [
+          "skill",
+          "exercise"
+        ],
+        "title": "Prerequisite",
+        "type": "object"
+      },
       "PrintedRange": {
         "additionalProperties": false,
         "properties": {
@@ -5951,6 +6057,17 @@
       "Skill": {
         "additionalProperties": false,
         "properties": {
+          "decision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SkillDecision"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Nullo: abilità senza esercizio, oppure migrazione 0017 non ancora applicata"
+          },
           "description": {
             "title": "Description",
             "type": "string"
@@ -6019,8 +6136,14 @@
           "attempt": {
             "$ref": "#/components/schemas/AttemptView"
           },
+          "challenge": {
+            "default": false,
+            "description": "Sfida: valutata a parte, mai nei conteggi",
+            "title": "Challenge",
+            "type": "boolean"
+          },
           "counted": {
-            "description": "È il primo tentativo valutato della prova: entra nei conteggi",
+            "description": "È il primo tentativo valutato di una prova ordinaria: entra nei conteggi",
             "title": "Counted",
             "type": "boolean"
           },
@@ -6041,6 +6164,46 @@
           "attempt"
         ],
         "title": "SkillAttempt",
+        "type": "object"
+      },
+      "SkillCheck": {
+        "additionalProperties": false,
+        "properties": {
+          "question": {
+            "minimum": 1.0,
+            "title": "Question",
+            "type": "integer"
+          },
+          "started": {
+            "title": "Started",
+            "type": "boolean"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "question",
+          "total",
+          "started"
+        ],
+        "title": "SkillCheck",
+        "type": "object"
+      },
+      "SkillCheckPut": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "description": "true: inizia la prova iniziale; false: saltala o chiudila",
+            "title": "Active",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "active"
+        ],
+        "title": "SkillCheckPut",
         "type": "object"
       },
       "SkillCounts": {
@@ -6099,6 +6262,117 @@
           "notAssessed"
         ],
         "title": "SkillCounts",
+        "type": "object"
+      },
+      "SkillDecision": {
+        "additionalProperties": false,
+        "description": "Prossimo passo proposto. Si ricalcola a ogni lettura dai tentativi: rettificarne uno cambia la proposta.",
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/NextAction"
+          },
+          "basedOn": {
+            "description": "Tentativi che spiegano la proposta",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Basedon",
+            "type": "array"
+          },
+          "check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SkillCheck"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "exercise": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExerciseSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "explanation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Un altro modo di vederlo (regola 3)",
+            "title": "Explanation"
+          },
+          "level": {
+            "title": "Level",
+            "type": "integer"
+          },
+          "policyVersion": {
+            "title": "Policyversion",
+            "type": "string"
+          },
+          "prerequisite": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Prerequisite"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "proposedOn": {
+            "description": "Giorno proposto: non è una scadenza",
+            "format": "date",
+            "title": "Proposedon",
+            "type": "string"
+          },
+          "reason": {
+            "description": "Motivo leggibile, in una frase o due",
+            "title": "Reason",
+            "type": "string"
+          },
+          "rule": {
+            "description": "Riga della tabella delle regole (CR-003 §5)",
+            "maximum": 8.0,
+            "minimum": 1.0,
+            "title": "Rule",
+            "type": "integer"
+          },
+          "sessionId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Prova su cui serve una risposta (regole 1 e 6)",
+            "title": "Sessionid"
+          }
+        },
+        "required": [
+          "action",
+          "rule",
+          "reason",
+          "proposedOn",
+          "level",
+          "exercise",
+          "basedOn",
+          "policyVersion"
+        ],
+        "title": "SkillDecision",
         "type": "object"
       },
       "SkillHistory": {
@@ -17552,6 +17826,196 @@
           }
         },
         "summary": "Get Skill History",
+        "tags": [
+          "competenze"
+        ]
+      }
+    },
+    "/v1/profiles/{profile_id}/learning/skills/{skill_id}/check": {
+      "put": {
+        "description": "Inizia, salta o chiude la prova iniziale di un'abilità (CR-003 I9). Facoltativa e ripetibile.",
+        "operationId": "put_skill_check_v1_profiles__profile_id__learning_skills__skill_id__check_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "profile_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Profile Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "skill_id",
+            "required": true,
+            "schema": {
+              "title": "Skill Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SkillCheckPut"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LearningView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict"
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Gone"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Failed"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Content Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unprocessable Content"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Required"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Put Skill Check",
         "tags": [
           "competenze"
         ]

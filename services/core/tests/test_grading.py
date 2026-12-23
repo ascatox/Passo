@@ -42,6 +42,7 @@ def test_al06_what_cannot_be_compared_asks_a_correction_and_is_not_wrong(text: s
 
 def test_wrong_number_partial_unit_and_empty() -> None:
     assert grade("100 m/s²", ACC).outcome is O.WRONG
+    assert grade("0.004 m/s²", ACC).outcome is O.WRONG  # non è «0004»
     assert grade("-4 m/s²", ACC).outcome is O.WRONG
     assert grade("4 km/s²", ACC).outcome is O.PARTIAL
     assert grade("5 g", Solution(5, "kg")).outcome is O.PARTIAL

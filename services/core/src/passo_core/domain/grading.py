@@ -12,7 +12,7 @@ import re
 import unicodedata
 from dataclasses import dataclass
 
-from passo_contracts.api import AnswerIssue, Outcome
+from passo_contracts.api import AnswerIssue, ErrorKind, Outcome
 
 Dim = tuple[int, int, int]  # esponenti di metro, chilogrammo, secondo
 REL_TOL = 0.01  # arrotondamenti: 59 N vale per 58,8 N
@@ -51,12 +51,14 @@ class Solution:
     value: float
     unit: str
     tolerance: float = REL_TOL
+    mistakes: tuple[tuple[ErrorKind, float], ...] = ()  # risultati di errori tipici, nell'unità della soluzione
 
 
 @dataclass(frozen=True)
 class Grade:
     outcome: Outcome
     issue: AnswerIssue | None = None
+    error: ErrorKind | None = None  # ipotesi: la conferma tocca allo studente
     normalized: str | None = None  # la risposta nell'unità della soluzione: serve al controllo, non la sostituisce
 
 
@@ -69,8 +71,9 @@ def _clean(text: str) -> str:
 
 def _readings(num: str) -> list[float]:
     """Letture possibili di un numero scritto all'italiana. «1.000» può essere mille o uno: tornano entrambe, la prima
-    è quella decimale. Vuota: scrittura non valida («1,2,3»)."""
-    groups = re.fullmatch(r"\d{1,3}(?:[ .]\d{3})+(?:,\d+)?", num)
+    è quella decimale. «0.004» no: è solo
+    decimale. Vuota: scrittura non valida («1,2,3»)."""
+    groups = re.fullmatch(r"[1-9]\d{0,2}(?:[ .]\d{3})+(?:,\d+)?", num)
     out: list[float] = []
     if re.fullmatch(r"\d+(?:[.,]\d+)?", num):
         out.append(float(num.replace(",", ".")))
@@ -143,8 +146,10 @@ def grade(answer: str, solution: Solution) -> Grade:
     right = next((v for v in converted if close(v)), None)
     normalized = f"{_fmt(right if right is not None else converted[0])} {solution.unit}"
     if right is not None:
-        return Grade(Outcome.CORRECT, None, normalized)
+        return Grade(Outcome.CORRECT, normalized=normalized)
     # Stessa grandezza e stesso numero ma con un multiplo diverso («4 km/s²»): il calcolo torna, l'unità no.
     if any(close(v) for v in written):
-        return Grade(Outcome.PARTIAL, None, normalized)
-    return Grade(Outcome.WRONG, None, normalized)
+        return Grade(Outcome.PARTIAL, error=ErrorKind.UNIT_MULTIPLE, normalized=normalized)
+    error = next((k for k, wrong in solution.mistakes
+                  if any(math.isclose(v, wrong, rel_tol=solution.tolerance) for v in converted)), None)
+    return Grade(Outcome.WRONG, error=error, normalized=normalized)

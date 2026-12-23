@@ -398,6 +398,7 @@ export interface Exercise {
   steps: StudyStep[];
   contentVersion: string;
   reviewed: boolean;
+  skillId?: string | null;
 }
 
 /** Competenze e obiettivo (CR-003 I7). OPENED: esercizio già aperto, nessun giudizio su com'è andato. */
@@ -412,6 +413,25 @@ export interface Skill {
   exercise: ExerciseSummary | null;
   reviewed: boolean;
   status: "TO_TRY" | "OPENED" | "ATTEMPTED";
+  /** Nullo: il server non può ancora proporre (migrazione 0017). */
+  decision?: SkillDecision | null;
+}
+
+/** Prossimo passo (CR-003 I9): lo calcola il core con regole fisse, a ogni lettura. */
+export interface SkillDecision {
+  action: "CLARIFY" | "INITIAL_CHECK" | "FIRST_EXERCISE" | "CHANGE_EXPLANATION" | "ANOTHER_EXAMPLE" | "HINTS_CLOSED"
+    | "ASK_HOW" | "CHALLENGE" | "CHANGE_CONTEXT" | "BACK_TO_LEVEL" | "ANOTHER_DAY";
+  rule: number;
+  reason: string;
+  proposedOn: string;
+  level: number;
+  exercise: ExerciseSummary | null;
+  basedOn: string[];
+  policyVersion: string;
+  sessionId: string | null;
+  explanation: string | null;
+  prerequisite: { skill: { id: string; title: string }; exercise: ExerciseSummary } | null;
+  check: { question: number; total: number; started: boolean } | null;
 }
 
 export interface LearningView {
@@ -470,6 +490,8 @@ export interface AttemptIn {
   usedHelps?: OpenedHelp[];
   helpedByPerson?: boolean;
   timeZone?: string;
+  /** Lo studente conferma o esclude l'errore ipotizzato dal server. */
+  errorConfirmed?: boolean;
 }
 
 export interface AttemptView {
@@ -489,6 +511,9 @@ export interface AttemptView {
   usedHelps: OpenedHelp[];
   helpedByPerson: boolean;
   revisions: number;
+  errorKind?: string | null;
+  errorText?: string | null;
+  errorConfirmed?: boolean | null;
 }
 
 export interface SkillHistory {
@@ -498,7 +523,7 @@ export interface SkillHistory {
     assessed: number; correct: number; partial: number; wrong: number; autonomyKnown: number; correctAlone: number;
     correctWithTools: number; autonomyUnknown: number; notAssessed: number;
   };
-  attempts: { sessionId: string; exerciseTitle: string; counted: boolean; attempt: AttemptView }[];
+  attempts: { sessionId: string; exerciseTitle: string; counted: boolean; challenge?: boolean; attempt: AttemptView }[];
 }
 
 export interface SessionEventIn {

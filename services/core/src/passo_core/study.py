@@ -98,19 +98,23 @@ def _help(h: list | None) -> OpenedHelp | None:
 
 
 ATTEMPT_COLUMNS = ("id, ordinal, at, time_zone, local_date, content_version, answer, outcome, assessed_by, issue, "
-                   "autonomy, to_clarify, tools, used_helps, helped_by_person, revisions")
+                   "autonomy, to_clarify, tools, used_helps, helped_by_person, revisions, error_confirmed")
 
 
 def attempts_ready(cur: psycopg.Cursor) -> bool:
-    """Il codice può arrivare in produzione prima della migrazione 0016: lo studio di sempre deve continuare."""
-    cur.execute("SELECT to_regclass('app.attempt') IS NOT NULL AS ready")
+    """Il codice può arrivare in produzione prima delle migrazioni 0016 e 0017: lo studio di sempre deve continuare."""
+    cur.execute("SELECT to_regclass('app.skill_check') IS NOT NULL AS ready")
     row = cur.fetchone()
     return row is not None and bool(row["ready"])
 
 
-def attempt_view(r: dict) -> AttemptView:
+def attempt_view(r: dict, exercise_id: str) -> AttemptView:
+    # L'errore ipotizzato non si salva: si ricava dalla risposta, così segue una rettifica e le rubriche aggiornate.
+    kind = content.grade(exercise_id, r["answer"]).error if r["assessed_by"] == AssessedBy.RUBRIC else None
     return AttemptView.model_validate({k.strip(): r[k.strip()] for k in ATTEMPT_COLUMNS.split(",")}
-                                      | {"used_helps": [_help(h) for h in r["used_helps"]]})
+                                      | {"used_helps": [_help(h) for h in r["used_helps"]], "error_kind": kind,
+                                         "error_text": content.error_text(exercise_id, kind) if kind else None,
+                                         "error_confirmed": r["error_confirmed"] if kind else None})
 
 
 def _view(cur: psycopg.Cursor, row: dict) -> SessionView:
@@ -128,7 +132,7 @@ def _view(cur: psycopg.Cursor, row: dict) -> SessionView:
     if attempts_ready(cur):
         cur.execute(f"SELECT {ATTEMPT_COLUMNS} FROM app.attempt WHERE session_id = %s ORDER BY ordinal",  # noqa: S608
                     (row["id"],))
-        attempts = [attempt_view(r) for r in cur.fetchall()]
+        attempts = [attempt_view(r, row["exercise_id"]) for r in cur.fetchall()]
     return SessionView(
         id=row["id"], profile_id=row["profile_id"], exercise_id=row["exercise_id"], plan_id=row["plan_id"],
         block_seq=row["block_seq"], block_label=row["block_label"], state=row["state"],
@@ -320,12 +324,13 @@ def _save_attempt(cur: psycopg.Cursor, household_id: UUID, session: dict, ordina
     cur.execute(
         "INSERT INTO app.attempt (id, household_id, session_id, ordinal, content_version, at, time_zone, local_date, "
         "answer, normalized, outcome, assessed_by, issue, autonomy, to_clarify, tools, used_helps, helped_by_person, "
-        "revisions) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+        "revisions, error_confirmed) "
+        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
         (a.data.attempt_id, household_id, session["id"], ordinal, a.content_version, a.at, zone, local.date(), answer,
          g.normalized, g.outcome.value, None if g.outcome is Outcome.NOT_ASSESSED else by.value,
          g.issue.value if g.issue else None, a.autonomy.value, a.to_clarify,
          [t.value for t in dict.fromkeys(a.data.tools)], Jsonb([[x, k.value] for x, k in a.used_helps]),
-         a.data.helped_by_person, a.revisions))
+         a.data.helped_by_person, a.revisions, a.data.error_confirmed))
 
 
 def recompute(cur: psycopg.Cursor, household_id: UUID, session_id: UUID, *, bump: bool = False) -> int:

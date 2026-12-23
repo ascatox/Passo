@@ -176,7 +176,7 @@ def test_migration_0016_and_rollback_keep_old_sessions_without_results(old_stack
             if s["id"] == SKILL} == {"OPENED"}
     assert rows(dsn) == before
 
-    alembic(dsn, "upgrade", "0016_attempts")
+    alembic(dsn, "upgrade", "head")
     after = rows(dsn)
     assert after == before and owner_query(dsn, "SELECT count(*) FROM app.attempt") == [(0,)]  # nessuna risposta inventata
     got = stack.api.get(url(), headers=h).json()
@@ -186,5 +186,5 @@ def test_migration_0016_and_rollback_keep_old_sessions_without_results(old_stack
     alembic(dsn, "downgrade", "0015_learning_goal")
     assert owner_query(dsn, "SELECT to_regclass('app.attempt')") == [(None,)]
     assert owner_query(dsn, "SELECT state, event_count FROM app.study_session") == [("COMPLETED", 1)]
-    alembic(dsn, "upgrade", "0016_attempts")
+    alembic(dsn, "upgrade", "head")
     assert stack.api.get(url(), headers=h).json()["attempts"] == []

@@ -79,6 +79,7 @@ test("AL04 · un indizio aperto non decide nulla; dico io come ci sono arrivato 
   await expect(page.getByTestId("attempt")).not.toContainText("4 m/s");
   expect((await history(request)).attempts[0].attempt.autonomy).toBe("UNKNOWN");
 
+  await page.getByRole("button", { name: "Non lo so" }).click(); // I9: l'errore ipotizzato si può lasciar perdere
   await page.getByRole("button", { name: "Con un suggerimento" }).click();
   await page.getByTestId("attempt").getByRole("button", { name: "Indizio" }).click();
   expect(await axe(page)).toEqual([]);

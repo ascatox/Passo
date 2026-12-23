@@ -698,6 +698,7 @@ class Exercise(ApiModel):
     steps: list[StudyStep]
     content_version: str
     reviewed: bool = Field(description="Rivisto da un tutor. Falso finché la revisione non c'è")
+    skill_id: str | None = Field(default=None, description="Abilità principale (CR-003). Nulla: nessuna associazione")
 
 
 class SkillStatus(StrEnum):
@@ -713,6 +714,54 @@ class SkillRef(ApiModel):
     title: str
 
 
+class NextAction(StrEnum):
+    """Azioni del motore di adattamento (CR-003 I9). Le sceglie il core con regole fisse, mai un modello."""
+
+    CLARIFY = "CLARIFY"  # regola 1: risposta da sistemare o dati contraddittori
+    INITIAL_CHECK = "INITIAL_CHECK"  # regola 2: due domande brevi, si possono saltare
+    FIRST_EXERCISE = "FIRST_EXERCISE"  # regola 2, prova iniziale saltata
+    CHANGE_EXPLANATION = "CHANGE_EXPLANATION"  # regola 3: stesso errore confermato in giorni diversi
+    ANOTHER_EXAMPLE = "ANOTHER_EXAMPLE"  # regola 4
+    HINTS_CLOSED = "HINTS_CLOSED"  # regola 5: variante con indizi chiusi ma disponibili
+    ASK_HOW = "ASK_HOW"  # regola 6
+    CHALLENGE = "CHALLENGE"  # regola 7: valutata a parte
+    CHANGE_CONTEXT = "CHANGE_CONTEXT"  # regola 7 al livello massimo
+    BACK_TO_LEVEL = "BACK_TO_LEVEL"  # dopo una sfida non riuscita: il livello raggiunto resta
+    ANOTHER_DAY = "ANOTHER_DAY"  # regola 8
+
+
+class SkillCheck(ApiModel):
+    question: int = Field(ge=1)
+    total: int
+    started: bool
+
+
+class SkillCheckPut(ApiModel):
+    active: bool = Field(description="true: inizia la prova iniziale; false: saltala o chiudila")
+
+
+class Prerequisite(ApiModel):
+    skill: SkillRef
+    exercise: ExerciseSummary
+
+
+class SkillDecision(ApiModel):
+    """Prossimo passo proposto. Si ricalcola a ogni lettura dai tentativi: rettificarne uno cambia la proposta."""
+
+    action: NextAction
+    rule: int = Field(ge=1, le=8, description="Riga della tabella delle regole (CR-003 §5)")
+    reason: str = Field(description="Motivo leggibile, in una frase o due")
+    proposed_on: date = Field(description="Giorno proposto: non è una scadenza")
+    level: int
+    exercise: ExerciseSummary | None
+    based_on: list[UUID] = Field(description="Tentativi che spiegano la proposta")
+    policy_version: str
+    session_id: UUID | None = Field(default=None, description="Prova su cui serve una risposta (regole 1 e 6)")
+    explanation: str | None = Field(default=None, description="Un altro modo di vederlo (regola 3)")
+    prerequisite: Prerequisite | None = None
+    check: SkillCheck | None = None
+
+
 class Skill(ApiModel):
     id: str = Field(description="Stabile: non cambia se cambiano titolo o descrizione")
     version: int
@@ -724,6 +773,8 @@ class Skill(ApiModel):
                                                          "quindi non si può scegliere come obiettivo")
     reviewed: bool = Field(description="Rivisto da un tutor. Falso: contenuto sperimentale")
     status: SkillStatus
+    decision: SkillDecision | None = Field(default=None, description=(
+        "Nullo: abilità senza esercizio, oppure migrazione 0017 non ancora applicata"))
 
 
 class SkillCounts(ApiModel):
@@ -743,7 +794,8 @@ class SkillCounts(ApiModel):
 class SkillAttempt(ApiModel):
     session_id: UUID
     exercise_title: str
-    counted: bool = Field(description="È il primo tentativo valutato della prova: entra nei conteggi")
+    counted: bool = Field(description="È il primo tentativo valutato di una prova ordinaria: entra nei conteggi")
+    challenge: bool = Field(default=False, description="Sfida: valutata a parte, mai nei conteggi")
     attempt: AttemptView
 
 
@@ -831,6 +883,17 @@ class AnswerIssue(StrEnum):
     UNIT_INCOMPATIBLE = "UNIT_INCOMPATIBLE"  # unità di un'altra grandezza
 
 
+class ErrorKind(StrEnum):
+    """Errori riconoscibili dal risultato. È un'ipotesi: conta solo se lo studente la conferma."""
+
+    WRONG_OPERATION = "WRONG_OPERATION"
+    INVERTED = "INVERTED"
+    FORCES_ADDED = "FORCES_ADDED"
+    ONE_FORCE = "ONE_FORCE"
+    UNIT_NOT_CONVERTED = "UNIT_NOT_CONVERTED"
+    UNIT_MULTIPLE = "UNIT_MULTIPLE"
+
+
 class Autonomy(StrEnum):
     ALONE = "ALONE"
     ALLOWED_TOOLS = "ALLOWED_TOOLS"  # compatibile con l'autonomia
@@ -863,6 +926,7 @@ class AttemptIn(ApiModel):
     helped_by_person: bool = Field(default=False, description="Una persona ha aiutato sulla soluzione. Ricordare di "
                                                               "iniziare è un'altra cosa e non si registra qui")
     time_zone: Annotated[str, Field(max_length=60)] | None = Field(default=None, description="Fuso IANA")
+    error_confirmed: bool | None = Field(default=None, description="Lo studente conferma o esclude l'errore ipotizzato")
 
 
 class AttemptView(ApiModel):
@@ -877,6 +941,9 @@ class AttemptView(ApiModel):
     assessed_by: AssessedBy | None
     issue: AnswerIssue | None
     autonomy: Autonomy
+    error_kind: ErrorKind | None = Field(default=None, description="Errore ipotizzato dal risultato")
+    error_text: str | None = Field(default=None, description="Lo stesso, da chiedere allo studente")
+    error_confirmed: bool | None = None
     to_clarify: bool = Field(description="Dati contraddittori («da solo» con un aiuto usato): autonomia sconosciuta")
     tools: list[StudyTool]
     used_helps: list[OpenedHelp]

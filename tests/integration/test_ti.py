@@ -106,6 +106,7 @@ def snapshot(stack: Stack) -> list:
                   (SELECT json_agg(t ORDER BY t.id) FROM (SELECT id, state, revision, items FROM ingest.capture) t),
                   (SELECT count(*) FROM ingest.capture_message),
                   (SELECT json_agg(t ORDER BY t.profile_id) FROM app.learning_goal t),
+                  (SELECT json_agg(t ORDER BY t.profile_id) FROM app.skill_check t),
                   (SELECT json_agg(t ORDER BY t.id) FROM app.attempt t)"""
     return list(owner_query(stack.owner_dsn, q)[0])
 
@@ -150,6 +151,7 @@ CALLS: list[tuple[str, str, dict | None, dict[str, str]]] = [
     # CR-003 I7 (AL02): competenze e obiettivo del profilo.
     ("GET", "/v1/profiles/{profile_id}/learning", None, {}),
     ("GET", "/v1/profiles/{profile_id}/learning/skills/{skill_id}", None, {}),
+    ("PUT", "/v1/profiles/{profile_id}/learning/skills/{skill_id}/check", {"active": True}, {}),
     ("PUT", "/v1/profiles/{profile_id}/learning/goal", {"skillId": "fis-ricavare-massa"}, {}),
     ("DELETE", "/v1/profiles/{profile_id}/learning/goal", None, {}),
     ("GET", "/v1/profiles/{profile_id}/sessions", None, {}),

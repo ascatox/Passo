@@ -1,4 +1,4 @@
-import type { AnswerIssue, AttemptIn, AttemptView, Autonomy, HelpKind, Outcome } from "../api/types";
+import type { AnswerIssue, AttemptIn, AttemptView, Autonomy, HelpKind, Outcome, SkillDecision } from "../api/types";
 import { HELP_LABEL } from "./study";
 
 export const OUTCOME_LABEL: Record<Outcome, string> = {
@@ -27,10 +27,30 @@ export function autonomyText(a: AttemptView): string {
 
 /** Lo stato completo del tentativo già salvato, da rimandare con una modifica: niente si perde per strada. */
 export function resend(a: AttemptView, change: Partial<AttemptIn>): AttemptIn {
+  // Una risposta diversa cancella la conferma: riguardava l'errore della risposta di prima.
+  const confirmed = change.answer === undefined && a.errorConfirmed != null ? { errorConfirmed: a.errorConfirmed } : {};
   return {
     attemptId: a.id, ...(a.answer ? { answer: a.answer } : {}), autonomy: a.autonomy, tools: a.tools,
-    usedHelps: a.usedHelps, helpedByPerson: a.helpedByPerson, timeZone: a.timeZone, ...change,
+    usedHelps: a.usedHelps, helpedByPerson: a.helpedByPerson, timeZone: a.timeZone, ...confirmed, ...change,
   };
 }
 
 export const deviceZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+/** Titolo del prossimo passo. Il motivo arriva dal server, insieme alla regola. */
+export const ACTION_TITLE: Record<SkillDecision["action"], string> = {
+  CLARIFY: "Chiariamo l'ultima prova", INITIAL_CHECK: "Una breve prova iniziale", FIRST_EXERCISE: "Il primo esercizio",
+  CHANGE_EXPLANATION: "Vediamolo in un altro modo", ANOTHER_EXAMPLE: "Un altro esempio", HINTS_CLOSED: "Ora con gli aiuti chiusi",
+  ASK_HOW: "Come ci sei arrivato?", CHALLENGE: "Una sfida, se ti va", CHANGE_CONTEXT: "Una situazione diversa",
+  BACK_TO_LEVEL: "Un esercizio al tuo livello", ANOTHER_DAY: "Una prova in un altro giorno",
+};
+
+/** «oggi», «domani» o la data. Il giorno è un suggerimento, non una scadenza. */
+export function dayText(iso: string, today = new Date()): string {
+  const d = new Date(`${iso}T12:00:00`);
+  const t = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 12);
+  const n = Math.round((d.getTime() - t.getTime()) / 86_400_000);
+  if (n <= 0) return "oggi";
+  if (n === 1) return "domani";
+  return d.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" });
+}

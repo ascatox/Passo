@@ -15,7 +15,8 @@ iterazione aggiunge qui prove, limiti e la prossima.
 | I6 · Acquisizione da fonti diverse (CR-001, seconda consegna) | consegnata (21/12) | sezione I6 qui sotto |
 | I7 · Profilo e competenze (CR-003, prima consegna) | consegnata (23/12) | sezione I7 qui sotto e [Rapporto_CR-003_I7.md](Rapporto_CR-003_I7.md) |
 | I8 · Tentativi, aiuti e strumenti (CR-003) | consegnata (23/12) | sezione I8 qui sotto e [Rapporto_CR-003_I8.md](Rapporto_CR-003_I8.md) |
-| I9–I15 · Tutor adattivo (CR-003) | da fare, una per volta | — |
+| I9 · Regole e prova iniziale (CR-003) | consegnata (23/12) | sezione I9 qui sotto e [Rapporto_CR-003_I9.md](Rapporto_CR-003_I9.md) |
+| I10–I15 · Tutor adattivo (CR-003) | da fare, una per volta | — |
 
 ## CR-001 · prima consegna (21/12/2026)
 
@@ -444,4 +445,27 @@ Dettagli, regole, demo e ripristino nel [rapporto](Rapporto_CR-003_I8.md).
 
 **Limiti.** Safari su iPad e lettore di schermo non eseguiti. Soluzioni e tolleranza non riviste da un tutor.
 
-Prossima iterazione: **I9**.
+## I9 · Regole e prova iniziale (23/12/2026)
+
+Regole, scelte da confermare, demo e ripristino nel [rapporto](Rapporto_CR-003_I9.md).
+
+**Problema.** Passo registrava le prove ma non diceva che cosa fare dopo.
+
+**Cosa cambia.**
+- In «Cosa sto imparando» compare «Il prossimo passo»: una proposta sola, con il motivo e un giorno suggerito.
+- Chi non ha ancora prove trova due domande brevi della stessa difficoltà, che può saltare.
+- Un errore riconoscibile diventa una domanda. Conta solo se lo studente lo conferma.
+- «Rivedi» in «Le mie prove» corregge una prova passata e ricalcola la proposta.
+- Le sfide si contano a parte e non fanno mai perdere il livello raggiunto.
+
+**Prove.**
+
+| Prova | Esito | Evidenza |
+|---|---|---|
+| AL07 sequenza della sezione 6, dato mancante, stesso giorno | superato | `services/core/tests/test_adapt.py`, `tests/integration/test_adaptation.py`, `e2e/cr003-i9-regole.spec.ts` |
+| AL08 errore ripetuto, errore singolo, rettifica | superato | stessi file |
+| AL09 ordine di arrivo diverso, nessun modello | superato | `test_adapt.py`, `test_adaptation.py` |
+
+**Limiti.** Safari su iPad e lettore di schermo non eseguiti. Contenuti non rivisti da un tutor.
+
+Prossima iterazione: **I10**.

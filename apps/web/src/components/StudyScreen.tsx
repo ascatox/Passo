@@ -14,6 +14,7 @@ import { Announcer } from "./Announcer";
 import { AttemptCard } from "./AttemptCard";
 import { FormularyPanel } from "./FormularyPanel";
 import { LearningPanel } from "./LearningPanel";
+import { leadsToNext } from "./NextStep";
 import { PinGate } from "./PinGate";
 import { pagesLabel, PageViewer } from "./SourcesScreen";
 
@@ -432,6 +433,10 @@ export function StudyScreen({ userId, profileId, hasPin = false, start, onStartU
           {local.state === "COMPLETED" && (
             <Summary session={session} pendingCount={pendingCount} offline={offline} local={local} exercise={exercise}
               onAnother={() => void another()} onToday={session.planId ? onToday : undefined} act={act}
+              onNext={() => {
+                setLearning(true);
+                focusNext.current = "learning-title";
+              }}
               pin={{ profileId, hasPin }} />
           )}
         </>
@@ -735,7 +740,7 @@ const AUDIENCE: Record<SummaryAudience, string> = { FAMILY: "Famiglia", TUTOR: "
 /** Riepilogo selettivo (B17, RF10): lo studente sceglie le voci; anteprima sul dispositivo, nessun invio. */
 const PRIVATE_KINDS = new Set(["PRIVATE_NOTE", "QUESTION"]);
 
-function Summary({ session, local, exercise, pendingCount, offline, onAnother, onToday, act, pin }: {
+function Summary({ session, local, exercise, pendingCount, offline, onAnother, onToday, onNext, act, pin }: {
   pin: { profileId: string; hasPin: boolean };
   session: SessionView;
   local: LocalSession;
@@ -744,6 +749,7 @@ function Summary({ session, local, exercise, pendingCount, offline, onAnother, o
   offline: boolean;
   onAnother: () => void;
   onToday?: () => void;
+  onNext: () => void;
   act: Act;
 }) {
   const [audience, setAudience] = useState<SummaryAudience>("FAMILY");
@@ -875,6 +881,9 @@ function Summary({ session, local, exercise, pendingCount, offline, onAnother, o
         </section>
       )}
       <div className="actions">
+        {ready && leadsToNext(exercise, session) && (
+          <button type="button" className="secondary" onClick={onNext}>Vedi il prossimo passo</button>
+        )}
         <button type="button" className="secondary" onClick={onAnother}>Prova un altro esercizio</button>
         {onToday && <button type="button" className="secondary" onClick={onToday}>Torna a Oggi</button>}
       </div>

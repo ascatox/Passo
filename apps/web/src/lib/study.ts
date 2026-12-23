@@ -24,6 +24,8 @@ function saveAttempt(attempts: LocalAttempt[], a: AttemptIn, at: string): LocalA
     assessedBy: a.selfOutcome ? "SELF" : kept ? old.assessedBy : null, issue: kept ? old.issue : null,
     autonomy: a.autonomy ?? "UNKNOWN", toClarify: false, tools: a.tools ?? [], usedHelps: a.usedHelps ?? [],
     helpedByPerson: !!a.helpedByPerson, revisions: old?.revisions ?? 0,
+    errorKind: kept ? old.errorKind : null, errorText: kept ? old.errorText : null,
+    errorConfirmed: kept ? a.errorConfirmed ?? null : null,
     pending: a.selfOutcome ? false : kept ? old.pending : true,
   };
   return old ? attempts.map((x) => (x.id === old.id ? next : x)) : [...attempts, next];

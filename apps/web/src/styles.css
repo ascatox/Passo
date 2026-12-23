@@ -631,3 +631,12 @@ main.today .now-subject { overflow-wrap: anywhere; }
 .skill-history summary { padding: 0.7rem 0; font-weight: 600; cursor: pointer; }
 .skill-history ul { padding-left: 1.1rem; margin: 0.5rem 0; }
 .skill-history li { overflow-wrap: anywhere; }
+
+/* CR-003 I9 · il prossimo passo */
+.next-step { background: var(--action-soft); border-radius: var(--radius-sm); padding: 0.9rem 1.1rem; margin: 1rem 0; }
+.next-step h4 { font-size: 1.1rem; margin-top: 0; }
+.next-step .explanation { border-left: 4px solid var(--action); padding-left: 0.8rem; margin: 0.75rem 0; }
+.next-step .prerequisite { margin: 0.75rem 0; }
+.next-step p { margin: 0.4rem 0 0.6rem; }
+.next-step h4 { margin-bottom: 0.4rem; }
+.skill.chosen { grid-column: 1 / -1; } /* la proposta ha bisogno di spazio, e le altre schede non si allungano */

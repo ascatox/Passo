@@ -194,3 +194,8 @@ completato`, poi toglila. Finché manca, «Cosa sto imparando» mostra un errore
 
 **Migrazione 0016**: stessa procedura; si può applicare insieme alla 0015 con un solo avvio. Finché manca, gli esercizi
 funzionano come prima e la domanda sul risultato non compare.
+
+## 10. Prossimo passo (CR-003 I9)
+
+**Migrazione 0017**: stessa procedura, insieme alla 0015 e alla 0016 con un solo avvio. Finché manca, gli esercizi
+funzionano come prima, senza la domanda sul risultato e senza «Il prossimo passo».

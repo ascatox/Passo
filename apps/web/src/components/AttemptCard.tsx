@@ -95,7 +95,7 @@ function Answer({ last, count, local, offline, save }: {
               setEditing("fix");
             }}>Ho scritto male</button>
           </div>
-          <How key={last.id} attempt={last} opened={local.openedHelps} save={save} />
+          <Questions key={last.id} attempt={last} opened={local.openedHelps} save={save} />
         </>
       )}
       {mode && (
@@ -115,6 +115,27 @@ function Answer({ last, count, local, offline, save }: {
       )}
     </>
   );
+}
+
+/** Una domanda alla volta: prima l'errore ipotizzato, se c'è, poi come ci è arrivato. */
+function Questions(props: { attempt: LocalAttempt; opened: OpenedHelp[]; save: Save }) {
+  const { attempt, save } = props;
+  const [skipped, setSkipped] = useState(false);
+  if (!attempt.pending && attempt.errorText && attempt.errorConfirmed == null && !skipped) {
+    const answer = (errorConfirmed: boolean) => void save(resend(attempt, { errorConfirmed }), "Salvato.", "attempt-title");
+    return (
+      <div role="group" aria-labelledby="error-title" className="how">
+        <p id="error-title"><strong>Può essere andata così: {attempt.errorText}?</strong></p>
+        <p className="hint">È solo un&apos;ipotesi. Se la confermi, la uso per proporti la spiegazione giusta.</p>
+        <div className="actions">
+          <button type="button" className="secondary small" onClick={() => answer(true)}>Sì, è andata così</button>
+          <button type="button" className="secondary small" onClick={() => answer(false)}>No</button>
+          <button type="button" className="link-button" onClick={() => setSkipped(true)}>Non lo so</button>
+        </div>
+      </div>
+    );
+  }
+  return <How {...props} />;
 }
 
 /** «Come ci sei arrivato?»: si chiede solo se manca. Un aiuto aperto non decide nulla: lo dice lo studente. */

@@ -53,7 +53,7 @@ test("AL01 · scelgo «Ricavare l'accelerazione», ricarico, la ritrovo e Inizia
   await page.screenshot({ path: `${shotsDir}/i7-competenze.png`, fullPage: true });
 
   await page.getByRole("button", { name: "Scegli come obiettivo: Ricavare l'accelerazione" }).click();
-  await expect(page.getByTestId(ACC).getByRole("heading")).toBeFocused();
+  await expect(page.getByTestId(ACC).getByRole("heading", { level: 3 })).toBeFocused();
   await expect(page.getByTestId(ACC)).toContainText("Il tuo obiettivo");
 
   await page.reload();
@@ -64,6 +64,8 @@ test("AL01 · scelgo «Ricavare l'accelerazione», ricarico, la ritrovo e Inizia
   expect(await axe(page)).toEqual([]);
   await page.screenshot({ path: `${shotsDir}/i7-obiettivo.png`, fullPage: true });
 
+  // Da I9 un profilo nuovo trova prima la prova iniziale, che si può saltare.
+  await page.getByTestId(ACC).getByRole("button", { name: "Salta la prova" }).click();
   await page.getByTestId(ACC).getByRole("button", { name: "Inizia: Forza e massa: trova l'accelerazione" }).click();
   await expect(page.locator("#step-title")).toBeFocused();
   await expect(page.getByTestId("statement"))
