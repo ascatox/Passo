@@ -81,6 +81,7 @@ class ErrorCode(StrEnum):
     HOUSEHOLD_EXISTS = "HOUSEHOLD_EXISTS"
     # Competenze e obiettivo (CR-003)
     UNKNOWN_SKILL = "UNKNOWN_SKILL"
+    TRAINING_STALE = "TRAINING_STALE"  # CR-003 I10: la proposta di oggi è cambiata
     # Prove
     TRIAL_OPEN_ITEMS = "TRIAL_OPEN_ITEMS"
     TRIAL_CLOSED = "TRIAL_CLOSED"

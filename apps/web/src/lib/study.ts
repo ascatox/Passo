@@ -3,10 +3,14 @@ import type { AttemptIn, AttemptView, HelpKind, OpenedHelp, SessionEventIn, Sess
 /**
  * Stato della sessione sul dispositivo (B13, B14): lo stato ricevuto dal server più gli eventi ancora in coda.
  * Stesse regole di passo_core.domain.study (casi condivisi in packages/contracts/fixtures/study_replay.json),
- * senza il calcolo del tempo, che fa solo il server e non si mostra durante lo studio (RN02).
+ * compreso il tempo attivo. Serve al timer facoltativo dell'allenamento (I10); altrove non si mostra (RN02).
  */
 export type LocalSession = Pick<SessionView,
-  "state" | "currentStepId" | "stepsDone" | "openedHelps" | "visibleHelp" | "notes"> & { attempts?: LocalAttempt[] | null };
+  "state" | "currentStepId" | "stepsDone" | "openedHelps" | "visibleHelp" | "notes" | "activeSeconds"> & {
+  attempts?: LocalAttempt[] | null; startedAt?: string; lastEventAt?: string };
+
+/** Oltre questo silenzio il tempo non conta (passo_core.domain.study.HEARTBEAT_GAP_S). */
+export const GAP_S = 90;
 
 /** `pending`: salvato sul dispositivo, non ancora corretto dal server. */
 export type LocalAttempt = AttemptView & { pending?: boolean };
@@ -25,14 +29,14 @@ function saveAttempt(attempts: LocalAttempt[], a: AttemptIn, at: string): LocalA
     autonomy: a.autonomy ?? "UNKNOWN", toClarify: false, tools: a.tools ?? [], usedHelps: a.usedHelps ?? [],
     helpedByPerson: !!a.helpedByPerson, revisions: old?.revisions ?? 0,
     errorKind: kept ? old.errorKind : null, errorText: kept ? old.errorText : null,
-    errorConfirmed: kept ? a.errorConfirmed ?? null : null,
+    errorConfirmed: kept ? a.errorConfirmed ?? null : null, stepId: a.stepId ?? null,
     pending: a.selfOutcome ? false : kept ? old.pending : true,
   };
   return old ? attempts.map((x) => (x.id === old.id ? next : x)) : [...attempts, next];
 }
 
-export function initial(steps: string[]): LocalSession {
-  return { state: "ACTIVE", currentStepId: steps[0] ?? null, stepsDone: [], openedHelps: [], visibleHelp: null,
+export function initial(steps: string[], startedAt?: string): LocalSession {
+  return { ...(startedAt ? { startedAt, lastEventAt: startedAt, activeSeconds: 0 } : {}), state: "ACTIVE", currentStepId: steps[0] ?? null, stepsDone: [], openedHelps: [], visibleHelp: null,
     notes: [] };
 }
 
@@ -85,9 +89,22 @@ export function apply(steps: string[], s: LocalSession, e: SessionEventIn): { s:
   }
 }
 
-export function fold(steps: string[], base: LocalSession, events: SessionEventIn[]): LocalSession {
+/** Tempo attivo dopo un evento: conta l'intervallo dall'evento prima, se si stava lavorando e c'erano segnali. */
+function timed(before: LocalSession, after: LocalSession, e: SessionEventIn, gap: number): LocalSession {
+  if (!before.lastEventAt) return after;
+  const last = Date.parse(before.lastEventAt);
+  const t = Math.max(Date.parse(e.at), Date.parse(before.startedAt ?? before.lastEventAt));
+  const kept = e.type.startsWith("NOTE_") || e.type === "ATTEMPT_SAVED"; // non interrompono il conteggio sul server
+  const seconds = (t - last) / 1000;
+  const counts = before.state === "ACTIVE" && seconds > 0 && !(e.type === "PAUSE" && e.reason === "RECOVERED")
+    && (kept || seconds <= gap);
+  return { ...after, activeSeconds: (before.activeSeconds ?? 0) + (counts ? seconds : 0),
+    lastEventAt: t > last ? new Date(t).toISOString() : before.lastEventAt };
+}
+
+export function fold(steps: string[], base: LocalSession, events: SessionEventIn[], gap = GAP_S): LocalSession {
   const ordered = [...events].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.seq - b.seq));
-  return ordered.reduce((s, e) => apply(steps, s, e).s, base);
+  return ordered.reduce((s, e) => timed(s, apply(steps, s, e).s, e, gap), base);
 }
 
 export const HELP_LABEL: Record<HelpKind, string> = {

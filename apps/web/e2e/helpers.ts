@@ -102,5 +102,6 @@ with psycopg.connect(dsn) as c:
                          ("session_event", ("at",), "session_id"), ("attempt", ("at", "local_date"), "session_id")):
         sets = ", ".join(f"{x} = {x} - make_interval(days => %(d)s)" for x in cols)
         c.execute(f"UPDATE app.{t} SET {sets} WHERE {key} = %(s)s", {"d": days, "s": sid})
+    c.execute("UPDATE app.training_decision SET day = day - %s WHERE session_id = %s", (days, sid))
 `, sessionId, String(days), db], { cwd: ROOT, stdio: "pipe" });
 }

@@ -148,6 +148,11 @@ def _future(slots, day: date) -> tuple[tuple[date, int], ...]:
     return tuple(out)
 
 
+def first_free_day(cur: psycopg.Cursor, profile_id: UUID, day: date, minutes: int) -> date | None:
+    """Primo giorno dopo `day` con almeno `minutes` di disponibilità: un suggerimento, i compiti vengono prima."""
+    return next((d for d, free in _future(_slots(cur, profile_id), day) if free >= minutes), None)
+
+
 def _commitments(cur: psycopg.Cursor, profile_id: UUID, day: date) -> list[dict]:
     """Impegni attivi del profilo ancora da fare: con data dal giorno in poi, oppure senza scadenza (NONE).
     Una data ancora da comunicare (UNKNOWN) resta in agenda ma non entra nel piano finché non si conosce."""

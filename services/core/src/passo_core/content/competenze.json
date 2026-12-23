@@ -1,5 +1,5 @@
 {
- "version": "2026-12-23.2",
+ "version": "2026-12-23.3",
  "skills": [
   {
    "id": "fis-riconoscere-risultante",
@@ -14,7 +14,8 @@
     "fis-ris-02"
    ],
    "otherWays": {},
-   "challengePrerequisite": null
+   "challengePrerequisite": null,
+   "example": null
   },
   {
    "id": "fis-controllare-unita",
@@ -29,7 +30,8 @@
     "fis-uni-02"
    ],
    "otherWays": {},
-   "challengePrerequisite": null
+   "challengePrerequisite": null,
+   "example": null
   },
   {
    "id": "fis-ricavare-accelerazione",
@@ -57,7 +59,15 @@
     "FORCES_ADDED": "Disegna il corpo e una freccia per ogni forza. Le frecce opposte si tolgono l'una dall'altra: quello che resta è ciò che fa accelerare.",
     "ONE_FORCE": "Disegna il corpo e una freccia per ogni forza. Le frecce opposte si tolgono l'una dall'altra: quello che resta è ciò che fa accelerare."
    },
-   "challengePrerequisite": "fis-riconoscere-risultante"
+   "challengePrerequisite": "fis-riconoscere-risultante",
+   "example": {
+    "statement": "Un corpo di 3 kg riceve una forza risultante di 27 N. Quanto vale l'accelerazione?",
+    "worked": [
+     "Conosci F e m, cerchi a.",
+     "Passaggio chiave: da F = m × a isoli a, quindi a = F / m.",
+     "a = 27 N / 3 kg = 9 m/s². Newton diviso chilogrammi dà metri al secondo quadrato."
+    ]
+   }
   },
   {
    "id": "fis-ricavare-massa",
@@ -84,7 +94,15 @@
     "FORCES_ADDED": "Disegna il corpo e una freccia per ogni forza. Le frecce opposte si tolgono l'una dall'altra: quello che resta è ciò che fa accelerare.",
     "ONE_FORCE": "Disegna il corpo e una freccia per ogni forza. Le frecce opposte si tolgono l'una dall'altra: quello che resta è ciò che fa accelerare."
    },
-   "challengePrerequisite": "fis-riconoscere-risultante"
+   "challengePrerequisite": "fis-riconoscere-risultante",
+   "example": {
+    "statement": "Una forza risultante di 20 N dà a un corpo un'accelerazione di 5 m/s². Quanto vale la massa?",
+    "worked": [
+     "Conosci F e a, cerchi m.",
+     "Passaggio chiave: da F = m × a isoli m, quindi m = F / a.",
+     "m = 20 N / 5 m/s² = 4 kg. Newton diviso metri al secondo quadrato dà chilogrammi."
+    ]
+   }
   },
   {
    "id": "fis-calcolare-forza",
@@ -109,7 +127,15 @@
     "FORCES_ADDED": "Disegna il corpo e una freccia per ogni forza. Le frecce opposte si tolgono l'una dall'altra: quello che resta è ciò che fa accelerare.",
     "ONE_FORCE": "Disegna il corpo e una freccia per ogni forza. Le frecce opposte si tolgono l'una dall'altra: quello che resta è ciò che fa accelerare."
    },
-   "challengePrerequisite": "fis-riconoscere-risultante"
+   "challengePrerequisite": "fis-riconoscere-risultante",
+   "example": {
+    "statement": "Un corpo di 4 kg accelera di 3 m/s². Quanto vale la forza risultante?",
+    "worked": [
+     "Conosci m e a, cerchi F.",
+     "Passaggio chiave: la legge F = m × a è già pronta, basta sostituire i numeri.",
+     "F = 4 kg × 3 m/s² = 12 N. Chilogrammi per metri al secondo quadrato dà newton."
+    ]
+   }
   }
  ]
 }

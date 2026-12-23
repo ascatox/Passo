@@ -18,7 +18,8 @@ function events(raw: Record<string, string>[]): SessionEventIn[] {
 describe("sessione di studio: casi condivisi con il server", () => {
   for (const c of vectors.cases) {
     it(c.name, () => {
-      const s = fold(vectors.steps, initial(vectors.steps), events(c.events));
+      const s = fold(vectors.steps, initial(vectors.steps, vectors.startedAt), events(c.events), vectors.gapS);
+      expect(Math.trunc(s.activeSeconds!)).toBe(c.expect.activeSeconds);
       expect({
         state: s.state, currentStepId: s.currentStepId, stepsDone: s.stepsDone,
         openedHelps: s.openedHelps.map((h) => [h.stepId, h.kind]),

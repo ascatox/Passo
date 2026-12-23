@@ -31,7 +31,8 @@ export function resend(a: AttemptView, change: Partial<AttemptIn>): AttemptIn {
   const confirmed = change.answer === undefined && a.errorConfirmed != null ? { errorConfirmed: a.errorConfirmed } : {};
   return {
     attemptId: a.id, ...(a.answer ? { answer: a.answer } : {}), autonomy: a.autonomy, tools: a.tools,
-    usedHelps: a.usedHelps, helpedByPerson: a.helpedByPerson, timeZone: a.timeZone, ...confirmed, ...change,
+    usedHelps: a.usedHelps, helpedByPerson: a.helpedByPerson, timeZone: a.timeZone,
+    ...(a.stepId ? { stepId: a.stepId } : {}), ...confirmed, ...change,
   };
 }
 

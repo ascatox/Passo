@@ -69,6 +69,13 @@ REASONS = {
 }
 
 
+class Example(StrictModel):
+    """Esempio svolto per «Ti mostro» (I10): non è un esercizio e non entra in nessun conteggio."""
+
+    statement: str
+    worked: list[str] = Field(min_length=1, max_length=4)
+
+
 class SkillDef(StrictModel):
     id: Id
     version: int = Field(ge=1)
@@ -80,6 +87,7 @@ class SkillDef(StrictModel):
     variants: list[Id]  # prove brevi, di ogni livello
     challengePrerequisite: Id | None  # noqa: N815 (da verificare prima della sfida)
     otherWays: dict[ErrorKind, str]  # noqa: N815 (spiegazione diversa per ogni errore riconoscibile)
+    example: Example | None
 
     def exercises(self) -> list[str]:
         return [*self.variants, *([self.exerciseId] if self.exerciseId else [])]
@@ -121,6 +129,12 @@ def validate(c: SkillCatalog) -> SkillCatalog:
         for text in s.otherWays.values():
             if any(content.leaks(text, known[eid].forbidden) for eid in s.exercises()):
                 raise ValueError(f"{s.id}: la spiegazione contiene un risultato")
+        shown = " ".join([s.example.statement, *s.example.worked]) if s.example else ""
+        if any(content.leaks(shown, known[eid].forbidden) for eid in s.exercises()):
+            raise ValueError(f"{s.id}: l'esempio contiene il risultato di un esercizio")
+        by_level = [sum(content.level(v) == n for v in s.variants) for n in _spec(s).pools]
+        if s.example and min(by_level) < 2:
+            raise ValueError(f"{s.id}: per un allenamento servono due esercizi brevi per livello")
         if s.exerciseId and len(_spec(s).pools.get(1, ())) < POLICY.check_questions:
             raise ValueError(f"{s.id}: servono almeno {POLICY.check_questions} esercizi equivalenti")
     return c
@@ -144,6 +158,7 @@ def count(attempts: list[SkillAttempt]) -> SkillCounts:
     right = [a for a in done if a.outcome is Outcome.CORRECT]
     unknown = sum(a.autonomy is Autonomy.UNKNOWN for a in done)
     assessed = {a.session_id for a in attempts if a.counted}
+    attempts = [a for a in attempts if not a.guided]
     return SkillCounts(
         assessed=len(done), correct=len(right), partial=sum(a.outcome is Outcome.PARTIAL for a in done),
         wrong=sum(a.outcome is Outcome.WRONG for a in done), autonomy_known=len(done) - unknown,
@@ -152,7 +167,7 @@ def count(attempts: list[SkillAttempt]) -> SkillCounts:
         not_assessed=len({a.session_id for a in attempts} - assessed))
 
 
-def _known(skill_id: str) -> SkillDef:
+def known(skill_id: str) -> SkillDef:
     skill = next((s for s in catalog().skills if s.id == skill_id), None)
     if skill is None:
         raise ApiError(404, ErrorCode.UNKNOWN_SKILL, "Abilità sconosciuta")
@@ -160,16 +175,21 @@ def _known(skill_id: str) -> SkillDef:
 
 
 def _attempts(cur: psycopg.Cursor, profile_id: UUID, exercises: list[str]) -> list[tuple[dict, AttemptView]]:
-    cur.execute("SELECT a.*, s.exercise_id, s.started_at FROM app.attempt a JOIN app.study_session s "
-                "ON s.id = a.session_id WHERE s.profile_id = %s AND s.exercise_id = ANY(%s) "
+    cols = ", ".join(f"a.{c.strip()}" for c in study.ATTEMPT_COLUMNS.split(","))
+    cur.execute(f"SELECT {cols}, a.session_id, to_jsonb(a)->>'step_id' AS step_id, s.exercise_id, "  # noqa: S608
+                "s.started_at, s.training, s.guide_exercise_id FROM app.attempt a JOIN "
+                f"(SELECT id, exercise_id, started_at, {study.TRAINING_COLUMNS} FROM app.study_session "
+                "WHERE profile_id = %s AND exercise_id = ANY(%s)) s ON s.id = a.session_id "
                 "ORDER BY s.started_at, s.id, a.ordinal", (profile_id, exercises))
-    return [(r, study.attempt_view(r, r["exercise_id"])) for r in cur.fetchall()]
+    return [(r, study.attempt_view(r, r)) for r in cur.fetchall()]
 
 
 def _trials(rows: list[tuple[dict, AttemptView]]) -> dict[UUID, adapt.Trial]:
     """Una prova per sessione: il primo tentativo valutato, o l'ultimo da sistemare se non ce n'è."""
     out: dict[UUID, adapt.Trial] = {}
     for r, a in rows:
+        if study.guided(r, a.step_id):
+            continue  # fatto insieme: non dice se ci riesce da solo
         old = out.get(r["session_id"])
         if old is None or old.outcome is Outcome.NOT_ASSESSED:
             out[r["session_id"]] = adapt.Trial(
@@ -179,13 +199,13 @@ def _trials(rows: list[tuple[dict, AttemptView]]) -> dict[UUID, adapt.Trial]:
     return out
 
 
-def _today() -> datetime:
+def today() -> datetime:
     return datetime.now(UTC).astimezone(ZoneInfo(study.DEFAULT_ZONE))
 
 
 def _decisions(cur: psycopg.Cursor, profile_id: UUID, opened: dict[str, datetime]) -> dict[str, SkillDecision]:
     c = catalog()
-    now = _today()
+    now = today()
     rows = _attempts(cur, profile_id, [e for s in c.skills for e in s.exercises()])
     cur.execute("SELECT skill_id, started_at, ended_at FROM app.skill_check WHERE profile_id = %s", (profile_id,))
     checks = {r["skill_id"]: r for r in cur.fetchall()}
@@ -232,7 +252,7 @@ def _decisions(cur: psycopg.Cursor, profile_id: UUID, opened: dict[str, datetime
 def set_check(cur: psycopg.Cursor, household_id: UUID, profile_id: UUID, skill_id: str, active: bool) -> LearningView:
     """Inizia, salta o chiude la prova iniziale. Ripetere la stessa scelta nello stesso giorno non cambia nulla."""
     profiles.get(cur, profile_id)
-    if _known(skill_id).exerciseId is None:
+    if known(skill_id).exerciseId is None:
         raise ApiError(422, ErrorCode.VALIDATION_FAILED, "Questa abilità non ha una prova iniziale", fields=["skillId"])
     cur.execute(
         "INSERT INTO app.skill_check AS c (profile_id, household_id, skill_id, ended_at) "
@@ -247,17 +267,27 @@ def set_check(cur: psycopg.Cursor, household_id: UUID, profile_id: UUID, skill_i
 
 def history(cur: psycopg.Cursor, profile_id: UUID, skill_id: str) -> SkillHistory:
     profiles.get(cur, profile_id)
-    skill = _known(skill_id)
+    skill = known(skill_id)
     out: list[SkillAttempt] = []
     counted: set[UUID] = set()
     for r, a in _attempts(cur, profile_id, skill.exercises()):
         challenge = content.level(r["exercise_id"]) > 1
-        first = not challenge and a.outcome is not Outcome.NOT_ASSESSED and r["session_id"] not in counted
+        guided = study.guided(r, a.step_id)
+        first = (not guided and not challenge and a.outcome is not Outcome.NOT_ASSESSED
+                 and r["session_id"] not in counted)
         if first:
             counted.add(r["session_id"])
-        out.append(SkillAttempt(session_id=r["session_id"], exercise_title=content.summary(r["exercise_id"]).title,
-                                counted=first, challenge=challenge, attempt=a))
+        title = content.summary(study.exercise_of(r, a.step_id)).title
+        out.append(SkillAttempt(session_id=r["session_id"], exercise_title=title, counted=first,
+                                challenge=challenge and not guided, guided=guided, attempt=a))
     return SkillHistory(profile_id=profile_id, skill_id=skill_id, counts=count(out), attempts=out[::-1][:50])
+
+
+def opened(cur: psycopg.Cursor, profile_id: UUID) -> dict[str, datetime]:
+    """Ultima apertura di ogni esercizio, compresi quelli fatti insieme negli allenamenti."""
+    cur.execute(f"SELECT exercise_id, started_at, {study.TRAINING_COLUMNS} FROM app.study_session "  # noqa: S608
+                "WHERE profile_id = %s ORDER BY started_at", (profile_id,))
+    return {e: r["started_at"] for r in cur.fetchall() for e in (r["exercise_id"], r["guide_exercise_id"]) if e}
 
 
 def view(cur: psycopg.Cursor, profile_id: UUID) -> LearningView:
@@ -266,14 +296,14 @@ def view(cur: psycopg.Cursor, profile_id: UUID) -> LearningView:
     titles = {s.id: s.title for s in c.skills}
     ready = study.attempts_ready(cur)
     if ready:
-        cur.execute("SELECT s.exercise_id, bool_or(a.id IS NOT NULL) AS tried, max(s.started_at) AS at "
+        cur.execute("SELECT s.exercise_id, bool_or(a.id IS NOT NULL) AS tried "
                     "FROM app.study_session s LEFT JOIN app.attempt a ON a.session_id = s.id "
                     "WHERE s.profile_id = %s GROUP BY 1", (profile_id,))
     else:
-        cur.execute("SELECT exercise_id, false AS tried, max(started_at) AS at FROM app.study_session "
+        cur.execute("SELECT exercise_id, false AS tried FROM app.study_session "
                     "WHERE profile_id = %s GROUP BY 1", (profile_id,))
     seen = {r["exercise_id"]: r for r in cur.fetchall()}
-    decisions = _decisions(cur, profile_id, {e: r["at"] for e, r in seen.items()}) if ready else {}
+    decisions = _decisions(cur, profile_id, opened(cur, profile_id)) if ready else {}
     cur.execute("SELECT skill_id, chosen_at FROM app.learning_goal WHERE profile_id = %s", (profile_id,))
     row = cur.fetchone()
     # Un'abilità tolta dal catalogo non si può più mostrare: per lo studente è come non avere un obiettivo.

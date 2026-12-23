@@ -18,6 +18,7 @@ import psycopg
 from .config import owner_dsn
 
 TABLES = [
+    "app.training_decision",
     "app.learning_goal",
     "app.skill_check",
     "app.formulary_entry",

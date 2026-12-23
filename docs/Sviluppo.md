@@ -155,5 +155,6 @@ Il replay rende ripetibili le prove. Per misurare l’accuratezza di un modello 
 11. [Tutor adattivo, I7: competenze e obiettivo](Rapporto_CR-003_I7.md)
 12. [Tutor adattivo, I8: tentativi, aiuti e strumenti](Rapporto_CR-003_I8.md)
 13. [Tutor adattivo, I9: regole e prova iniziale](Rapporto_CR-003_I9.md)
+14. [Tutor adattivo, I10: allenamento 3–8–4 in Oggi](Rapporto_CR-003_I10.md)
 
 </details>

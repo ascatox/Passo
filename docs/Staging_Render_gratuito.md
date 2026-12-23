@@ -199,3 +199,8 @@ funzionano come prima e la domanda sul risultato non compare.
 
 **Migrazione 0017**: stessa procedura, insieme alla 0015 e alla 0016 con un solo avvio. Finché manca, gli esercizi
 funzionano come prima, senza la domanda sul risultato e senza «Il prossimo passo».
+
+## 11. Allenamento in Oggi (CR-003 I10)
+
+**Migrazione 0018**: stessa procedura, insieme alle 0015, 0016 e 0017 con un solo avvio. Va fatta prima della prova con uno
+studente. Finché manca, Oggi e Studio funzionano come prima, senza la proposta di allenamento.

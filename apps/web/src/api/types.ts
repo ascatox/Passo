@@ -452,6 +452,7 @@ export interface SessionView {
   id: string;
   profileId: string;
   exerciseId: string;
+  training?: TrainingView | null; // CR-003 I10
   book?: Exercise | null; // Piano UX I4: percorso sul libro dai dati confermati, senza aiuti curati
   planId: string | null;
   blockSeq: number | null;
@@ -463,6 +464,7 @@ export interface SessionView {
   visibleHelp: OpenedHelp | null;
   notes: SessionNote[];
   activeMinutes: number;
+  activeSeconds?: number; // assente nelle copie salvate prima di I10
   startedAt: string;
   lastEventAt: string;
   completedAt: string | null;
@@ -492,6 +494,8 @@ export interface AttemptIn {
   timeZone?: string;
   /** Lo studente conferma o esclude l'errore ipotizzato dal server. */
   errorConfirmed?: boolean;
+  /** Solo negli allenamenti: la fase a cui risponde. */
+  stepId?: string;
 }
 
 export interface AttemptView {
@@ -514,6 +518,7 @@ export interface AttemptView {
   errorKind?: string | null;
   errorText?: string | null;
   errorConfirmed?: boolean | null;
+  stepId?: string | null;
 }
 
 export interface SkillHistory {
@@ -523,7 +528,45 @@ export interface SkillHistory {
     assessed: number; correct: number; partial: number; wrong: number; autonomyKnown: number; correctAlone: number;
     correctWithTools: number; autonomyUnknown: number; notAssessed: number;
   };
-  attempts: { sessionId: string; exerciseTitle: string; counted: boolean; challenge?: boolean; attempt: AttemptView }[];
+  attempts: { sessionId: string; exerciseTitle: string; counted: boolean; challenge?: boolean; guided?: boolean; attempt: AttemptView }[];
+  trainings?: { day: string; status: TrainingStatus; reason: string; minutes: number; exerciseTitle: string; sessionId: string | null }[];
+}
+
+/** Allenamento 3-8-4 dentro Oggi (CR-003 I10). Non scrive mai nel piano. */
+export type TrainingStatus = "NONE" | "PROPOSED" | "POSTPONED" | "NO_TIME" | "STARTED" | "DONE";
+
+export interface TrainingPlace {
+  start: string;
+  end: string;
+  planId: string | null;
+  blockSeq: number | null; // null: tempo libero nella disponibilità
+  blockLabel: string | null;
+  leftMinutes: number;
+}
+
+export interface TrainingOffer {
+  day: string;
+  status: TrainingStatus;
+  skill: { id: string; title: string } | null;
+  subject: string | null;
+  minutes: number;
+  exerciseId: string | null;
+  reason: string | null;
+  basedOn: string[];
+  place: TrainingPlace | null;
+  suggestedDay: string | null;
+  sessionId: string | null;
+  usedMinutes: number;
+}
+
+export interface TrainingView {
+  skill: { id: string; title: string };
+  reason: string;
+  minutes: number;
+  phases: { stepId: string; minutes: number; statement: string; question: string | null; worked: string[] }[];
+  exercise: Exercise;
+  explanation: string | null;
+  place: TrainingPlace;
 }
 
 export interface SessionEventIn {

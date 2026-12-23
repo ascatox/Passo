@@ -72,7 +72,7 @@ def build_household(stack: Stack, actor: str) -> dict[str, str]:
     assert len(cap["items"]) == 3, cap
     stack.api.post("/v1/captures", headers=h, json={"text": f"compiti {CANARY}"})
     return {"capture_id": cap["id"], "item_id": "p1", "question_id": "q1",
-            "skill_id": "fis-ricavare-accelerazione",
+            "skill_id": "fis-ricavare-accelerazione", "day": "2026-12-17",
             "session_id": session["id"], "summary_id": summary["id"], "upload_id": upload["id"],
             "request_id": help_["requestId"], "entry_id": formula["entries"][0]["id"],
             "plan_id": plan["id"], "seq": "1", "source_id": exam["sourceId"], "import_id": view["id"], "draft_id": hw["id"],
@@ -107,6 +107,7 @@ def snapshot(stack: Stack) -> list:
                   (SELECT count(*) FROM ingest.capture_message),
                   (SELECT json_agg(t ORDER BY t.profile_id) FROM app.learning_goal t),
                   (SELECT json_agg(t ORDER BY t.profile_id) FROM app.skill_check t),
+                  (SELECT json_agg(t ORDER BY t.day) FROM app.training_decision t),
                   (SELECT json_agg(t ORDER BY t.id) FROM app.attempt t)"""
     return list(owner_query(stack.owner_dsn, q)[0])
 
@@ -152,6 +153,9 @@ CALLS: list[tuple[str, str, dict | None, dict[str, str]]] = [
     ("GET", "/v1/profiles/{profile_id}/learning", None, {}),
     ("GET", "/v1/profiles/{profile_id}/learning/skills/{skill_id}", None, {}),
     ("PUT", "/v1/profiles/{profile_id}/learning/skills/{skill_id}/check", {"active": True}, {}),
+    ("GET", "/v1/profiles/{profile_id}/training/{day}", None, {}),
+    ("PUT", "/v1/profiles/{profile_id}/training/{day}", {"status": "POSTPONED"}, {}),
+    ("POST", "/v1/profiles/{profile_id}/training/{day}/start", {"exerciseId": "fis-acc-02"}, {}),
     ("PUT", "/v1/profiles/{profile_id}/learning/goal", {"skillId": "fis-ricavare-massa"}, {}),
     ("DELETE", "/v1/profiles/{profile_id}/learning/goal", None, {}),
     ("GET", "/v1/profiles/{profile_id}/sessions", None, {}),

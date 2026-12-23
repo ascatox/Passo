@@ -169,6 +169,8 @@ test.describe("server non ancora aggiornato", () => {
     await page.getByLabel("Una domanda per il tutor (facoltativa)").fill("Come scelgo la formula?");
     await page.getByRole("button", { name: "Aggiungi la domanda" }).click();
     await expect(page.getByRole("checkbox")).not.toHaveCount(0);
+    // Una risposta ancora in volo a pagina chiusa farebbe fallire la prova (visto in WebKit in CI).
+    await page.unrouteAll({ behavior: "wait" });
   });
 });
 

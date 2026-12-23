@@ -132,12 +132,13 @@ def alembic(dsn: str, *args: str) -> None:
 
 
 def rows(dsn: str) -> dict[str, list]:
-    """Tutte le righe delle tabelle dell'applicazione, tranne quelle nuove."""
+    """Tutte le righe delle tabelle dell'applicazione, tranne quelle nuove. Una colonna nuova e vuota non conta."""
     with psycopg.connect(dsn) as conn:
         tables = [t for (t,) in conn.execute(
             "SELECT format('%I.%I', schemaname, tablename) FROM pg_tables WHERE schemaname IN "
-            "('app', 'ingest', 'search', 'lab') AND tablename NOT IN ('learning_goal', 'attempt', 'skill_check') ORDER BY 1")]
-        return {t: sorted(str(r) for (r,) in conn.execute(f"SELECT to_jsonb(t) FROM {t} t"))  # noqa: S608
+            "('app', 'ingest', 'search', 'lab') AND tablename NOT IN ('learning_goal', 'attempt', 'skill_check', "
+            "'training_decision') ORDER BY 1")]
+        return {t: sorted(str(r) for (r,) in conn.execute(f"SELECT jsonb_strip_nulls(to_jsonb(t)) FROM {t} t"))  # noqa: S608
                 for t in tables}
 
 

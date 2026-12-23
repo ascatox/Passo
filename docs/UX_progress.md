@@ -16,7 +16,9 @@ iterazione aggiunge qui prove, limiti e la prossima.
 | I7 · Profilo e competenze (CR-003, prima consegna) | consegnata (23/12) | sezione I7 qui sotto e [Rapporto_CR-003_I7.md](Rapporto_CR-003_I7.md) |
 | I8 · Tentativi, aiuti e strumenti (CR-003) | consegnata (23/12) | sezione I8 qui sotto e [Rapporto_CR-003_I8.md](Rapporto_CR-003_I8.md) |
 | I9 · Regole e prova iniziale (CR-003) | consegnata (23/12) | sezione I9 qui sotto e [Rapporto_CR-003_I9.md](Rapporto_CR-003_I9.md) |
-| I10–I15 · Tutor adattivo (CR-003) | da fare, una per volta | — |
+| I10 · Allenamento 3–8–4 in Oggi (CR-003) | consegnata (23/12) | sezione I10 qui sotto e [Rapporto_CR-003_I10.md](Rapporto_CR-003_I10.md) |
+| Prova con uno studente (CR-003) | da fare, prima di I11 | — |
+| I11–I15 · Tutor adattivo (CR-003) | da fare, solo se la prova lo giustifica | — |
 
 ## CR-001 · prima consegna (21/12/2026)
 
@@ -468,4 +470,26 @@ Regole, scelte da confermare, demo e ripristino nel [rapporto](Rapporto_CR-003_I
 
 **Limiti.** Safari su iPad e lettore di schermo non eseguiti. Contenuti non rivisti da un tutor.
 
-Prossima iterazione: **I10**.
+## I10 · Allenamento 3–8–4 (23/12/2026)
+
+Regole di collocazione, scelte da confermare, demo e ripristino nel [rapporto](Rapporto_CR-003_I10.md).
+
+**Problema.** Il prossimo passo si vedeva solo in Studio e non teneva conto della giornata.
+
+**Cosa cambia.**
+- In Oggi, sotto ai compiti, una proposta facoltativa da circa 15 minuti con il motivo. «Più tardi» la riduce a una riga.
+- L'allenamento usa una parte di un blocco della stessa materia o il tempo libero. Il piano accettato non cambia mai.
+- In Studio tre fasi: un esempio, un esercizio insieme, uno da provare. Timer nascosto, aiuti e pausa sempre presenti.
+- Alla fine una cosa riuscita e il passo successivo. «Le mie prove» ricorda perché quel giorno è stato proposto.
+
+**Prove.**
+
+| Prova | Esito | Evidenza |
+|---|---|---|
+| AL10 blocco da 25, rifiuto, compito non concluso | superato | `services/core/tests/test_training.py`, `tests/integration/test_training.py`, `e2e/cr003-i10-allenamento.spec.ts` |
+| AL11 pausa al minuto 6 e ripresa, timer nascosto | superato | stessi file, `lib/training.test.ts` |
+| AL12 senza rete e senza fornitori, spiegazione il giorno dopo | superato | stessi file |
+
+**Limiti.** Safari su iPad e lettore di schermo non eseguiti. Contenuti non rivisti da un tutor.
+
+Prossimo passo: **prova con uno studente**, prima di I11.

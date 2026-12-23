@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { api } from "../api/client";
-import type { SessionView, Skill, SkillHistory } from "../api/types";
+import type { SessionView, Skill, SkillHistory, TrainingStatus } from "../api/types";
 import { autonomyText, OUTCOME_LABEL } from "../lib/attempt";
+import { minutesLabel } from "../lib/plan";
 import { PastAttempt } from "./PastAttempt";
 
+const TRAINING_LABEL: Partial<Record<TrainingStatus, string>> = { DONE: "fatto", POSTPONED: "rimandato" };
 const day = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("it-IT", { day: "numeric", month: "long" });
 
 /** Storico di un'abilità (CR-003 I8): i tentativi e quanti sono, senza percentuali né giudizi. Si legge all'apertura. */
@@ -53,13 +55,14 @@ export function SkillHistoryPanel({ profileId, skill, onChanged }: {
             {c.notAssessed > 0 && <>Da sistemare: {c.notAssessed}.</>}
           </p>
           <ul>
-            {data.attempts.map(({ sessionId, attempt: a, counted, challenge }, i) => (
+            {data.attempts.map(({ sessionId, attempt: a, counted, challenge, guided }, i) => (
               <li key={a.id}>
                 <strong>{day(a.localDate)}</strong> · «{a.answer}» · {OUTCOME_LABEL[a.outcome]}
                 {a.outcome !== "NOT_ASSESSED" && <> · come: {autonomyText(a)}</>}
                 {a.outcome !== "NOT_ASSESSED" && challenge && <> · sfida, contata a parte</>}
-                {a.outcome !== "NOT_ASSESSED" && !challenge && !counted && <> · nuovo tentativo, non contato</>}
-                {data.attempts.findIndex((x) => x.sessionId === sessionId) === i && (review?.id === sessionId
+                {a.outcome !== "NOT_ASSESSED" && !challenge && !guided && !counted && <> · nuovo tentativo, non contato</>}
+                {guided && <> · in allenamento, non contata</>}
+                {!guided && data.attempts.findIndex((x) => x.sessionId === sessionId && !x.guided) === i && (review?.id === sessionId
                   ? <PastAttempt session={review} onSession={setReview} onChanged={() => {
                     void load();
                     onChanged();
@@ -69,6 +72,18 @@ export function SkillHistoryPanel({ profileId, skill, onChanged }: {
               </li>
             ))}
           </ul>
+          {!!data.trainings?.length && (
+            <>
+              <p><strong>Allenamenti</strong></p>
+              <ul data-testid="trainings">
+                {data.trainings.map((t) => (
+                  <li key={t.day}><strong>{day(t.day)}</strong> · {TRAINING_LABEL[t.status] ?? "aperto"}
+                    {t.status === "DONE" && t.minutes > 0 && <> · {minutesLabel(t.minutes)}</>}
+                    {" "}· «{t.exerciseTitle}». Perché: {t.reason}</li>
+                ))}
+              </ul>
+            </>
+          )}
         </>
       )}
     </details>

@@ -12,7 +12,11 @@ const SELF = [["CORRECT", "Mi è riuscito"], ["PARTIAL", "In parte"], ["WRONG", 
  * Tentativo a fine esercizio (CR-003 I8). Facoltativo. Con una soluzione curata Passo controlla numero e unità; sul
  * libro si può solo dire com'è andata. Passa dalla coda degli eventi, quindi funziona anche senza rete.
  */
-export function AttemptCard({ local, onBook, offline, act }: {
+export function AttemptCard({ local, onBook, offline, act, stepId, guided = false }: {
+  /** Allenamento (I10): fase a cui si risponde. `local` contiene già solo le risposte di quella fase. */
+  stepId?: string;
+  /** Fatto insieme: non si chiede come ci è arrivato, si sa. */
+  guided?: boolean;
   local: LocalSession;
   onBook: boolean;
   offline: boolean;
@@ -20,11 +24,12 @@ export function AttemptCard({ local, onBook, offline, act }: {
 }) {
   const attempts = local.attempts ?? [];
   const last = attempts[attempts.length - 1];
-  const save = (attempt: AttemptIn, said: string, focus?: string) => act({ type: "ATTEMPT_SAVED", attempt }, said, focus);
+  const save = (attempt: AttemptIn, said: string, focus?: string) => act({ type: "ATTEMPT_SAVED", attempt: {
+    ...attempt, ...(stepId ? { stepId } : {}), ...(guided ? { autonomy: "GUIDED" as const } : {}) } }, said, focus);
   return (
     <section className="attempt" aria-labelledby="attempt-title" data-testid="attempt">
       {onBook ? <SelfCheck last={last} save={save} />
-        : <Answer key={last ? "saved" : "new"} last={last} count={attempts.length} local={local} offline={offline} save={save} />}
+        : <Answer key={last ? "saved" : "new"} last={last} count={attempts.length} local={local} offline={offline} save={save} guided={guided} />}
     </section>
   );
 }
@@ -48,7 +53,8 @@ function SelfCheck({ last, save }: { last?: LocalAttempt; save: Save }) {
   );
 }
 
-function Answer({ last, count, local, offline, save }: {
+function Answer({ last, count, local, offline, save, guided }: {
+  guided: boolean;
   last?: LocalAttempt;
   count: number;
   local: LocalSession;
@@ -95,7 +101,7 @@ function Answer({ last, count, local, offline, save }: {
               setEditing("fix");
             }}>Ho scritto male</button>
           </div>
-          <Questions key={last.id} attempt={last} opened={local.openedHelps} save={save} />
+          {!guided && <Questions key={last.id} attempt={last} opened={local.openedHelps} save={save} />}
         </>
       )}
       {mode && (

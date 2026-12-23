@@ -535,6 +535,19 @@
             "description": "Autovalutazione, solo per il percorso sul libro",
             "title": "Selfoutcome"
           },
+          "stepId": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Solo negli allenamenti: la fase a cui si riferisce la risposta",
+            "title": "Stepid"
+          },
           "timeZone": {
             "anyOf": [
               {
@@ -678,6 +691,18 @@
             "description": "Quante volte la risposta è stata riscritta. Le versioni restano negli eventi",
             "title": "Revisions",
             "type": "integer"
+          },
+          "stepId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Allenamento: fase della risposta",
+            "title": "Stepid"
           },
           "timeZone": {
             "title": "Timezone",
@@ -3065,6 +3090,7 @@
           "HOUSEHOLD_MISSING",
           "HOUSEHOLD_EXISTS",
           "UNKNOWN_SKILL",
+          "TRAINING_STALE",
           "TRIAL_OPEN_ITEMS",
           "TRIAL_CLOSED",
           "IDEMPOTENCY_KEY_REQUIRED",
@@ -5861,6 +5887,12 @@
             "title": "Activeminutes",
             "type": "integer"
           },
+          "activeSeconds": {
+            "default": 0,
+            "description": "Lo stesso, per il timer facoltativo dell'allenamento",
+            "title": "Activeseconds",
+            "type": "integer"
+          },
           "aiHelps": {
             "items": {
               "$ref": "#/components/schemas/AiHelpRef"
@@ -6020,6 +6052,17 @@
             "title": "Stepsdone",
             "type": "array"
           },
+          "training": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TrainingView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Allenamento 3-8-4 (CR-003 I10)"
+          },
           "visibleHelp": {
             "anyOf": [
               {
@@ -6150,6 +6193,12 @@
           "exerciseTitle": {
             "title": "Exercisetitle",
             "type": "string"
+          },
+          "guided": {
+            "default": false,
+            "description": "Fatto insieme, durante un allenamento: mai nei conteggi",
+            "title": "Guided",
+            "type": "boolean"
           },
           "sessionId": {
             "format": "uuid",
@@ -6397,6 +6446,14 @@
           "skillId": {
             "title": "Skillid",
             "type": "string"
+          },
+          "trainings": {
+            "description": "Allenamenti scelti o rimandati (I10)",
+            "items": {
+              "$ref": "#/components/schemas/TrainingRecord"
+            },
+            "title": "Trainings",
+            "type": "array"
           }
         },
         "required": [
@@ -6863,6 +6920,450 @@
           "end"
         ],
         "title": "TimeInterval",
+        "type": "object"
+      },
+      "TrainingOffer": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NextAction"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "basedOn": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Basedon",
+            "type": "array"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "exerciseId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Prova finale: identifica la proposta quando si inizia",
+            "title": "Exerciseid"
+          },
+          "minutes": {
+            "default": 0,
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TrainingPlace"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "policyVersion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policyversion"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "rule": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule"
+          },
+          "sessionId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sessionid"
+          },
+          "skill": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SkillRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/TrainingStatus"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          },
+          "suggestedDay": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "NO_TIME: primo giorno con tempo libero",
+            "title": "Suggestedday"
+          },
+          "usedMinutes": {
+            "default": 0,
+            "description": "Tempo attivo dell'allenamento di oggi, senza le pause",
+            "title": "Usedminutes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "status"
+        ],
+        "title": "TrainingOffer",
+        "type": "object"
+      },
+      "TrainingPhase": {
+        "additionalProperties": false,
+        "properties": {
+          "minutes": {
+            "description": "Durata indicativa: si va avanti quando si vuole",
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "question": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Domanda guida",
+            "title": "Question"
+          },
+          "statement": {
+            "title": "Statement",
+            "type": "string"
+          },
+          "stepId": {
+            "title": "Stepid",
+            "type": "string"
+          },
+          "worked": {
+            "description": "Esempio svolto. Fuori da ogni conteggio",
+            "items": {
+              "type": "string"
+            },
+            "title": "Worked",
+            "type": "array"
+          }
+        },
+        "required": [
+          "stepId",
+          "minutes",
+          "statement"
+        ],
+        "title": "TrainingPhase",
+        "type": "object"
+      },
+      "TrainingPlace": {
+        "additionalProperties": false,
+        "description": "Dove sta l'allenamento. Con un blocco ne usa una parte, il resto è per il compito. Il piano non si scrive mai.",
+        "properties": {
+          "blockLabel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocklabel"
+          },
+          "blockSeq": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blockseq"
+          },
+          "end": {
+            "format": "time",
+            "title": "End",
+            "type": "string"
+          },
+          "leftMinutes": {
+            "description": "Minuti del blocco che restano al compito",
+            "title": "Leftminutes",
+            "type": "integer"
+          },
+          "planId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Nullo: tempo libero nella disponibilità di oggi",
+            "title": "Planid"
+          },
+          "start": {
+            "format": "time",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "leftMinutes"
+        ],
+        "title": "TrainingPlace",
+        "type": "object"
+      },
+      "TrainingPut": {
+        "additionalProperties": false,
+        "properties": {
+          "now": {
+            "anyOf": [
+              {
+                "format": "time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Now"
+          },
+          "status": {
+            "const": "POSTPONED",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "TrainingPut",
+        "type": "object"
+      },
+      "TrainingRecord": {
+        "additionalProperties": false,
+        "description": "Perché quel giorno è stato proposto quell'allenamento. Copia fissata alla scelta: le regole possono cambiare.",
+        "properties": {
+          "basedOn": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Basedon",
+            "type": "array"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "exerciseTitle": {
+            "title": "Exercisetitle",
+            "type": "string"
+          },
+          "minutes": {
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "policyVersion": {
+            "title": "Policyversion",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "rule": {
+            "title": "Rule",
+            "type": "integer"
+          },
+          "sessionId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sessionid"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TrainingStatus"
+          }
+        },
+        "required": [
+          "day",
+          "status",
+          "reason",
+          "rule",
+          "policyVersion",
+          "basedOn",
+          "minutes",
+          "exerciseTitle",
+          "sessionId"
+        ],
+        "title": "TrainingRecord",
+        "type": "object"
+      },
+      "TrainingStart": {
+        "additionalProperties": false,
+        "properties": {
+          "exerciseId": {
+            "description": "Quello della proposta mostrata",
+            "maxLength": 40,
+            "title": "Exerciseid",
+            "type": "string"
+          },
+          "now": {
+            "anyOf": [
+              {
+                "format": "time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Ora locale, per il tempo libero che resta",
+            "title": "Now"
+          }
+        },
+        "required": [
+          "exerciseId"
+        ],
+        "title": "TrainingStart",
+        "type": "object"
+      },
+      "TrainingStatus": {
+        "enum": [
+          "NONE",
+          "PROPOSED",
+          "POSTPONED",
+          "NO_TIME",
+          "STARTED",
+          "DONE"
+        ],
+        "title": "TrainingStatus",
+        "type": "string"
+      },
+      "TrainingView": {
+        "additionalProperties": false,
+        "properties": {
+          "exercise": {
+            "$ref": "#/components/schemas/Exercise",
+            "description": "Le tre fasi come passaggi, con gli aiuti: basta per lavorare senza rete"
+          },
+          "explanation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Un altro modo di vederlo (regola 3)",
+            "title": "Explanation"
+          },
+          "minutes": {
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "phases": {
+            "items": {
+              "$ref": "#/components/schemas/TrainingPhase"
+            },
+            "title": "Phases",
+            "type": "array"
+          },
+          "place": {
+            "$ref": "#/components/schemas/TrainingPlace"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "skill": {
+            "$ref": "#/components/schemas/SkillRef"
+          }
+        },
+        "required": [
+          "skill",
+          "reason",
+          "minutes",
+          "phases",
+          "exercise",
+          "place"
+        ],
+        "title": "TrainingView",
         "type": "object"
       },
       "TrialClose": {
@@ -19543,6 +20044,600 @@
         "summary": "List Sessions",
         "tags": [
           "studio"
+        ]
+      }
+    },
+    "/v1/profiles/{profile_id}/training/{day}": {
+      "get": {
+        "description": "Allenamento proposto dentro Oggi (CR-003 I10): uno al giorno, senza scritture. NONE se non c'è niente.",
+        "operationId": "get_training_v1_profiles__profile_id__training__day__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "profile_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Profile Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "day",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Day",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "now",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Now"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingOffer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict"
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Gone"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Failed"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Content Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unprocessable Content"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Required"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Get Training",
+        "tags": [
+          "competenze"
+        ]
+      },
+      "put": {
+        "description": "«Più tardi». Il piano resta com'è. Ripetere la stessa scelta non cambia nulla.",
+        "operationId": "put_training_v1_profiles__profile_id__training__day__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "profile_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Profile Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "day",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Day",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrainingPut"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingOffer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict"
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Gone"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Failed"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Content Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unprocessable Content"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Required"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Put Training",
+        "tags": [
+          "competenze"
+        ]
+      }
+    },
+    "/v1/profiles/{profile_id}/training/{day}/start": {
+      "post": {
+        "description": "Inizia l'allenamento mostrato. 409 TRAINING_STALE se nel frattempo la proposta è cambiata.",
+        "operationId": "start_training_v1_profiles__profile_id__training__day__start_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "profile_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Profile Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "day",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Day",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrainingStart"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict"
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Gone"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Failed"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Content Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unprocessable Content"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Required"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Start Training",
+        "tags": [
+          "competenze"
         ]
       }
     },

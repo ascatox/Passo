@@ -640,3 +640,17 @@ main.today .now-subject { overflow-wrap: anywhere; }
 .next-step p { margin: 0.4rem 0 0.6rem; }
 .next-step h4 { margin-bottom: 0.4rem; }
 .skill.chosen { grid-column: 1 / -1; } /* la proposta ha bisogno di spazio, e le altre schede non si allungano */
+
+/* CR-003 I10 · allenamento dentro Oggi: sotto ai compiti e più discreto della loro scheda. */
+.training-card h2 { font-size: 1.3rem; margin: 0.25rem 0 0.4rem; overflow-wrap: anywhere; }
+.training-card .now-kicker { color: var(--muted); }
+.training-card .actions { align-items: center; }
+.training-line { color: var(--muted); margin: 0 0 1.25rem; }
+.training-line p { margin: 0; }
+#training-why p { margin: 0.5rem 0 0; }
+.phase-statement { font-size: 1.15rem; font-weight: 600; }
+.worked { background: var(--ground); border-radius: var(--radius-sm); padding: 0.9rem 1.1rem 0.9rem 2.2rem; }
+.worked li + li { margin-top: 0.4rem; }
+.phase .explanation { border-left: 4px solid var(--action); padding-left: 0.8rem; }
+.training-timer { margin: 0 0 0.75rem; }
+.time-up p { margin: 0 0 0.6rem; }

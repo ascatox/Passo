@@ -2,6 +2,7 @@ import { useState } from "react";
 import { api } from "../api/client";
 import type { SessionEventIn, SessionEventsResult, SessionView } from "../api/types";
 import { newKey } from "../lib/ids";
+import { FINAL, ofPhase } from "../lib/training";
 import { AttemptCard } from "./AttemptCard";
 
 /** Risposta su una prova già finita. Va dritta al server: la proposta si ricalcola lì, quindi serve la rete. */
@@ -25,7 +26,8 @@ export function PastAttempt({ session, onSession, onChanged }: {
   return (
     <>
       {failed && <p className="notice" role="alert">Non sono riuscito a salvare. Riprova.</p>}
-      <AttemptCard local={session} onBook={false} offline={false} act={act} />
+      <AttemptCard local={session.training ? ofPhase(session, FINAL) : session} stepId={session.training ? FINAL : undefined}
+        onBook={false} offline={false} act={act} />
     </>
   );
 }
