@@ -5629,6 +5629,18 @@
       "OralTurnView": {
         "additionalProperties": false,
         "properties": {
+          "conceptId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Turno su un solo punto (CR-004 O3)",
+            "title": "Conceptid"
+          },
           "confirmedRevision": {
             "anyOf": [
               {

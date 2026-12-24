@@ -120,7 +120,12 @@ def view(cur: psycopg.Cursor, settings: Settings, session_id: UUID) -> OralSessi
     turns = []
     if s["state"] == "OPEN" or kept:
         cur.execute(f"SELECT {TURN_COLUMNS} FROM app.oral_turn WHERE session_id = %s ORDER BY ord", (session_id,))  # noqa: S608
-        for t in cur.fetchall():
+        rows_ = cur.fetchall()
+        points: dict = {}
+        if oral_evidence.ready(cur):
+            cur.execute("SELECT id, concept_id FROM app.oral_turn WHERE session_id = %s", (session_id,))
+            points = {r["id"]: r["concept_id"] for r in cur.fetchall()}
+        for t in rows_:
             segments = [{
                 "id": g["id"], "ord": g["ord"], "startedMs": g["started_ms"], "durationMs": g["duration_ms"],
                 "state": g["state"], "errorCode": g["error_code"], "text": g["text"], "uncertain": g["uncertain"],
@@ -129,6 +134,7 @@ def view(cur: psycopg.Cursor, settings: Settings, session_id: UUID) -> OralSessi
             turns.append(OralTurnView.model_validate({
                 "id": t["id"], "ord": t["ord"], "role": t["role"], "state": t["state"], "revision": t["revision"],
                 "confirmedRevision": t["confirmed_revision"], "correctsTurnId": t["corrects_turn_id"],
+                "conceptId": points.get(t["id"]),
                 "segments": segments}))
     extra = oral_material.view_fields(cur, session_id) if oral_material.ready(cur) else {}
     if oral_evidence.ready(cur):

@@ -123,7 +123,7 @@ test("OR04 · due pagine su quattro: ogni punto rimanda a una delle due; si corr
   await expect(concepts.last()).toContainText("aggiunto da te");
 
   await page.getByRole("button", { name: "Confermo questi punti" }).click();
-  await expect(page.getByTestId("oral-confirmed")).toContainText("arriva con un prossimo aggiornamento");
+  await expect(page.getByTestId("oral-confirmed")).toContainText("parte dopo che hai confermato il tuo testo");
   await expect(page.getByRole("button", { name: /confronta/i })).toHaveCount(0); // niente pulsanti morti
   await page.getByRole("button", { name: "Torna indietro" }).click();
   await expect(page.getByTestId("oral-ready")).toBeVisible();

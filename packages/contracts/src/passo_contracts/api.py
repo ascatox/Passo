@@ -1754,6 +1754,7 @@ class OralTurnView(ApiModel):
     revision: int
     confirmed_revision: int | None
     corrects_turn_id: UUID | None
+    concept_id: str | None = Field(default=None, description="Turno su un solo punto (CR-004 O3)")
     segments: list[OralSegmentView]
 
 

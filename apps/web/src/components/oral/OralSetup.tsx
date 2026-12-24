@@ -16,8 +16,9 @@ export interface Draft {
   selection: Selection | null;
 }
 
-export function OralStart({ subjects, open, onChoose, onResume, onRemove }: {
+export function OralStart({ subjects, open, compare, onChoose, onResume, onRemove }: {
   subjects: string[];
+  compare?: boolean;
   open: OralSessionView[];
   onChoose: (subject: string, topic: string | null) => void;
   onResume: (v: OralSessionView) => void;
@@ -53,7 +54,9 @@ export function OralStart({ subjects, open, onChoose, onResume, onRemove }: {
         if (subject) onChoose(subject, topic.trim() || null);
       }}>
         <h3 id="oral-step-title" tabIndex={-1}>Cosa vuoi ripetere?</h3>
-        <p>Racconti con parole tue, poi rileggi e correggi il testo. In questa versione Passo non lo confronta con il libro.</p>
+        <p>Racconti con parole tue, poi rileggi e correggi il testo. {compare
+          ? "Se scegli le pagine, poi Passo lo confronta con il materiale."
+          : "In questa versione Passo non lo confronta con il libro."}</p>
         {subjects.length > 0 && (
           <fieldset className="choice-group">
             <legend>Materie che hai in agenda</legend>

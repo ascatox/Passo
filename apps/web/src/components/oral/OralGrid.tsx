@@ -160,8 +160,10 @@ function AddConcept({ view, busy, onAdd }: {
  * I punti attesi, da controllare prima o dopo aver parlato (mai durante). Si aprono solo qui: la schermata di
  * registrazione non li mostra.
  */
-export function OralGrid({ view, onView, onBack, onMaterial, onAnnounce }: {
+export function OralGrid({ view, compare, onView, onBack, onMaterial, onAnnounce }: {
   view: OralSessionView;
+  /** CR-004 O3: il confronto c'è. */
+  compare?: boolean;
   onView: (v: OralSessionView) => void;
   onBack: () => void;
   onMaterial: () => void;
@@ -254,8 +256,9 @@ export function OralGrid({ view, onView, onBack, onMaterial, onAnnounce }: {
             "Punto aggiunto.")} />
       )}
       {grid.state === "CONFIRMED" && (
-        <p className="notice" role="status" data-testid="oral-confirmed">Punti confermati. Il confronto con la tua
-          spiegazione arriva con un prossimo aggiornamento.</p>
+        <p className="notice" role="status" data-testid="oral-confirmed">{compare
+          ? "Punti confermati. Il confronto parte dopo che hai confermato il tuo testo."
+          : "Punti confermati. Il confronto con la tua spiegazione arriva con un prossimo aggiornamento."}</p>
       )}
       <div className="actions">
         {grid.state !== "CONFIRMED" && !noText && !lost && active.length > 0 && (

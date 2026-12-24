@@ -4,6 +4,7 @@ import type { Commitment, OralConfig, OralSessionView } from "../../api/types";
 import { newKey } from "../../lib/ids";
 import { oralApi } from "../../lib/oral/api";
 import { setLeaveGuard } from "../../lib/oral/guard";
+import { confirmedTurns } from "../../lib/oral/review";
 import {
   type BlockRef, changes, currentTurn, type Edits, lastStudentTurn, type LocalSegment, NO_MATERIAL, recordedSegments,
   rows, type Selection, selectionOf, transcribing, type UploadState,
@@ -16,11 +17,12 @@ import { DonePoints, ReadyMaterial } from "./OralCompare";
 import { OralDone } from "./OralDone";
 import { OralGrid } from "./OralGrid";
 import { OralMaterialStep, suggestion } from "./OralMaterial";
+import { OralResults } from "./OralResults";
 import { OralRecord } from "./OralRecord";
 import { OralReview } from "./OralReview";
 import { type Draft, OralManual, OralReady, OralStart } from "./OralSetup";
 
-type Step = "home" | "ready" | "record" | "manual" | "turn" | "done" | "material" | "grid";
+type Step = "home" | "ready" | "record" | "manual" | "turn" | "done" | "material" | "grid" | "results";
 
 /** Ingresso da Oggi: il blocco del piano, con materia e argomento già scelti. */
 export interface OralEntry extends BlockRef { subject: string; topic: string | null; label: string }
@@ -511,6 +513,30 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
     }
   }
 
+  /** CR-004 O3: confronta il testo confermato con i punti confermati. `choice`: la fonte da usare. */
+  async function compare(choice?: string) {
+    const v = viewRef.current!;
+    setBusy(true);
+    setMessage(null);
+    setAnnounce("Confronto in corso.");
+    // Le scelte già fatte restano; per il conflitto toccato vale quella nuova.
+    const choices = choice ? [choice, ...(v.comparison?.conflicts ?? [])
+      .filter((c) => !c.options.some((o) => o.conceptId === choice)).flatMap((c) => c.chosen ?? [])] : undefined;
+    try {
+      keepView(await oralApi.compare(v.id, { requestId: newKey(), gridRevision: v.grid!.revision,
+        turns: confirmedTurns(v), choices }));
+      setStep("results");
+      setAnnounce("Confronto pronto.");
+    } catch (err) {
+      await refresh().catch(() => undefined);
+      setStep("done");
+      fail(err, err instanceof ApiError && err.problem.title !== codeOf(err) ? err.problem.title
+        : "Il confronto adesso non riesce. Riprova tra poco.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   /** Riprende una prova salvata sul server: solo testo, l'audio di prima non esiste più. */
   function resume(v: OralSessionView) {
     const t = lastStudentTurn(v);
@@ -573,7 +599,7 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
       }}>Riprova</button>}
 
       {config && step === "home" && (
-        <OralStart subjects={subjects} open={open} onChoose={choose} onResume={resume} onRemove={(v) => {
+        <OralStart subjects={subjects} open={open} compare={config.compare} onChoose={choose} onResume={resume} onRemove={(v) => {
           void oralApi.discard(v.id).catch(() => setMessage("Non sono riuscito a eliminarla. Riprova.")).then(loadHome);
         }} />
       )}
@@ -613,12 +639,18 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
           onBack={() => setStep(returnTo.current === "grid" && !view?.grid ? "done" : returnTo.current)} />
       )}
       {step === "grid" && view?.grid && (
-        <OralGrid view={view} onView={keepView} onAnnounce={setAnnounce} onMaterial={() => chooseMaterial("grid")}
+        <OralGrid view={view} compare={config?.compare} onView={keepView} onAnnounce={setAnnounce} onMaterial={() => chooseMaterial("grid")}
           onBack={() => setStep(gridFrom.current)} />
+      )}
+      {step === "results" && view?.comparison && (
+        <OralResults comparison={view.comparison} busy={busy} onChoose={(c) => void compare(c)}
+          onAgain={() => void compare()} onBack={() => setStep("done")} />
       )}
       {config && step === "done" && view && (
         <OralDone view={view} keepDays={config.keepDays} busy={busy}
+          comparing={config.compare && (view.compareReady || !!view.comparison)}
           points={config.materials && view.grid ? <DonePoints view={view} busy={busy}
+            compare={config.compare ? { onRun: () => void compare(), onSee: () => setStep("results") } : undefined}
             onMaterial={() => { gridFrom.current = "done"; chooseMaterial("grid"); }}
             onPoints={() => void openPoints("done")} /> : undefined}
           onEdit={(turnId) => { keepDraft({ ...draftRef.current!, turnId }); setStep("turn"); }}

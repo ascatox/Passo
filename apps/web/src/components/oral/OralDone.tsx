@@ -3,10 +3,12 @@ import type { OralSessionView } from "../../api/types";
 import { turnText } from "../../lib/oral/model";
 
 /** Testo confermato: nuova risposta, ricominciare o chiudere. La conservazione è una scelta, spenta all'inizio. */
-export function OralDone({ view, keepDays, busy, points, onEdit, onCorrect, onEnd }: {
+export function OralDone({ view, keepDays, busy, points, comparing, onEdit, onCorrect, onEnd }: {
   view: OralSessionView;
   /** CR-004 O2: i punti attesi, da controllare dopo aver parlato. */
   points?: ReactNode;
+  /** CR-004 O3: c'è il confronto da fare o da vedere, ed è l'azione principale. */
+  comparing?: boolean;
   keepDays: number;
   busy: boolean;
   onEdit: (turnId: string) => void;
@@ -38,7 +40,8 @@ export function OralDone({ view, keepDays, busy, points, onEdit, onCorrect, onEn
       </label>
       <p className="hint">Se non lo scegli, il testo si elimina quando ricominci o chiudi.</p>
       <div className="actions">
-        <button type="button" className="primary" disabled={busy} onClick={() => onEnd(keep, false)}>Chiudi</button>
+        <button type="button" className={comparing ? "secondary" : "primary"} disabled={busy}
+          onClick={() => onEnd(keep, false)}>Chiudi</button>
         <button type="button" className="secondary" disabled={busy} onClick={() => onEnd(keep, true)}>Ricomincia</button>
       </div>
     </div>
