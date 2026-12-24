@@ -685,6 +685,7 @@ export interface DeletionImpact {
   notesRemoved: number;
   summariesRemoved: number;
   sessionsUnlinked: number;
+  oralQuotesRemoved?: number;
 }
 
 export interface SearchHit { sourceId: string; sourceLabel: string; pageNumber: number; printedNumber: number | null; text: string }

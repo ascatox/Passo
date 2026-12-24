@@ -32,9 +32,11 @@ export function selectionOf(view: OralSessionView): Selection {
   };
 }
 
-/** Frasi di una pagina, tra cui scegliere un punto da aggiungere. */
+/** Frasi di una pagina, tra cui scegliere un punto da aggiungere. Un titolo resta separato dal testo. */
 export function sentences(text: string): string[] {
-  return text.replace(/\s+/g, " ").split(/(?<=[.!?])(?<!\b\p{L}\.)\s+(?=[\p{Lu}0-9«"])/u)
+  // Riga vuota, oppure riga breve senza punto seguita da una maiuscola: lì finisce un blocco.
+  const blocks = text.split(/\n\s*\n|(?<=^[^\n]{1,60}(?<![.!?:;,\s]))\n(?=\s*\p{Lu})/mu);
+  return blocks.flatMap((b) => b.replace(/\s+/g, " ").split(/(?<=[.!?])(?<!\b\p{L}\.)\s+(?=[\p{Lu}0-9«"])/u))
     .map((s) => s.trim()).filter((s) => s.length >= 3 && s.length <= 400);
 }
 

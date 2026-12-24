@@ -58,7 +58,8 @@ def config(settings: Settings, engine: SpeechMode | None, synthetic: bool, mater
     stt = "OFF" if engine is None or blocked else engine.value
     return OralConfig(stt=stt, destination=None if stt == "OFF" else settings.stt_label, real_voice_blocked=blocked,
                       modes=[OralMode.LISTEN], max_segment_seconds=MAX_SEGMENT_SECONDS,
-                      max_segment_bytes=MAX_AUDIO_BYTES, retention_hours=RETENTION_HOURS, keep_days=KEEP_DAYS, materials=materials)
+                      max_segment_bytes=MAX_AUDIO_BYTES, retention_hours=RETENTION_HOURS, keep_days=KEEP_DAYS,
+                      materials=materials)
 
 
 # --- lettura ---------------------------------------------------------------------------------------------------------

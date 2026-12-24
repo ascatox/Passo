@@ -718,3 +718,6 @@ main.today .now-subject { overflow-wrap: anywhere; }
 .oral-ref blockquote { margin: 0.4rem 0 0; padding: 0 0 0 0.75rem; border-left: 3px solid var(--action-line); }
 .oral-add { margin: 0.5rem 0 0.75rem; }
 .now-card .now-repeat { align-self: flex-start; min-height: 44px; }
+.oral-add [data-testid="oral-add"] { margin-top: 0.75rem; }
+.oral-add [data-testid="oral-add"] select { max-width: 100%; }
+.oral-sentences .check { margin-bottom: 0.4rem; }

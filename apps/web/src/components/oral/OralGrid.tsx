@@ -12,7 +12,8 @@ const MIN = 3;
 const problemText = (err: unknown): string => {
   if (!(err instanceof ApiError)) return "Serve la rete. Riprova quando torna.";
   if (err.status === 412) return "I punti sono cambiati altrove. Li ho riletti: controlla e riprova.";
-  return err.problem.detail ?? "Operazione non riuscita. Riprova.";
+  // Il titolo del problema è la frase per lo studente; se è solo il codice si dice qualcosa di generico.
+  return err.problem.title !== String(err.problem.code) ? err.problem.title : "Operazione non riuscita. Riprova.";
 };
 
 const where = (r: OralRef): string => (r.sourceId === PASTED ? "Appunti incollati"
@@ -55,7 +56,7 @@ function Concept({ concept, busy, onPatch, onOpen }: {
             <button type="button" className="link-button" onClick={() => setEditing(false)}>Annulla</button>
           </div>
         </form>
-      ) : concept.idea && <p>{concept.idea}</p>}
+      ) : concept.idea && !concept.refs.some((r) => r.quote === concept.idea) && <p>{concept.idea}</p>}
       {concept.refs.map((r, i) => (
         <div key={i} className="oral-ref">
           {r.quote && <blockquote>{r.quote}</blockquote>}

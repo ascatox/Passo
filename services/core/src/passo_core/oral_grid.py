@@ -150,6 +150,7 @@ def put_materials(cur: psycopg.Cursor, settings: Settings, household_id: UUID, s
     wanted = {s.source_id: sorted({p - 1 for p in s.pages}) for s in body.sources}
     if len(wanted) != len(body.sources) or sum(map(len, wanted.values())) > MAX_PAGES:
         raise ApiError(422, ErrorCode.VALIDATION_FAILED, f"Al massimo {MAX_PAGES} pagine, ogni fonte una volta")
+    oral._session(cur, session_id, lock=False)  # prova di un'altra famiglia: 404 prima di guardare le fonti
     ready = _lock_sources(cur, list(wanted))
     for source_id, pages in wanted.items():
         source = ready.get(source_id)
@@ -344,8 +345,6 @@ def confirm(cur: psycopg.Cursor, settings: Settings, session_id: UUID, grid_revi
     oral._open(cur, session_id)
     m = oral_material.meta(cur, session_id)
     _expect(m, grid_revision)
-    if m["grid_state"] == "CONFIRMED" and m["grid_confirmed_revision"] == grid_revision:
-        return oral.view(cur, settings, session_id)
     sources, pasted = oral_material.chosen(cur, session_id), m["pasted_text"]
     if any(not s["available"] for s in sources):
         raise ApiError(409, ErrorCode.ORAL_GRID, "Il materiale è cambiato: scegli di nuovo le pagine")
@@ -354,6 +353,8 @@ def confirm(cur: psycopg.Cursor, settings: Settings, session_id: UUID, grid_revi
         raise ApiError(409, ErrorCode.ORAL_GRID, "Serve almeno un punto da confrontare")
     if any(not any(oral_material.ref_available(r, sources, pasted) for r in c["refs"]) for c in active):
         raise ApiError(409, ErrorCode.ORAL_GRID, "Un punto non ha più il suo passo: escludilo prima di confermare")
+    if m["grid_state"] == "CONFIRMED" and m["grid_confirmed_revision"] == grid_revision:
+        return oral.view(cur, settings, session_id)  # ripetizione
     cur.execute("UPDATE app.oral_session SET grid_state = 'CONFIRMED', grid_confirmed_revision = grid_revision "
                 "WHERE id = %s", (session_id,))
     oral._touch(cur, session_id)

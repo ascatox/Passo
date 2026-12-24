@@ -72,13 +72,15 @@ export function OralMaterialStep({ profileId, subject, block, current, auto, bus
       if (!live) return;
       const ready = auto ? suggestion(m) : null;
       if (ready) pick.current(ready);
-      else {
-        setFound(m);
-        requestAnimationFrame(() => document.getElementById("oral-step-title")?.focus());
-      }
+      else setFound(m);
     }).catch(() => live && setFailed(true));
     return () => { live = false; };
   }, [profileId, subject, block, auto]);
+
+  // Il titolo prende il focus quando compare, cioè a materiale letto.
+  useEffect(() => {
+    if (found) document.getElementById("oral-step-title")?.focus();
+  }, [found]);
 
   if (failed) {
     return (
