@@ -30,6 +30,8 @@ MATERIALS = [
      "Fisica"),
     ("mat_p127", "Pagina fotografata sintetica (p. 127)", "pagina-127.txt", "pagina-127.png", 127, "Fisica"),
     ("mat_sto1", "Appunti sintetici · Storia", "appunti-storia.txt", "appunti-storia.pdf", None, "Storia"),
+    ("mat_aug4", "Scheda sintetica · Dalla Repubblica ad Augusto (pp. 1–4)", "repubblica-augusto.txt",
+     "repubblica-augusto.pdf", 1, "Storia"),
 ]
 RECEIVED_ON = "2026-12-18"
 

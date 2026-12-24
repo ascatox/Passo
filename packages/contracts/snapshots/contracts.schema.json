@@ -869,6 +869,821 @@
       "title": "CaptureRequest",
       "type": "object"
     },
+    "CompareEnvelope": {
+      "$defs": {
+        "CompareOutput": {
+          "additionalProperties": false,
+          "properties": {
+            "observations": {
+              "items": {
+                "$ref": "#/$defs/Observation"
+              },
+              "maxItems": 7,
+              "title": "Observations",
+              "type": "array"
+            }
+          },
+          "required": [
+            "observations"
+          ],
+          "title": "CompareOutput",
+          "type": "object"
+        },
+        "Observation": {
+          "additionalProperties": false,
+          "properties": {
+            "concept_id": {
+              "pattern": "^[a-z0-9-]{2,60}$",
+              "title": "Concept Id",
+              "type": "string"
+            },
+            "missing": {
+              "items": {
+                "pattern": "^[A-Za-z0-9_.-]{1,60}$",
+                "type": "string"
+              },
+              "maxItems": 28,
+              "title": "Missing",
+              "type": "array"
+            },
+            "reason": {
+              "$ref": "#/$defs/Reason"
+            },
+            "self_corrected": {
+              "default": false,
+              "title": "Self Corrected",
+              "type": "boolean"
+            },
+            "source_quotes": {
+              "items": {
+                "$ref": "#/$defs/SourceQuote"
+              },
+              "maxItems": 8,
+              "title": "Source Quotes",
+              "type": "array"
+            },
+            "status": {
+              "$ref": "#/$defs/ObservationStatus"
+            },
+            "student_quotes": {
+              "items": {
+                "$ref": "#/$defs/StudentQuote"
+              },
+              "maxItems": 8,
+              "title": "Student Quotes",
+              "type": "array"
+            },
+            "turn_id": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Turn Id"
+            }
+          },
+          "required": [
+            "concept_id",
+            "status",
+            "reason"
+          ],
+          "title": "Observation",
+          "type": "object"
+        },
+        "ObservationStatus": {
+          "enum": [
+            "EXPOSED",
+            "PARTIAL",
+            "CONTRAST",
+            "NOT_MENTIONED",
+            "TO_VERIFY"
+          ],
+          "title": "ObservationStatus",
+          "type": "string"
+        },
+        "OralMeta": {
+          "additionalProperties": false,
+          "properties": {
+            "engine_version": {
+              "maxLength": 40,
+              "title": "Engine Version",
+              "type": "string"
+            },
+            "latency_ms": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Latency Ms"
+            },
+            "mode": {
+              "$ref": "#/$defs/OralMode"
+            },
+            "model": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Model"
+            },
+            "prompt_version": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Prompt Version"
+            },
+            "schema_version": {
+              "default": "oral-1",
+              "title": "Schema Version",
+              "type": "string"
+            },
+            "usage": {
+              "$ref": "#/$defs/Usage"
+            }
+          },
+          "required": [
+            "mode",
+            "engine_version",
+            "usage"
+          ],
+          "title": "OralMeta",
+          "type": "object"
+        },
+        "OralMode": {
+          "enum": [
+            "RULES",
+            "LIVE",
+            "REPLAY"
+          ],
+          "title": "OralMode",
+          "type": "string"
+        },
+        "Reason": {
+          "description": "Perché di un esito: solo codici, mai testo libero del modello. La frase per lo studente la scrive il web.",
+          "enum": [
+            "ALL_PRESENT",
+            "MISSING_PARTS",
+            "NAMES_ONLY",
+            "REVERSED_RELATION",
+            "NEGATED_RELATION",
+            "DIFFERENT_DATE",
+            "NOT_MENTIONED",
+            "UNCLEAR_NAME",
+            "HEDGED",
+            "AMBIGUOUS",
+            "UNRESOLVED_TEXT",
+            "NO_VALID_QUOTE"
+          ],
+          "title": "Reason",
+          "type": "string"
+        },
+        "SourceQuote": {
+          "additionalProperties": false,
+          "properties": {
+            "page_index": {
+              "maximum": 999,
+              "minimum": 0,
+              "title": "Page Index",
+              "type": "integer"
+            },
+            "quote": {
+              "maxLength": 400,
+              "minLength": 3,
+              "title": "Quote",
+              "type": "string"
+            },
+            "source_id": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Source Id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "source_id",
+            "page_index",
+            "quote"
+          ],
+          "title": "SourceQuote",
+          "type": "object"
+        },
+        "StudentQuote": {
+          "additionalProperties": false,
+          "properties": {
+            "quote": {
+              "maxLength": 600,
+              "minLength": 1,
+              "title": "Quote",
+              "type": "string"
+            },
+            "segment_id": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Segment Id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "segment_id",
+            "quote"
+          ],
+          "title": "StudentQuote",
+          "type": "object"
+        },
+        "Usage": {
+          "additionalProperties": false,
+          "description": "Consumi. Per il replay il costo è noto e pari a zero; mai presumere zero per LIVE incerto.",
+          "properties": {
+            "cost_eur": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Cost Eur"
+            },
+            "cost_known": {
+              "title": "Cost Known",
+              "type": "boolean"
+            },
+            "input_tokens": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Input Tokens"
+            },
+            "output_tokens": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Output Tokens"
+            }
+          },
+          "required": [
+            "cost_known"
+          ],
+          "title": "Usage",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "meta": {
+          "$ref": "#/$defs/OralMeta"
+        },
+        "output": {
+          "$ref": "#/$defs/CompareOutput"
+        }
+      },
+      "required": [
+        "output",
+        "meta"
+      ],
+      "title": "CompareEnvelope",
+      "type": "object"
+    },
+    "CompareRequest": {
+      "$defs": {
+        "Concept": {
+          "additionalProperties": false,
+          "properties": {
+            "concept_id": {
+              "pattern": "^[a-z0-9-]{2,60}$",
+              "title": "Concept Id",
+              "type": "string"
+            },
+            "elements": {
+              "items": {
+                "$ref": "#/$defs/Element"
+              },
+              "maxItems": 20,
+              "title": "Elements",
+              "type": "array"
+            },
+            "hints": {
+              "items": {
+                "$ref": "#/$defs/Hint"
+              },
+              "maxItems": 3,
+              "title": "Hints",
+              "type": "array"
+            },
+            "idea": {
+              "maxLength": 500,
+              "minLength": 1,
+              "title": "Idea",
+              "type": "string"
+            },
+            "links": {
+              "items": {
+                "pattern": "^[a-z0-9-]{2,60}$",
+                "type": "string"
+              },
+              "maxItems": 8,
+              "title": "Links",
+              "type": "array"
+            },
+            "origin": {
+              "$ref": "#/$defs/ConceptOrigin"
+            },
+            "questions": {
+              "items": {
+                "$ref": "#/$defs/Question"
+              },
+              "maxItems": 8,
+              "title": "Questions",
+              "type": "array"
+            },
+            "refs": {
+              "items": {
+                "$ref": "#/$defs/SourceRef"
+              },
+              "maxItems": 8,
+              "minItems": 1,
+              "title": "Refs",
+              "type": "array"
+            },
+            "relations": {
+              "items": {
+                "$ref": "#/$defs/Relation"
+              },
+              "maxItems": 8,
+              "title": "Relations",
+              "type": "array"
+            },
+            "relevance": {
+              "maximum": 3,
+              "minimum": 1,
+              "title": "Relevance",
+              "type": "integer"
+            },
+            "title": {
+              "maxLength": 120,
+              "minLength": 1,
+              "title": "Title",
+              "type": "string"
+            }
+          },
+          "required": [
+            "concept_id",
+            "title",
+            "idea",
+            "relevance",
+            "refs",
+            "origin"
+          ],
+          "title": "Concept",
+          "type": "object"
+        },
+        "ConceptOrigin": {
+          "enum": [
+            "CURATED",
+            "RULES",
+            "STUDENT",
+            "MODEL"
+          ],
+          "title": "ConceptOrigin",
+          "type": "string"
+        },
+        "Element": {
+          "additionalProperties": false,
+          "properties": {
+            "any_of": {
+              "items": {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxItems": 30,
+              "title": "Any Of",
+              "type": "array"
+            },
+            "essential": {
+              "title": "Essential",
+              "type": "boolean"
+            },
+            "id": {
+              "pattern": "^[A-Za-z0-9_.-]{1,60}$",
+              "title": "Id",
+              "type": "string"
+            },
+            "kind": {
+              "$ref": "#/$defs/ElementKind"
+            },
+            "label": {
+              "maxLength": 120,
+              "minLength": 1,
+              "title": "Label",
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "label",
+            "essential"
+          ],
+          "title": "Element",
+          "type": "object"
+        },
+        "ElementKind": {
+          "enum": [
+            "NAME",
+            "DATE",
+            "PLACE",
+            "TERM"
+          ],
+          "title": "ElementKind",
+          "type": "string"
+        },
+        "Hint": {
+          "additionalProperties": false,
+          "properties": {
+            "level": {
+              "maximum": 3,
+              "minimum": 1,
+              "title": "Level",
+              "type": "integer"
+            },
+            "reveals": {
+              "$ref": "#/$defs/Reveals"
+            },
+            "text": {
+              "maxLength": 500,
+              "minLength": 1,
+              "title": "Text",
+              "type": "string"
+            }
+          },
+          "required": [
+            "level",
+            "text",
+            "reveals"
+          ],
+          "title": "Hint",
+          "type": "object"
+        },
+        "Question": {
+          "additionalProperties": false,
+          "properties": {
+            "asks": {
+              "items": {
+                "pattern": "^[A-Za-z0-9_.-]{1,60}$",
+                "type": "string"
+              },
+              "maxItems": 20,
+              "title": "Asks",
+              "type": "array"
+            },
+            "given": {
+              "items": {
+                "pattern": "^[A-Za-z0-9_.-]{1,60}$",
+                "type": "string"
+              },
+              "maxItems": 20,
+              "title": "Given",
+              "type": "array"
+            },
+            "id": {
+              "pattern": "^[A-Za-z0-9_.-]{1,60}$",
+              "title": "Id",
+              "type": "string"
+            },
+            "text": {
+              "maxLength": 300,
+              "minLength": 1,
+              "title": "Text",
+              "type": "string"
+            },
+            "variant": {
+              "maximum": 99,
+              "minimum": 0,
+              "title": "Variant",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id",
+            "text",
+            "variant"
+          ],
+          "title": "Question",
+          "type": "object"
+        },
+        "Relation": {
+          "additionalProperties": false,
+          "properties": {
+            "any_of": {
+              "items": {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxItems": 30,
+              "title": "Any Of",
+              "type": "array"
+            },
+            "id": {
+              "pattern": "^[A-Za-z0-9_.-]{1,60}$",
+              "title": "Id",
+              "type": "string"
+            },
+            "kind": {
+              "$ref": "#/$defs/RelationKind"
+            },
+            "label": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Label",
+              "type": "string"
+            },
+            "objects": {
+              "items": {
+                "pattern": "^[A-Za-z0-9_.-]{1,60}$",
+                "type": "string"
+              },
+              "maxItems": 8,
+              "title": "Objects",
+              "type": "array"
+            },
+            "subjects": {
+              "items": {
+                "pattern": "^[A-Za-z0-9_.-]{1,60}$",
+                "type": "string"
+              },
+              "maxItems": 8,
+              "minItems": 1,
+              "title": "Subjects",
+              "type": "array"
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "subjects",
+            "label"
+          ],
+          "title": "Relation",
+          "type": "object"
+        },
+        "RelationKind": {
+          "enum": [
+            "DEFEATS",
+            "ALLIES",
+            "GIVES",
+            "CAUSES",
+            "IS"
+          ],
+          "title": "RelationKind",
+          "type": "string"
+        },
+        "Reveals": {
+          "enum": [
+            "CUE",
+            "PARTIAL",
+            "SOLUTION"
+          ],
+          "title": "Reveals",
+          "type": "string"
+        },
+        "SegmentInput": {
+          "additionalProperties": false,
+          "properties": {
+            "segment_id": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Segment Id",
+              "type": "string"
+            },
+            "text": {
+              "maxLength": 20000,
+              "title": "Text",
+              "type": "string"
+            },
+            "unresolved": {
+              "default": false,
+              "title": "Unresolved",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "segment_id",
+            "text"
+          ],
+          "title": "SegmentInput",
+          "type": "object"
+        },
+        "SourceRef": {
+          "additionalProperties": false,
+          "properties": {
+            "page_index": {
+              "maximum": 999,
+              "minimum": 0,
+              "title": "Page Index",
+              "type": "integer"
+            },
+            "paragraph": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Paragraph"
+            },
+            "printed_number": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Printed Number"
+            },
+            "quote": {
+              "maxLength": 400,
+              "minLength": 3,
+              "title": "Quote",
+              "type": "string"
+            },
+            "source_id": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Source Id",
+              "type": "string"
+            },
+            "source_sha": {
+              "pattern": "^[0-9a-f]{64}$",
+              "title": "Source Sha",
+              "type": "string"
+            }
+          },
+          "required": [
+            "source_id",
+            "source_sha",
+            "page_index",
+            "quote"
+          ],
+          "title": "SourceRef",
+          "type": "object"
+        },
+        "TurnInput": {
+          "additionalProperties": false,
+          "description": "Un turno dello studente, con il testo confermato. Il testo del tutor non entra mai.",
+          "properties": {
+            "concept_id": {
+              "anyOf": [
+                {
+                  "pattern": "^[a-z0-9-]{2,60}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Concept Id"
+            },
+            "corrects_turn_id": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Corrects Turn Id"
+            },
+            "question": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Question"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "revision": {
+              "minimum": 0,
+              "title": "Revision",
+              "type": "integer"
+            },
+            "segments": {
+              "items": {
+                "$ref": "#/$defs/SegmentInput"
+              },
+              "maxItems": 200,
+              "title": "Segments",
+              "type": "array"
+            },
+            "turn_id": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Turn Id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "turn_id",
+            "revision",
+            "segments"
+          ],
+          "title": "TurnInput",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "concepts": {
+          "items": {
+            "$ref": "#/$defs/Concept"
+          },
+          "maxItems": 7,
+          "minItems": 1,
+          "title": "Concepts",
+          "type": "array"
+        },
+        "request_id": {
+          "format": "uuid",
+          "title": "Request Id",
+          "type": "string"
+        },
+        "turns": {
+          "description": "In ordine di tempo",
+          "items": {
+            "$ref": "#/$defs/TurnInput"
+          },
+          "maxItems": 40,
+          "minItems": 1,
+          "title": "Turns",
+          "type": "array"
+        }
+      },
+      "required": [
+        "request_id",
+        "concepts",
+        "turns"
+      ],
+      "title": "CompareRequest",
+      "type": "object"
+    },
     "CompleteRequest": {
       "$defs": {
         "ExtractMeta": {
@@ -1102,6 +1917,630 @@
         "retry"
       ],
       "title": "CompleteResponse",
+      "type": "object"
+    },
+    "ConceptsEnvelope": {
+      "$defs": {
+        "Concept": {
+          "additionalProperties": false,
+          "properties": {
+            "concept_id": {
+              "pattern": "^[a-z0-9-]{2,60}$",
+              "title": "Concept Id",
+              "type": "string"
+            },
+            "elements": {
+              "items": {
+                "$ref": "#/$defs/Element"
+              },
+              "maxItems": 20,
+              "title": "Elements",
+              "type": "array"
+            },
+            "hints": {
+              "items": {
+                "$ref": "#/$defs/Hint"
+              },
+              "maxItems": 3,
+              "title": "Hints",
+              "type": "array"
+            },
+            "idea": {
+              "maxLength": 500,
+              "minLength": 1,
+              "title": "Idea",
+              "type": "string"
+            },
+            "links": {
+              "items": {
+                "pattern": "^[a-z0-9-]{2,60}$",
+                "type": "string"
+              },
+              "maxItems": 8,
+              "title": "Links",
+              "type": "array"
+            },
+            "origin": {
+              "$ref": "#/$defs/ConceptOrigin"
+            },
+            "questions": {
+              "items": {
+                "$ref": "#/$defs/Question"
+              },
+              "maxItems": 8,
+              "title": "Questions",
+              "type": "array"
+            },
+            "refs": {
+              "items": {
+                "$ref": "#/$defs/SourceRef"
+              },
+              "maxItems": 8,
+              "minItems": 1,
+              "title": "Refs",
+              "type": "array"
+            },
+            "relations": {
+              "items": {
+                "$ref": "#/$defs/Relation"
+              },
+              "maxItems": 8,
+              "title": "Relations",
+              "type": "array"
+            },
+            "relevance": {
+              "maximum": 3,
+              "minimum": 1,
+              "title": "Relevance",
+              "type": "integer"
+            },
+            "title": {
+              "maxLength": 120,
+              "minLength": 1,
+              "title": "Title",
+              "type": "string"
+            }
+          },
+          "required": [
+            "concept_id",
+            "title",
+            "idea",
+            "relevance",
+            "refs",
+            "origin"
+          ],
+          "title": "Concept",
+          "type": "object"
+        },
+        "ConceptOrigin": {
+          "enum": [
+            "CURATED",
+            "RULES",
+            "STUDENT",
+            "MODEL"
+          ],
+          "title": "ConceptOrigin",
+          "type": "string"
+        },
+        "ConceptsOutput": {
+          "additionalProperties": false,
+          "properties": {
+            "concepts": {
+              "items": {
+                "$ref": "#/$defs/Concept"
+              },
+              "maxItems": 7,
+              "title": "Concepts",
+              "type": "array"
+            }
+          },
+          "required": [
+            "concepts"
+          ],
+          "title": "ConceptsOutput",
+          "type": "object"
+        },
+        "Element": {
+          "additionalProperties": false,
+          "properties": {
+            "any_of": {
+              "items": {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxItems": 30,
+              "title": "Any Of",
+              "type": "array"
+            },
+            "essential": {
+              "title": "Essential",
+              "type": "boolean"
+            },
+            "id": {
+              "pattern": "^[A-Za-z0-9_.-]{1,60}$",
+              "title": "Id",
+              "type": "string"
+            },
+            "kind": {
+              "$ref": "#/$defs/ElementKind"
+            },
+            "label": {
+              "maxLength": 120,
+              "minLength": 1,
+              "title": "Label",
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "label",
+            "essential"
+          ],
+          "title": "Element",
+          "type": "object"
+        },
+        "ElementKind": {
+          "enum": [
+            "NAME",
+            "DATE",
+            "PLACE",
+            "TERM"
+          ],
+          "title": "ElementKind",
+          "type": "string"
+        },
+        "Hint": {
+          "additionalProperties": false,
+          "properties": {
+            "level": {
+              "maximum": 3,
+              "minimum": 1,
+              "title": "Level",
+              "type": "integer"
+            },
+            "reveals": {
+              "$ref": "#/$defs/Reveals"
+            },
+            "text": {
+              "maxLength": 500,
+              "minLength": 1,
+              "title": "Text",
+              "type": "string"
+            }
+          },
+          "required": [
+            "level",
+            "text",
+            "reveals"
+          ],
+          "title": "Hint",
+          "type": "object"
+        },
+        "OralMeta": {
+          "additionalProperties": false,
+          "properties": {
+            "engine_version": {
+              "maxLength": 40,
+              "title": "Engine Version",
+              "type": "string"
+            },
+            "latency_ms": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Latency Ms"
+            },
+            "mode": {
+              "$ref": "#/$defs/OralMode"
+            },
+            "model": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Model"
+            },
+            "prompt_version": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Prompt Version"
+            },
+            "schema_version": {
+              "default": "oral-1",
+              "title": "Schema Version",
+              "type": "string"
+            },
+            "usage": {
+              "$ref": "#/$defs/Usage"
+            }
+          },
+          "required": [
+            "mode",
+            "engine_version",
+            "usage"
+          ],
+          "title": "OralMeta",
+          "type": "object"
+        },
+        "OralMode": {
+          "enum": [
+            "RULES",
+            "LIVE",
+            "REPLAY"
+          ],
+          "title": "OralMode",
+          "type": "string"
+        },
+        "Question": {
+          "additionalProperties": false,
+          "properties": {
+            "asks": {
+              "items": {
+                "pattern": "^[A-Za-z0-9_.-]{1,60}$",
+                "type": "string"
+              },
+              "maxItems": 20,
+              "title": "Asks",
+              "type": "array"
+            },
+            "given": {
+              "items": {
+                "pattern": "^[A-Za-z0-9_.-]{1,60}$",
+                "type": "string"
+              },
+              "maxItems": 20,
+              "title": "Given",
+              "type": "array"
+            },
+            "id": {
+              "pattern": "^[A-Za-z0-9_.-]{1,60}$",
+              "title": "Id",
+              "type": "string"
+            },
+            "text": {
+              "maxLength": 300,
+              "minLength": 1,
+              "title": "Text",
+              "type": "string"
+            },
+            "variant": {
+              "maximum": 99,
+              "minimum": 0,
+              "title": "Variant",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id",
+            "text",
+            "variant"
+          ],
+          "title": "Question",
+          "type": "object"
+        },
+        "Relation": {
+          "additionalProperties": false,
+          "properties": {
+            "any_of": {
+              "items": {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxItems": 30,
+              "title": "Any Of",
+              "type": "array"
+            },
+            "id": {
+              "pattern": "^[A-Za-z0-9_.-]{1,60}$",
+              "title": "Id",
+              "type": "string"
+            },
+            "kind": {
+              "$ref": "#/$defs/RelationKind"
+            },
+            "label": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Label",
+              "type": "string"
+            },
+            "objects": {
+              "items": {
+                "pattern": "^[A-Za-z0-9_.-]{1,60}$",
+                "type": "string"
+              },
+              "maxItems": 8,
+              "title": "Objects",
+              "type": "array"
+            },
+            "subjects": {
+              "items": {
+                "pattern": "^[A-Za-z0-9_.-]{1,60}$",
+                "type": "string"
+              },
+              "maxItems": 8,
+              "minItems": 1,
+              "title": "Subjects",
+              "type": "array"
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "subjects",
+            "label"
+          ],
+          "title": "Relation",
+          "type": "object"
+        },
+        "RelationKind": {
+          "enum": [
+            "DEFEATS",
+            "ALLIES",
+            "GIVES",
+            "CAUSES",
+            "IS"
+          ],
+          "title": "RelationKind",
+          "type": "string"
+        },
+        "Reveals": {
+          "enum": [
+            "CUE",
+            "PARTIAL",
+            "SOLUTION"
+          ],
+          "title": "Reveals",
+          "type": "string"
+        },
+        "SourceRef": {
+          "additionalProperties": false,
+          "properties": {
+            "page_index": {
+              "maximum": 999,
+              "minimum": 0,
+              "title": "Page Index",
+              "type": "integer"
+            },
+            "paragraph": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Paragraph"
+            },
+            "printed_number": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Printed Number"
+            },
+            "quote": {
+              "maxLength": 400,
+              "minLength": 3,
+              "title": "Quote",
+              "type": "string"
+            },
+            "source_id": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Source Id",
+              "type": "string"
+            },
+            "source_sha": {
+              "pattern": "^[0-9a-f]{64}$",
+              "title": "Source Sha",
+              "type": "string"
+            }
+          },
+          "required": [
+            "source_id",
+            "source_sha",
+            "page_index",
+            "quote"
+          ],
+          "title": "SourceRef",
+          "type": "object"
+        },
+        "Usage": {
+          "additionalProperties": false,
+          "description": "Consumi. Per il replay il costo è noto e pari a zero; mai presumere zero per LIVE incerto.",
+          "properties": {
+            "cost_eur": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Cost Eur"
+            },
+            "cost_known": {
+              "title": "Cost Known",
+              "type": "boolean"
+            },
+            "input_tokens": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Input Tokens"
+            },
+            "output_tokens": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Output Tokens"
+            }
+          },
+          "required": [
+            "cost_known"
+          ],
+          "title": "Usage",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "meta": {
+          "$ref": "#/$defs/OralMeta"
+        },
+        "output": {
+          "$ref": "#/$defs/ConceptsOutput"
+        }
+      },
+      "required": [
+        "output",
+        "meta"
+      ],
+      "title": "ConceptsEnvelope",
+      "type": "object"
+    },
+    "ConceptsRequest": {
+      "$defs": {
+        "PageInput": {
+          "additionalProperties": false,
+          "properties": {
+            "page_index": {
+              "maximum": 999,
+              "minimum": 0,
+              "title": "Page Index",
+              "type": "integer"
+            },
+            "printed_number": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Printed Number"
+            },
+            "source_id": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Source Id",
+              "type": "string"
+            },
+            "source_sha": {
+              "pattern": "^[0-9a-f]{64}$",
+              "title": "Source Sha",
+              "type": "string"
+            },
+            "text": {
+              "maxLength": 20000,
+              "title": "Text",
+              "type": "string"
+            }
+          },
+          "required": [
+            "source_id",
+            "source_sha",
+            "page_index",
+            "text"
+          ],
+          "title": "PageInput",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "pages": {
+          "items": {
+            "$ref": "#/$defs/PageInput"
+          },
+          "maxItems": 20,
+          "minItems": 1,
+          "title": "Pages",
+          "type": "array"
+        },
+        "request_id": {
+          "format": "uuid",
+          "title": "Request Id",
+          "type": "string"
+        },
+        "subject": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Subject",
+          "type": "string"
+        },
+        "topic": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Topic"
+        }
+      },
+      "required": [
+        "request_id",
+        "subject",
+        "pages"
+      ],
+      "title": "ConceptsRequest",
       "type": "object"
     },
     "ExtractRequest": {

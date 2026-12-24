@@ -1,0 +1,957 @@
+{
+  "note": "Griglia curata del pilota, legata al materiale sintetico mat_aug4. Solo testo inventato o di dominio comune.",
+  "material_id": "mat_aug4",
+  "source_sha": "3ebcd490248c76b7e7212d381d9cfa240a0385ac003c34c05dbf17bee5f0cca5",
+  "concepts": [
+    {
+      "concept_id": "aug-triumvirato",
+      "title": "Il secondo triumvirato",
+      "idea": "Nel 43 a.C. Ottaviano, Antonio e Lepido formarono il secondo triumvirato.",
+      "elements": [
+        {
+          "id": "ottaviano",
+          "kind": "NAME",
+          "label": "Ottaviano",
+          "any_of": [
+            "Ottaviano",
+            "Caio Ottavio",
+            "Ottavio",
+            "Augusto"
+          ],
+          "essential": true
+        },
+        {
+          "id": "antonio",
+          "kind": "NAME",
+          "label": "Antonio",
+          "any_of": [
+            "Antonio",
+            "Marco Antonio"
+          ],
+          "essential": true
+        },
+        {
+          "id": "lepido",
+          "kind": "NAME",
+          "label": "Lepido",
+          "any_of": [
+            "Lepido",
+            "Marco Emilio Lepido"
+          ],
+          "essential": true
+        },
+        {
+          "id": "triumvirato",
+          "kind": "TERM",
+          "label": "secondo triumvirato",
+          "any_of": [
+            "triumvirato",
+            "secondo triumvirato",
+            "alleanza a tre",
+            "accordo a tre",
+            "patto a tre",
+            "governo a tre"
+          ],
+          "essential": true
+        },
+        {
+          "id": "anno-43",
+          "kind": "DATE",
+          "label": "43 a.C.",
+          "any_of": [
+            "43 a.C."
+          ],
+          "essential": true
+        }
+      ],
+      "relations": [
+        {
+          "id": "accordo",
+          "kind": "ALLIES",
+          "subjects": [
+            "ottaviano",
+            "antonio",
+            "lepido"
+          ],
+          "objects": [
+            "triumvirato"
+          ],
+          "label": "Ottaviano, Antonio e Lepido si uniscono",
+          "any_of": [
+            "formare",
+            "unire",
+            "allearsi",
+            "accordarsi",
+            "fare",
+            "creare",
+            "dare vita",
+            "stringere",
+            "nascere",
+            "costituire",
+            "mettersi d'accordo",
+            "accordo",
+            "alleanza",
+            "patto",
+            "insieme"
+          ]
+        }
+      ],
+      "relevance": 3,
+      "refs": [
+        {
+          "source_id": "mat_aug4",
+          "source_sha": "3ebcd490248c76b7e7212d381d9cfa240a0385ac003c34c05dbf17bee5f0cca5",
+          "page_index": 0,
+          "printed_number": 1,
+          "paragraph": 1,
+          "quote": "Nel 43 a.C. Ottaviano, Antonio e Lepido formarono il secondo triumvirato."
+        }
+      ],
+      "questions": [
+        {
+          "id": "q-triumvirato",
+          "text": "Chi si alleò con Ottaviano nel 43 a.C. e che cosa nacque?",
+          "given": [
+            "ottaviano",
+            "anno-43"
+          ],
+          "variant": 1,
+          "asks": [
+            "antonio",
+            "lepido",
+            "triumvirato",
+            "accordo"
+          ]
+        },
+        {
+          "id": "q-triumvirato-2",
+          "text": "Che cos'era il secondo triumvirato e chi ne faceva parte?",
+          "given": [
+            "triumvirato"
+          ],
+          "variant": 2,
+          "asks": [
+            "ottaviano",
+            "antonio",
+            "lepido",
+            "accordo"
+          ]
+        }
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Pensa a un accordo fra tre uomini dopo la morte di Cesare.",
+          "reveals": "CUE"
+        },
+        {
+          "level": 2,
+          "text": "Due erano Ottaviano e Antonio. Il terzo nome comincia per L.",
+          "reveals": "PARTIAL"
+        },
+        {
+          "level": 3,
+          "text": "Erano Ottaviano, Antonio e Lepido. Prova ora a dire che cosa formarono e quando.",
+          "reveals": "SOLUTION"
+        }
+      ],
+      "links": [
+        "aug-filippi"
+      ],
+      "origin": "CURATED"
+    },
+    {
+      "concept_id": "aug-filippi",
+      "title": "La battaglia di Filippi",
+      "idea": "Nel 42 a.C. a Filippi le forze di Antonio e Ottaviano sconfissero Bruto e Cassio.",
+      "elements": [
+        {
+          "id": "filippi",
+          "kind": "PLACE",
+          "label": "Filippi",
+          "any_of": [
+            "Filippi"
+          ],
+          "essential": true
+        },
+        {
+          "id": "antonio",
+          "kind": "NAME",
+          "label": "Antonio",
+          "any_of": [
+            "Antonio",
+            "Marco Antonio"
+          ],
+          "essential": true
+        },
+        {
+          "id": "ottaviano",
+          "kind": "NAME",
+          "label": "Ottaviano",
+          "any_of": [
+            "Ottaviano",
+            "Caio Ottavio",
+            "Ottavio",
+            "Augusto"
+          ],
+          "essential": true
+        },
+        {
+          "id": "bruto",
+          "kind": "NAME",
+          "label": "Bruto",
+          "any_of": [
+            "Bruto",
+            "cesaricidi"
+          ],
+          "essential": true
+        },
+        {
+          "id": "cassio",
+          "kind": "NAME",
+          "label": "Cassio",
+          "any_of": [
+            "Cassio",
+            "cesaricidi"
+          ],
+          "essential": true
+        },
+        {
+          "id": "anno-42",
+          "kind": "DATE",
+          "label": "42 a.C.",
+          "any_of": [
+            "42 a.C."
+          ],
+          "essential": false
+        }
+      ],
+      "relations": [
+        {
+          "id": "vittoria-filippi",
+          "kind": "DEFEATS",
+          "subjects": [
+            "antonio",
+            "ottaviano"
+          ],
+          "objects": [
+            "bruto",
+            "cassio"
+          ],
+          "label": "Antonio e Ottaviano sconfiggono Bruto e Cassio",
+          "any_of": [
+            "sconfiggere",
+            "vincere",
+            "battere"
+          ]
+        }
+      ],
+      "relevance": 3,
+      "refs": [
+        {
+          "source_id": "mat_aug4",
+          "source_sha": "3ebcd490248c76b7e7212d381d9cfa240a0385ac003c34c05dbf17bee5f0cca5",
+          "page_index": 0,
+          "printed_number": 1,
+          "paragraph": 2,
+          "quote": "Nel 42 a.C. a Filippi le forze di Antonio e Ottaviano sconfissero Bruto e Cassio."
+        }
+      ],
+      "questions": [
+        {
+          "id": "q-filippi",
+          "text": "Che cosa avvenne a Filippi?",
+          "given": [
+            "filippi"
+          ],
+          "variant": 1,
+          "asks": [
+            "antonio",
+            "ottaviano",
+            "bruto",
+            "cassio",
+            "vittoria-filippi"
+          ]
+        },
+        {
+          "id": "q-filippi-2",
+          "text": "Chi si affrontò a Filippi e con quale esito?",
+          "given": [
+            "filippi"
+          ],
+          "variant": 2,
+          "asks": [
+            "antonio",
+            "ottaviano",
+            "bruto",
+            "cassio",
+            "vittoria-filippi"
+          ]
+        }
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Pensa a Bruto e Cassio.",
+          "reveals": "CUE"
+        },
+        {
+          "level": 2,
+          "text": "Fu una battaglia del 42 a.C. Contro Bruto e Cassio combatterono due dei triumviri.",
+          "reveals": "PARTIAL"
+        },
+        {
+          "level": 3,
+          "text": "Antonio e Ottaviano sconfissero Bruto e Cassio. Prova ora a dire perché quello scontro contava.",
+          "reveals": "SOLUTION"
+        }
+      ],
+      "links": [
+        "aug-triumvirato"
+      ],
+      "origin": "CURATED"
+    },
+    {
+      "concept_id": "aug-azio",
+      "title": "La battaglia di Azio",
+      "idea": "Nel 31 a.C. ad Azio le forze di Ottaviano sconfissero quelle di Antonio e Cleopatra.",
+      "elements": [
+        {
+          "id": "azio",
+          "kind": "PLACE",
+          "label": "Azio",
+          "any_of": [
+            "Azio",
+            "Actium"
+          ],
+          "essential": true
+        },
+        {
+          "id": "ottaviano",
+          "kind": "NAME",
+          "label": "Ottaviano",
+          "any_of": [
+            "Ottaviano",
+            "Caio Ottavio",
+            "Ottavio",
+            "Augusto"
+          ],
+          "essential": true
+        },
+        {
+          "id": "antonio",
+          "kind": "NAME",
+          "label": "Antonio",
+          "any_of": [
+            "Antonio",
+            "Marco Antonio"
+          ],
+          "essential": true
+        },
+        {
+          "id": "cleopatra",
+          "kind": "NAME",
+          "label": "Cleopatra",
+          "any_of": [
+            "Cleopatra",
+            "regina d'Egitto"
+          ],
+          "essential": false
+        },
+        {
+          "id": "anno-31",
+          "kind": "DATE",
+          "label": "31 a.C.",
+          "any_of": [
+            "31 a.C."
+          ],
+          "essential": false
+        }
+      ],
+      "relations": [
+        {
+          "id": "vittoria-azio",
+          "kind": "DEFEATS",
+          "subjects": [
+            "ottaviano"
+          ],
+          "objects": [
+            "antonio",
+            "cleopatra"
+          ],
+          "label": "Ottaviano sconfigge Antonio e Cleopatra",
+          "any_of": [
+            "sconfiggere",
+            "vincere",
+            "battere"
+          ]
+        }
+      ],
+      "relevance": 3,
+      "refs": [
+        {
+          "source_id": "mat_aug4",
+          "source_sha": "3ebcd490248c76b7e7212d381d9cfa240a0385ac003c34c05dbf17bee5f0cca5",
+          "page_index": 1,
+          "printed_number": 2,
+          "paragraph": 1,
+          "quote": "Nel 31 a.C. ad Azio le forze di Ottaviano sconfissero quelle di Antonio e Cleopatra."
+        }
+      ],
+      "questions": [
+        {
+          "id": "q-azio",
+          "text": "Che cosa avvenne ad Azio?",
+          "given": [
+            "azio"
+          ],
+          "variant": 1,
+          "asks": [
+            "ottaviano",
+            "antonio",
+            "vittoria-azio"
+          ]
+        },
+        {
+          "id": "q-azio-2",
+          "text": "Chi vinse ad Azio e contro chi?",
+          "given": [
+            "azio"
+          ],
+          "variant": 2,
+          "asks": [
+            "ottaviano",
+            "antonio",
+            "cleopatra",
+            "vittoria-azio"
+          ]
+        }
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Pensa allo scontro tra Ottaviano e Antonio.",
+          "reveals": "CUE"
+        },
+        {
+          "level": 2,
+          "text": "Era una battaglia navale del 31 a.C. Il nome comincia per A.",
+          "reveals": "PARTIAL"
+        },
+        {
+          "level": 3,
+          "text": "Era Azio. Prova ora a raccontare una conseguenza.",
+          "reveals": "SOLUTION"
+        }
+      ],
+      "links": [
+        "aug-titolo"
+      ],
+      "origin": "CURATED"
+    },
+    {
+      "concept_id": "aug-titolo",
+      "title": "Il titolo di Augusto",
+      "idea": "La vittoria aprì la strada al predominio di Ottaviano. Nel 27 a.C. il Senato gli conferì il titolo di Augusto.",
+      "elements": [
+        {
+          "id": "ottaviano",
+          "kind": "NAME",
+          "label": "Ottaviano",
+          "any_of": [
+            "Ottaviano",
+            "Caio Ottavio",
+            "Ottavio"
+          ],
+          "essential": false
+        },
+        {
+          "id": "azio",
+          "kind": "PLACE",
+          "label": "Azio",
+          "any_of": [
+            "Azio",
+            "Actium"
+          ],
+          "essential": false
+        },
+        {
+          "id": "predominio",
+          "kind": "TERM",
+          "label": "predominio di Ottaviano",
+          "any_of": [
+            "predominio",
+            "più potente",
+            "padrone di Roma",
+            "padrone assoluto",
+            "dominio",
+            "comandare da solo",
+            "comandava da solo",
+            "potere nelle sue mani",
+            "tutto il potere",
+            "unico padrone",
+            "capo di Roma",
+            "unico capo",
+            "supremazia",
+            "primo di Roma"
+          ],
+          "essential": true
+        },
+        {
+          "id": "senato",
+          "kind": "NAME",
+          "label": "il Senato",
+          "any_of": [
+            "Senato"
+          ],
+          "essential": true
+        },
+        {
+          "id": "augusto",
+          "kind": "TERM",
+          "label": "il titolo di Augusto",
+          "any_of": [
+            "Augusto"
+          ],
+          "essential": true
+        },
+        {
+          "id": "anno-27",
+          "kind": "DATE",
+          "label": "27 a.C.",
+          "any_of": [
+            "27 a.C."
+          ],
+          "essential": false
+        }
+      ],
+      "relations": [
+        {
+          "id": "conferimento",
+          "kind": "GIVES",
+          "subjects": [
+            "senato"
+          ],
+          "objects": [
+            "augusto"
+          ],
+          "label": "il Senato gli dà il titolo di Augusto",
+          "any_of": [
+            "conferire",
+            "dare",
+            "diede",
+            "diedero",
+            "dette",
+            "assegnare",
+            "attribuire",
+            "concedere",
+            "nominare",
+            "proclamare",
+            "chiamare",
+            "ricevere",
+            "ottenere",
+            "diventare"
+          ]
+        }
+      ],
+      "relevance": 3,
+      "refs": [
+        {
+          "source_id": "mat_aug4",
+          "source_sha": "3ebcd490248c76b7e7212d381d9cfa240a0385ac003c34c05dbf17bee5f0cca5",
+          "page_index": 1,
+          "printed_number": 2,
+          "paragraph": 2,
+          "quote": "La vittoria aprì la strada al predominio di Ottaviano. Nel 27 a.C. il Senato gli conferì il titolo di Augusto."
+        }
+      ],
+      "questions": [
+        {
+          "id": "q-titolo",
+          "text": "Quale titolo ricevette Ottaviano, da chi e quando?",
+          "given": [
+            "ottaviano"
+          ],
+          "variant": 1,
+          "asks": [
+            "augusto",
+            "senato",
+            "anno-27",
+            "conferimento"
+          ]
+        },
+        {
+          "id": "q-titolo-2",
+          "text": "Che cosa cambiò dopo Azio?",
+          "given": [
+            "azio"
+          ],
+          "variant": 2,
+          "asks": [
+            "predominio"
+          ]
+        }
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Pensa a che cosa diventò Ottaviano dopo la vittoria.",
+          "reveals": "CUE"
+        },
+        {
+          "level": 2,
+          "text": "Nel 27 a.C. ricevette un titolo dal Senato. Il titolo comincia per A.",
+          "reveals": "PARTIAL"
+        },
+        {
+          "level": 3,
+          "text": "Il Senato gli conferì il titolo di Augusto. Prova ora a dire che cosa cambiò per Roma.",
+          "reveals": "SOLUTION"
+        }
+      ],
+      "links": [
+        "aug-azio"
+      ],
+      "origin": "CURATED"
+    },
+    {
+      "concept_id": "aug-esercito",
+      "title": "L'esercito di Augusto",
+      "idea": "Augusto riformò l'esercito: le legioni diventarono un esercito permanente di soldati di professione. Augusto creò anche le coorti pretoriane, una guardia scelta che proteggeva l'imperatore.",
+      "elements": [
+        {
+          "id": "augusto",
+          "kind": "NAME",
+          "label": "Augusto",
+          "any_of": [
+            "Augusto",
+            "Ottaviano"
+          ],
+          "essential": false
+        },
+        {
+          "id": "permanente",
+          "kind": "TERM",
+          "label": "esercito permanente di professionisti",
+          "any_of": [
+            "esercito permanente",
+            "soldati di professione",
+            "esercito stabile",
+            "soldati di mestiere",
+            "esercito professionale",
+            "esercito di professionisti",
+            "esercito fisso",
+            "legioni permanenti",
+            "permanente"
+          ],
+          "essential": true
+        },
+        {
+          "id": "pretoriani",
+          "kind": "TERM",
+          "label": "le coorti pretoriane",
+          "any_of": [
+            "pretoriani",
+            "coorti pretoriane",
+            "guardia pretoriana",
+            "coorte pretoria"
+          ],
+          "essential": true
+        }
+      ],
+      "relations": [],
+      "relevance": 2,
+      "refs": [
+        {
+          "source_id": "mat_aug4",
+          "source_sha": "3ebcd490248c76b7e7212d381d9cfa240a0385ac003c34c05dbf17bee5f0cca5",
+          "page_index": 2,
+          "printed_number": 3,
+          "paragraph": 1,
+          "quote": "Augusto riformò l'esercito: le legioni diventarono un esercito permanente di soldati di professione."
+        },
+        {
+          "source_id": "mat_aug4",
+          "source_sha": "3ebcd490248c76b7e7212d381d9cfa240a0385ac003c34c05dbf17bee5f0cca5",
+          "page_index": 2,
+          "printed_number": 3,
+          "paragraph": 2,
+          "quote": "Augusto creò anche le coorti pretoriane, una guardia scelta che proteggeva l'imperatore."
+        }
+      ],
+      "questions": [
+        {
+          "id": "q-esercito",
+          "text": "Come cambiò l'esercito con Augusto?",
+          "given": [
+            "augusto"
+          ],
+          "variant": 1,
+          "asks": [
+            "permanente",
+            "pretoriani"
+          ]
+        },
+        {
+          "id": "q-esercito-2",
+          "text": "Che cosa fece Augusto per la difesa e per la sua protezione?",
+          "given": [
+            "augusto"
+          ],
+          "variant": 2,
+          "asks": [
+            "permanente",
+            "pretoriani"
+          ]
+        }
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Pensa a chi faceva il soldato e a chi proteggeva l'imperatore.",
+          "reveals": "CUE"
+        },
+        {
+          "level": 2,
+          "text": "I soldati diventarono professionisti. La guardia dell'imperatore comincia per P.",
+          "reveals": "PARTIAL"
+        },
+        {
+          "level": 3,
+          "text": "L'esercito diventò permanente e nacquero le coorti pretoriane. Prova a dirlo con parole tue.",
+          "reveals": "SOLUTION"
+        }
+      ],
+      "links": [],
+      "origin": "CURATED"
+    },
+    {
+      "concept_id": "aug-pax",
+      "title": "La pax augustea",
+      "idea": "Con la pax augustea, dopo le guerre civili, l'Italia visse un lungo periodo di pace. Nel 9 a.C. a Roma fu dedicata l'Ara Pacis, l'altare della pace.",
+      "elements": [
+        {
+          "id": "pace",
+          "kind": "TERM",
+          "label": "un lungo periodo di pace",
+          "any_of": [
+            "pax augustea",
+            "pace augustea",
+            "periodo di pace",
+            "pace",
+            "pax"
+          ],
+          "essential": true
+        },
+        {
+          "id": "ara",
+          "kind": "TERM",
+          "label": "l'Ara Pacis",
+          "any_of": [
+            "Ara Pacis",
+            "altare della pace"
+          ],
+          "essential": true
+        },
+        {
+          "id": "anno-9",
+          "kind": "DATE",
+          "label": "9 a.C.",
+          "any_of": [
+            "9 a.C."
+          ],
+          "essential": false
+        }
+      ],
+      "relations": [],
+      "relevance": 2,
+      "refs": [
+        {
+          "source_id": "mat_aug4",
+          "source_sha": "3ebcd490248c76b7e7212d381d9cfa240a0385ac003c34c05dbf17bee5f0cca5",
+          "page_index": 3,
+          "printed_number": 4,
+          "paragraph": 1,
+          "quote": "Con la pax augustea, dopo le guerre civili, l'Italia visse un lungo periodo di pace."
+        },
+        {
+          "source_id": "mat_aug4",
+          "source_sha": "3ebcd490248c76b7e7212d381d9cfa240a0385ac003c34c05dbf17bee5f0cca5",
+          "page_index": 3,
+          "printed_number": 4,
+          "paragraph": 1,
+          "quote": "Nel 9 a.C. a Roma fu dedicata l'Ara Pacis, l'altare della pace."
+        }
+      ],
+      "questions": [
+        {
+          "id": "q-pax",
+          "text": "Che cosa si intende per pax augustea e quale monumento la ricorda?",
+          "given": [],
+          "variant": 1,
+          "asks": [
+            "pace",
+            "ara"
+          ]
+        },
+        {
+          "id": "q-pax-2",
+          "text": "Che clima ci fu in Italia dopo le guerre civili e come fu celebrato?",
+          "given": [],
+          "variant": 2,
+          "asks": [
+            "pace",
+            "ara"
+          ]
+        }
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Pensa a che cosa mancava da tempo durante le guerre civili.",
+          "reveals": "CUE"
+        },
+        {
+          "level": 2,
+          "text": "Fu un lungo periodo senza guerre in Italia. Il monumento è un altare.",
+          "reveals": "PARTIAL"
+        },
+        {
+          "level": 3,
+          "text": "Fu la pax augustea, celebrata con l'Ara Pacis. Prova a dire perché era importante.",
+          "reveals": "SOLUTION"
+        }
+      ],
+      "links": [],
+      "origin": "CURATED"
+    },
+    {
+      "concept_id": "aug-successione",
+      "title": "La morte di Augusto",
+      "idea": "Augusto morì nel 14 d.C. e gli succedette Tiberio.",
+      "elements": [
+        {
+          "id": "augusto",
+          "kind": "NAME",
+          "label": "Augusto",
+          "any_of": [
+            "Augusto",
+            "Ottaviano"
+          ],
+          "essential": true
+        },
+        {
+          "id": "tiberio",
+          "kind": "NAME",
+          "label": "Tiberio",
+          "any_of": [
+            "Tiberio"
+          ],
+          "essential": true
+        },
+        {
+          "id": "anno-14",
+          "kind": "DATE",
+          "label": "14 d.C.",
+          "any_of": [
+            "14 d.C."
+          ],
+          "essential": true
+        },
+        {
+          "id": "morte",
+          "kind": "TERM",
+          "label": "la morte di Augusto",
+          "any_of": [
+            "morì",
+            "morte",
+            "muore",
+            "morto",
+            "morire",
+            "scomparve"
+          ],
+          "essential": false
+        }
+      ],
+      "relations": [
+        {
+          "id": "successione",
+          "kind": "IS",
+          "subjects": [
+            "tiberio"
+          ],
+          "objects": [
+            "augusto"
+          ],
+          "label": "Tiberio succede ad Augusto",
+          "any_of": [
+            "succedere",
+            "successore",
+            "prendere il posto",
+            "dopo di lui",
+            "erede",
+            "successe"
+          ]
+        }
+      ],
+      "relevance": 2,
+      "refs": [
+        {
+          "source_id": "mat_aug4",
+          "source_sha": "3ebcd490248c76b7e7212d381d9cfa240a0385ac003c34c05dbf17bee5f0cca5",
+          "page_index": 3,
+          "printed_number": 4,
+          "paragraph": 2,
+          "quote": "Augusto morì nel 14 d.C. e gli succedette Tiberio."
+        }
+      ],
+      "questions": [
+        {
+          "id": "q-successione",
+          "text": "Quando morì Augusto e chi venne dopo di lui?",
+          "given": [
+            "augusto"
+          ],
+          "variant": 1,
+          "asks": [
+            "anno-14",
+            "tiberio",
+            "successione"
+          ]
+        },
+        {
+          "id": "q-successione-2",
+          "text": "Chi fu il successore di Augusto e da quale anno?",
+          "given": [
+            "augusto"
+          ],
+          "variant": 2,
+          "asks": [
+            "anno-14",
+            "tiberio",
+            "successione"
+          ]
+        }
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Pensa a chi governò subito dopo.",
+          "reveals": "CUE"
+        },
+        {
+          "level": 2,
+          "text": "Augusto morì nel primo secolo dopo Cristo. Il successore comincia per T.",
+          "reveals": "PARTIAL"
+        },
+        {
+          "level": 3,
+          "text": "Augusto morì nel 14 d.C. e gli succedette Tiberio. Prova a ripeterlo con parole tue.",
+          "reveals": "SOLUTION"
+        }
+      ],
+      "links": [],
+      "origin": "CURATED"
+    }
+  ]
+}
