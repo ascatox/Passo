@@ -1,5 +1,5 @@
 /** Le parole del confronto (CR-004 O3). Mai numeri, voti o percentuali: solo frasi per lo studente. */
-import type { OralComparison, OralResult, OralReviewItem, OralSessionView, OralStatus } from "../../api/types";
+import type { Autonomy, OralComparison, OralResult, OralReviewItem, OralSessionView, OralStatus } from "../../api/types";
 
 export const STATUS_WORD: Record<OralStatus, string> = {
   EXPOSED: "Spiegato",
@@ -56,4 +56,12 @@ export const TODO_LINE: Record<OralStatus, string> = {
 export function history(item: Pick<OralReviewItem, "first" | "after">): string | null {
   return item.after ? `Prima volta: ${STATUS_WORD[item.first].toLowerCase()}. Dopo: ${
     STATUS_WORD[item.after].toLowerCase()}.` : null;
+}
+
+/** CR-004 O5: con quale aiuto è arrivata la risposta. Da soli non si scrive niente. */
+export function helpText(autonomy: Autonomy | null | undefined): string | null {
+  if (autonomy === "WITH_HINT") return "Con un indizio.";
+  if (autonomy === "GUIDED") return "Dopo la soluzione: conta come esposizione guidata. Riprovalo un altro giorno con una domanda diversa.";
+  if (autonomy === "UNKNOWN") return "Hai aperto un indizio: non so se l'hai usato.";
+  return null;
 }

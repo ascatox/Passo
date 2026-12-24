@@ -23,6 +23,7 @@ iterazione aggiunge qui prove, limiti e la prossima.
 | O2 · Materiale e punti attesi (CR-004) | consegnata (24/12), prova su iPad aperta | sezione O2 qui sotto e [Rapporto_CR-004_O2.md](Rapporto_CR-004_O2.md) |
 | O3 · Confronto con il materiale (CR-004) | consegnata (24/12), prova su iPad aperta | sezione O3 qui sotto e [Rapporto_CR-004_O3.md](Rapporto_CR-004_O3.md) |
 | O4 · Riscontro e nuova prova (CR-004) | consegnata (24/12), prova su iPad aperta | sezione O4 qui sotto e [Rapporto_CR-004_O4.md](Rapporto_CR-004_O4.md) |
+| O5 · Domande e indizi (CR-004) | consegnata (24/12), prova su iPad aperta | sezione O5 in fondo e [Rapporto_CR-004_O5.md](Rapporto_CR-004_O5.md) |
 
 ## CR-001 · prima consegna (21/12/2026)
 
@@ -607,3 +608,26 @@ con il motore vocale locale su voce sintetica. Screenshot in `passo/cr-004-o4/`.
 **Limiti.** Regole semplici; iPad, Safari e WebKit non provati; fornitore LIVE solo con client finto.
 
 **Prossimo passo.** O5 della CR-004; prima, prova su iPad delle quattro iterazioni.
+
+## O5 · Domande e indizi (CR-004, 24/12/2026)
+
+Dettagli, scelte e limiti nel [rapporto](Rapporto_CR-004_O5.md).
+
+**Cosa cambia.** Prima di cominciare si sceglie «Ascoltami» (predefinita), «Aiutami a ripetere» o «Interrogami».
+Indizi solo su richiesta, a tre livelli, con «Ti è servito?». Domande una alla volta, con il motivo; si possono
+saltare. Il riscontro dice quando una risposta è arrivata con un indizio.
+
+**File.** `services/core/src/passo_core/domain/oral_ask.py`, `oral_ask.py`, `oral_hint.py`, `oral.py`,
+`oral_review.py`, `app.py`; `packages/contracts`; `apps/web/src/components/oral/OralAsk.tsx`, `OralPanel.tsx`;
+`synthetic/oral/augusto.concepts.json` (una domanda riscritta: svelava la risposta).
+
+**Migrazione.** `0023_oral_questions`, da eseguire insieme alle altre della CR-004. Senza, c'è solo «Ascoltami» e il
+resto va come in O4.
+
+**Prove.** OR13, OR14 (coda della demo giorno 1), OR15 superate (`cr004-o5-domande.spec.ts`,
+`test_oral_questions.py`, `test_oral_ask.py`), in Chromium e WebKit. Screenshot in `passo/cr-004-o5/`.
+
+**Limiti.** Nessuna prova su iPad. Voce e motore vero non riprovati in O5. Le regole non sanno se lo studente ha
+letto la pagina nel confronto prima di ripetere un punto.
+
+**Prossimo passo.** O6 della CR-004 (voce del tutor).

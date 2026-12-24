@@ -1,6 +1,6 @@
 /** Chiamate di «Ripeti con Passo». L'audio parte solo da putSegment, solo dopo «Ho finito». */
 import { api } from "../../api/client";
-import type { OralConfig, OralMaterials, OralSessionView } from "../../api/types";
+import type { OralConfig, OralMaterials, OralMode, OralSessionView } from "../../api/types";
 import type { BlockRef, LocalSegment, Selection } from "./model";
 
 const S = "/v1/oral/sessions";
@@ -10,9 +10,10 @@ export const oralApi = {
   config: () => api<OralConfig>("/v1/oral/config"),
   open: (profileId: string) => api<OralSessionView[]>(`/v1/profiles/${profileId}/oral?open=true`),
   get: (id: string) => api<OralSessionView>(`${S}/${id}`),
-  create: (body: { id: string; profileId: string; subject: string; topic: string | null }, block: BlockRef | null) =>
+  create: (body: { id: string; profileId: string; subject: string; topic: string | null; mode: OralMode },
+    block: BlockRef | null) =>
     api<OralSessionView>(S, { method: "POST",
-      body: { ...body, mode: "LISTEN", planId: block?.planId ?? null, blockSeq: block?.blockSeq ?? null } }),
+      body: { ...body, planId: block?.planId ?? null, blockSeq: block?.blockSeq ?? null } }),
   materials: (profileId: string, subject: string, block: BlockRef | null) => {
     const q = new URLSearchParams({ profileId, subject });
     if (block) { q.set("planId", block.planId); q.set("blockSeq", String(block.blockSeq)); }
@@ -34,8 +35,17 @@ export const oralApi = {
   compare: (id: string, body: { requestId: string; gridRevision: number;
     turns: { turnId: string; revision: number }[]; choices?: string[] }) =>
     api<OralSessionView>(`${S}/${id}/compare`, { method: "POST", body }),
-  addTurn: (sessionId: string, id: string, correctsTurnId: string | null, conceptId: string | null = null) =>
-    api<unknown>(`${S}/${sessionId}/turns`, { method: "POST", body: { id, correctsTurnId, conceptId } }),
+  addTurn: (sessionId: string, id: string, correctsTurnId: string | null, conceptId: string | null = null,
+    questionTurnId: string | null = null) =>
+    api<unknown>(`${S}/${sessionId}/turns`, { method: "POST",
+      body: { id, correctsTurnId, conceptId, ...(questionTurnId ? { questionTurnId } : {}) } }),
+  next: (sessionId: string, requestId: string, conceptId: string | null) =>
+    api<OralSessionView>(`${S}/${sessionId}/next`, { method: "POST", body: { requestId, conceptId } }),
+  skip: (turnId: string) => api<OralSessionView>(`${T}/${turnId}/skip`, { method: "POST" }),
+  hint: (turnId: string, requestId: string, conceptId: string) =>
+    api<OralSessionView>(`${T}/${turnId}/hints`, { method: "POST", body: { requestId, conceptId } }),
+  putHint: (turnId: string, hintId: string, body: { used?: "YES" | "NO" | null; opened?: boolean }) =>
+    api<OralSessionView>(`${T}/${turnId}/hints/${hintId}`, { method: "PUT", body }),
   removeTurn: (turnId: string) => api<OralSessionView>(`${T}/${turnId}`, { method: "DELETE" }),
   contest: (sessionId: string, evidenceId: string, contested: boolean, note: string | null) =>
     api<OralSessionView>(`${S}/${sessionId}/evidence/${evidenceId}/contest`,

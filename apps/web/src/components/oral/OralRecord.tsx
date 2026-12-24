@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useState } from "react";
+import { type ReactNode, type RefObject, useEffect, useState } from "react";
 import { clock, type LocalSegment } from "../../lib/oral/model";
 import type { Interruption, Recorder, RecorderState } from "../../lib/oral/recorder";
 
@@ -12,7 +12,7 @@ const WHY: Record<Interruption, string> = {
 };
 
 /** In ascolto, in pausa, interrotto. «Pausa» e «Ho finito» sono sempre visibili mentre si registra. */
-export function OralRecord({ state, why, limit, segments, busy, recorder, onPause, onResume, onFinish, onDiscard }: {
+export function OralRecord({ state, why, limit, segments, busy, recorder, onPause, onResume, onFinish, onDiscard, help }: {
   state: RecorderState;
   why: Interruption | null;
   limit: "soon" | "reached" | null;
@@ -23,6 +23,8 @@ export function OralRecord({ state, why, limit, segments, busy, recorder, onPaus
   onResume: () => void;
   onFinish: () => void;
   onDiscard: () => void;
+  /** CR-004 O5: indizi su richiesta. */
+  help?: ReactNode;
 }) {
   const recording = state === "recording" || state === "requesting";
   const [timer, setTimer] = useState(false);
@@ -66,6 +68,7 @@ export function OralRecord({ state, why, limit, segments, busy, recorder, onPaus
         <button type="button" className="primary" disabled={busy || state === "requesting"} onClick={onFinish}>Ho finito</button>
         {!recording && <button type="button" className="link-button danger-text" onClick={onDiscard}>Scarta</button>}
       </div>
+      {help}
       <button type="button" className="link-button" aria-expanded={timer} onClick={() => setTimer(!timer)}>
         {timer ? "Nascondi il tempo" : "Mostra il tempo"}
       </button>

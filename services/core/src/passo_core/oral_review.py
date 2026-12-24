@@ -12,7 +12,8 @@ from psycopg.types.json import Jsonb
 
 from passo_contracts.errors import ErrorCode
 
-from . import oral_evidence, oral_material
+from . import oral_evidence, oral_hint, oral_material
+from .domain import oral_ask as ask_rules
 from .domain import oral_review as rules
 from .errors import ApiError
 
@@ -66,10 +67,16 @@ def contests(cur: psycopg.Cursor, session_id: UUID) -> dict[UUID, tuple[bool, st
     return {r["id"]: (r["contested"], r["contest_note"]) for r in cur.fetchall()}
 
 
+def _page(concept: dict) -> int | None:
+    ref = next((r for r in concept["refs"] if r["source_id"] != oral_material.PASTED), None)
+    return (ref.get("printed_number") or ref["page_index"] + 1) if ref else None
+
+
 def _points(cur: psycopg.Cursor, session_id: UUID, rows: list[dict]) -> list[rules.Point]:
     concepts = {c["concept_id"]: c for c in oral_material.concepts(cur, session_id)}
     flags = contests(cur, session_id)
     used = used_questions(cur, session_id)
+    helps = oral_hint.by_evidence(cur, session_id, rows) if oral_hint.ready(cur) else {}
     by_concept: dict[str, dict[bool, dict]] = {}
     for r in rows:
         by_concept.setdefault(r["concept_id"], {})[r["follow_up"]] = r
@@ -79,17 +86,20 @@ def _points(cur: psycopg.Cursor, session_id: UUID, rows: list[dict]) -> list[rul
         if first is None:
             continue  # senza il primo esito non c'è un confronto da completare
         latest = after or first
-        q = question(c["body"], used)
+        # Il titolo può contenere la risposta: senza una domanda sicura se ne fa una generica.
+        q = question(c["body"], used) or ask_rules.questions(c["body"], cid, _page(c))[0]
         out.append(rules.Point(
             concept_id=cid, title=c["body"]["title"], relevance=c["body"].get("relevance", 2), ord=c["ord"],
             first=first["status"], after=after["status"] if after else None, reason=latest["reason"],
             contested=flags.get(latest["id"], (False, None))[0],
-            mentioned=any(r["student_quotes"] for r in pair.values()), question=q["text"] if q else None))
+            mentioned=any(r["student_quotes"] for r in pair.values()), question=q["text"],
+            help=helps.get(latest["id"]) if latest["student_quotes"] else None))
     return out
 
 
 def _item(p: rules.Point) -> dict:
-    return {"conceptId": p.concept_id, "title": p.title, "first": p.first, "after": p.after, "reason": p.reason}
+    return {"conceptId": p.concept_id, "title": p.title, "first": p.first, "after": p.after, "reason": p.reason,
+            "help": p.help if p.help != ask_rules.ALONE else None}
 
 
 def view(cur: psycopg.Cursor, session_id: UUID) -> dict | None:
@@ -126,18 +136,27 @@ def keep(cur: psycopg.Cursor, household_id: UUID, session_id: UUID, concept_ids:
             continue
         refs = [{k: r.get(k) for k in ("source_id", "source_sha", "page_index", "printed_number")}
                 for r in concepts[p.concept_id]["refs"]]
+        with_help = oral_hint.ready(cur)
         cur.execute("INSERT INTO app.oral_outcome (household_id, session_id, concept_id, ord, title, first_status, "
                     "after_status, contested, refs, rule_version) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
                     "ON CONFLICT (session_id, concept_id) DO NOTHING",
                     (household_id, session_id, p.concept_id, p.ord, p.title, p.first, p.after, p.contested,
                      Jsonb(refs), oral_evidence.RULE_VERSION))
+        if with_help and p.help:
+            cur.execute("UPDATE app.oral_outcome SET autonomy = %s WHERE session_id = %s AND concept_id = %s",
+                        (p.help, session_id, p.concept_id))
 
 
 def outcomes(cur: psycopg.Cursor, session_id: UUID) -> list[dict]:
     cur.execute("SELECT concept_id, title, first_status, after_status, contested, refs, created_at "
                 "FROM app.oral_outcome WHERE session_id = %s ORDER BY ord", (session_id,))
+    found = cur.fetchall()
+    helps: dict[str, str] = {}
+    if oral_hint.ready(cur):
+        cur.execute("SELECT concept_id, autonomy FROM app.oral_outcome WHERE session_id = %s", (session_id,))
+        helps = {r["concept_id"]: r["autonomy"] for r in cur.fetchall()}
     out = []
-    for r in cur.fetchall():
+    for r in found:
         pages = []
         for ref in r["refs"]:
             label, available = oral_material.PASTED_LABEL, False
@@ -153,6 +172,7 @@ def outcomes(cur: psycopg.Cursor, session_id: UUID) -> list[dict]:
                           "printedNumber": ref.get("printed_number"), "available": available})
         out.append({"conceptId": r["concept_id"], "title": r["title"], "first": r["first_status"],
                     "after": r["after_status"], "contested": r["contested"], "pages": pages,
+                    "autonomy": helps.get(r["concept_id"]),
                     "createdAt": r["created_at"]})
     return out
 

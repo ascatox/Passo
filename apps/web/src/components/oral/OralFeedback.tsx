@@ -1,5 +1,5 @@
 import type { OralComparison, OralReview, OralReviewItem } from "../../api/types";
-import { ENGINE_NOTE, history, STATUS_WORD, TODO_LINE } from "../../lib/oral/review";
+import { ENGINE_NOTE, helpText, history, STATUS_WORD, TODO_LINE } from "../../lib/oral/review";
 
 function Todo({ title, items }: { title: string; items: OralReviewItem[] }) {
   if (!items.length) return null;
@@ -10,6 +10,7 @@ function Todo({ title, items }: { title: string; items: OralReviewItem[] }) {
         <p key={p.conceptId} data-concept={p.conceptId}>
           <strong>{p.title}</strong>: {TODO_LINE[p.after ?? p.first]}
           {history(p) && <span className="hint"> {history(p)}</span>}
+          {helpText(p.help) && <span className="hint"> {helpText(p.help)}</span>}
         </p>
       ))}
     </section>
@@ -17,10 +18,13 @@ function Todo({ title, items }: { title: string; items: OralReviewItem[] }) {
 }
 
 /** La schermata finale (CR-004 O4): si capisce senza aprire niente, con una sola azione principale. */
-export function OralFeedback({ review, mode, busy, onQuestion, onClose, onCompare, onText }: {
+export function OralFeedback({ review, mode, busy, pending, onPending, onQuestion, onClose, onCompare, onText }: {
   review: OralReview;
   mode: OralComparison["mode"];
   busy: boolean;
+  /** CR-004 O5: c'è una domanda lasciata in attesa. */
+  pending?: boolean;
+  onPending?: () => void;
   onQuestion: (conceptId: string, question: string) => void;
   onClose: () => void;
   onCompare: () => void;
@@ -39,6 +43,7 @@ export function OralFeedback({ review, mode, busy, onQuestion, onClose, onCompar
           {review.good.map((p) => (
             <p key={p.conceptId} data-concept={p.conceptId}>
               <strong>{p.title}</strong>{history(p) && <span className="hint"> · {history(p)}</span>}
+              {helpText(p.help) && <span className="hint"> {helpText(p.help)}</span>}
             </p>
           ))}
         </section>
@@ -50,9 +55,10 @@ export function OralFeedback({ review, mode, busy, onQuestion, onClose, onCompar
           Non conta nel riscontro.</p>
       )}
       <div className="actions">
-        {next && <button type="button" className="primary" disabled={busy}
+        {pending ? <button type="button" className="primary" disabled={busy} onClick={onPending}>
+          Torna alla domanda</button> : next && <button type="button" className="primary" disabled={busy}
           onClick={() => onQuestion(next.conceptId, next.questionText)}>Prova una domanda</button>}
-        <button type="button" className={next ? "secondary" : "primary"} disabled={busy} onClick={onClose}>
+        <button type="button" className={next || pending ? "secondary" : "primary"} disabled={busy} onClick={onClose}>
           Chiudi per oggi</button>
         <button type="button" className="secondary" onClick={onCompare}>Vedi il confronto</button>
       </div>
@@ -68,28 +74,6 @@ export function OralFeedback({ review, mode, busy, onQuestion, onClose, onCompar
       )}
       <p className="hint">{ENGINE_NOTE[mode]} <button type="button" className="link-button" onClick={onText}>
         Vedi il testo</button></p>
-    </div>
-  );
-}
-
-/** «Prova una domanda»: una sola domanda, che non contiene la risposta. */
-export function OralQuestion({ question, busy, onSpeak, onWrite, onBack }: {
-  question: string;
-  busy: boolean;
-  onSpeak: () => void;
-  onWrite: () => void;
-  onBack: () => void;
-}) {
-  return (
-    <div className="card" data-testid="oral-question">
-      <p className="hint">Una domanda su un solo punto</p>
-      <h3 id="oral-step-title" tabIndex={-1}>{question}</h3>
-      <p>Il microfono è spento. Puoi pensarci quanto vuoi.</p>
-      <div className="actions">
-        <button type="button" className="primary" disabled={busy} onClick={onSpeak}>Rispondi a voce</button>
-        <button type="button" className="secondary" disabled={busy} onClick={onWrite}>Scrivo la risposta</button>
-        <button type="button" className="link-button" onClick={onBack}>Non adesso</button>
-      </div>
     </div>
   );
 }

@@ -27,6 +27,7 @@ class Point:
     contested: bool = False  # è contestata la prova più recente
     mentioned: bool = False  # c'è una frase dello studente
     question: str | None = None
+    help: str | None = None  # CR-004 O5: aiuto avuto nella risposta più recente
 
     @property
     def latest(self) -> str:
@@ -40,7 +41,7 @@ def _priority(p: Point) -> tuple[int, int, int]:
     return rank, -p.relevance, p.ord
 
 
-def _ask_order(p: Point) -> tuple[int, int, int]:
+def ask_order(p: Point) -> tuple[int, int, int]:
     """La prossima domanda: un contrasto, poi un punto di cui non si è ancora parlato (lì c'è da ascoltare, il
     parziale si vede già), poi il resto."""
     relevant = p.relevance >= RELEVANT
@@ -69,7 +70,7 @@ def build(points: Sequence[Point]) -> dict:
         headline = "In quello che hai detto non ho riconosciuto i punti scelti."
     # Dopo un secondo tentativo lo stesso punto non si richiede subito; tra fonti in conflitto si sceglie prima.
     askable = sorted((p for p in open_ if p.latest != EXPOSED and p.after is None and p.reason != "SOURCE_CONFLICT"),
-                     key=_ask_order)
+                     key=ask_order)
     following = None
     if askable:
         p = askable[0]

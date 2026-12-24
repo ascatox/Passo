@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../../api/client";
-import type { Commitment, OralConfig, OralSessionView } from "../../api/types";
+import type { Commitment, OralConfig, OralHint, OralSessionView } from "../../api/types";
 import { newKey } from "../../lib/ids";
 import { oralApi } from "../../lib/oral/api";
 import { setLeaveGuard } from "../../lib/oral/guard";
@@ -13,12 +13,13 @@ import {
   browserDeps, type Interruption, Recorder, type RecorderState, type StartProblem,
 } from "../../lib/oral/recorder";
 import { Announcer } from "../Announcer";
+import { type HintActions, HintBox, ModeChooser, OralQuestion } from "./OralAsk";
 import { DonePoints, ReadyMaterial } from "./OralCompare";
 import { OralDone } from "./OralDone";
 import { OralGrid } from "./OralGrid";
 import { OralMaterialStep, suggestion } from "./OralMaterial";
 import { OralClose } from "./OralClose";
-import { OralFeedback, OralQuestion } from "./OralFeedback";
+import { OralFeedback } from "./OralFeedback";
 import { OralPast } from "./OralPast";
 import { OralResults, type PointActions } from "./OralResults";
 import { OralRecord } from "./OralRecord";
@@ -34,7 +35,7 @@ const POLL_MS = 1000;
 const codeOf = (err: unknown): string => (err instanceof ApiError ? String(err.problem.code) : "");
 
 /**
- * «Ripeti con Passo», ascolto libero (CR-004 O1). L'audio resta nello stato di questo componente e parte solo con
+ * «Ripeti con Passo»: ascolto libero, aiuto su richiesta e interrogazione (CR-004 O1-O5). L'audio resta nello stato di questo componente e parte solo con
  * «Ho finito»; testo e correzioni non vanno mai nella memoria permanente del dispositivo.
  */
 export function OralPanel({ profileId, start: entry = null, onClose }: {
@@ -73,6 +74,7 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
   const creating = useRef<Promise<unknown> | null>(null); // la prova esiste (o sta nascendo) sul server
   const returnTo = useRef<Step>("ready"); // da dove si sono aperti materiale e punti
   const gridFrom = useRef<Step>("ready");
+  const retry = useRef<Record<string, string>>({}); // CR-004 O5: stesso requestId finché una richiesta non riesce
   const entered = useRef(false);
 
   const turn = currentTurn(view, draft?.turnId ?? null);
@@ -167,7 +169,8 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
   }, [unsaved]);
 
   // Focus sul titolo quando cambia la schermata (anche pausa e interruzione).
-  const screen = step === "record" ? `${step}-${recState === "requesting" ? "" : recState}` : step;
+  const screen = step === "record" ? `${step}-${recState === "requesting" ? "" : recState}`
+    : step === "question" ? `${step}-${draft?.questionTurnId ?? draft?.conceptId}` : step;
   const firstScreen = useRef(true);
   useEffect(() => {
     if (firstScreen.current) {
@@ -206,7 +209,8 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
   const ensureSession = useCallback(async () => {
     const d = draftRef.current!;
     if (viewRef.current?.id !== d.sessionId) {
-      const created = oralApi.create({ id: d.sessionId, profileId, subject: d.subject, topic: d.topic }, d.block);
+      const created = oralApi.create({ id: d.sessionId, profileId, subject: d.subject, topic: d.topic,
+        mode: d.mode ?? "LISTEN" }, d.block);
       creating.current = created;
       await created;
       keepView(await oralApi.get(d.sessionId));
@@ -233,7 +237,7 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
     const d = draftRef.current!;
     let v = await oralApi.get(d.sessionId);
     if (!currentTurn(v, d.turnId)) {
-      await oralApi.addTurn(d.sessionId, d.turnId, d.correctsTurnId, d.conceptId ?? null);
+      await oralApi.addTurn(d.sessionId, d.turnId, d.correctsTurnId, d.conceptId ?? null, d.questionTurnId ?? null);
       v = await oralApi.get(d.sessionId);
     }
     keepView(v);
@@ -407,6 +411,7 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
       setAnnounce("Testo confermato.");
       // La risposta a una domanda si confronta subito, da sola: la prima risposta non cambia.
       if (draftRef.current?.conceptId) await compare(undefined, t.id);
+      else if (draftRef.current?.mode === "ASK" && viewRef.current?.compareReady) await compare();
       else setStep("done");
     } catch (err) {
       fail(err, "Non posso ancora confermare: controlla che il testo ci sia e che la trascrizione sia finita.");
@@ -436,7 +441,8 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
       const saved = currentTurn(viewRef.current, d.turnId);
       if (saved) await oralApi.removeTurn(saved.id).then(keepView).catch(() =>
         setMessage("Non ho potuto eliminare la risposta sul server: riprova."));
-      keepDraft({ ...d, conceptId: null, question: null });
+      keepDraft({ ...d, conceptId: null, question: null, questionTurnId: null });
+      await refresh().catch(() => undefined);
       setStep("feedback");
       setAnnounce("Risposta scartata.");
       return;
@@ -492,8 +498,97 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
     }
   }
 
+  /** Stessa richiesta, stesso ID: se la risposta si perde, il secondo invio non crea niente di nuovo. */
+  async function once<T>(key: string, run: (requestId: string) => Promise<T>): Promise<T> {
+    const id = (retry.current[key] ??= newKey());
+    const out = await run(id);
+    delete retry.current[key];
+    return out;
+  }
+
+  /** La domanda in attesa diventa la schermata. */
+  function showQuestion(v: OralSessionView): boolean {
+    const q = v.quiz?.question;
+    if (!q) return false;
+    const answer = v.turns.find((t) => t.questionTurnId === q.turnId);
+    keepDraft({ ...draftRef.current!, turnId: answer?.id ?? newKey(), correctsTurnId: null, conceptId: q.conceptId,
+      question: q.text, questionTurnId: q.turnId });
+    setEdits({});
+    setManual("");
+    reopenConfig();
+    setStep(answer && answer.state !== "CONFIRMED" ? "turn" : "question");
+    return true;
+  }
+
+  /** CR-004 O5: la prossima domanda, o quella sul punto scelto. */
+  async function askNext(conceptId: string | null = null) {
+    setBusy(true);
+    setMessage(null);
+    try {
+      await ensureSession();
+      const id = draftRef.current!.sessionId;
+      const v = await once(`next:${id}:${conceptId}:${viewRef.current?.revision}`,
+        (requestId) => oralApi.next(id, requestId, conceptId));
+      keepView(v);
+      if (showQuestion(v)) return;
+      keepDraft({ ...draftRef.current!, conceptId: null, question: null, questionTurnId: null });
+      setMessage(v.quiz?.moveOn ?? "Per ora non ho altre domande.");
+      setStep(v.review ? "feedback" : "done");
+    } catch (err) {
+      await refresh().catch(() => undefined);
+      setStep(!viewRef.current?.turns.length ? "ready" : viewRef.current.review ? "feedback" : "done");
+      fail(err, err instanceof ApiError && err.problem.title !== codeOf(err) ? err.problem.title
+        : "Non riesco a preparare la domanda. Riprova.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** «Salta» o «Non adesso»: nessun errore, e la domanda non torna subito. */
+  async function skip() {
+    const d = draftRef.current!;
+    if (!d.questionTurnId || !d.conceptId) {
+      // La domanda di partenza non si salta: si torna alla preparazione.
+      const open = !d.conceptId && !!d.questionTurnId;
+      keepDraft({ ...d, conceptId: null, question: null, questionTurnId: null });
+      setStep(open ? "ready" : "feedback");
+      return;
+    }
+    setBusy(true);
+    try {
+      keepView(await oralApi.skip(d.questionTurnId));
+      keepDraft({ ...draftRef.current!, conceptId: null, question: null, questionTurnId: null });
+      setAnnounce("Domanda saltata. Non è un errore.");
+      if (d.mode === "ASK") await askNext();
+      else setStep("feedback");
+    } catch (err) {
+      fail(err, "Non sono riuscito a saltarla. Riprova.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const hintActions: HintActions = {
+    onAsk: (conceptId) => {
+      setBusy(true);
+      setMessage(null);
+      void (async () => {
+        // La risposta libera deve esistere sul server prima di chiedere un indizio.
+        const turnId = draftRef.current!.questionTurnId ?? (await ensureTurn()).id;
+        const have = viewRef.current?.hints?.filter((h) => h.conceptId === conceptId).length ?? 0;
+        keepView(await once(`hint:${turnId}:${conceptId}:${have}`,
+          (requestId) => oralApi.hint(turnId, requestId, conceptId)));
+      })().catch((err) => fail(err, "Non sono riuscito a darti l'indizio. Riprova.")).finally(() => setBusy(false));
+    },
+    onOpened: (hint: OralHint) => void oralApi.putHint(hint.turnId, hint.id, { opened: true }).then(keepView)
+      .catch(() => undefined),
+    onUsed: (hint, used) => void oralApi.putHint(hint.turnId, hint.id, { used }).then(keepView)
+      .catch((err) => fail(err, "Non sono riuscito a salvare. Riprova.")),
+  };
+
   /** «Prova una domanda» e «Ripeti solo questo punto»: un turno nuovo su quel punto. */
   function ask(conceptId: string, question: string) {
+    if (config?.modes.includes("ASK")) return void askNext(conceptId);
     keepDraft({ ...draftRef.current!, turnId: newKey(), correctsTurnId: null, conceptId, question });
     setEdits({});
     setManual("");
@@ -514,7 +609,7 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
       const t = viewRef.current!.turns.find((x) => x.id === result.turnId);
       if (!t) return;
       keepDraft({ ...draftRef.current!, turnId: t.id, correctsTurnId: null, conceptId: t.conceptId ?? null,
-        question: t.question ?? null });
+        question: t.question ?? null, questionTurnId: t.questionTurnId ?? null });
       setStep("turn");
     },
     onRepeat: (result) => ask(result.conceptId, viewRef.current?.review?.next?.conceptId === result.conceptId
@@ -523,7 +618,9 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
 
   function choose(subject: string, topic: string | null, block: BlockRef | null = null) {
     const sessionId = newKey();
-    keepDraft({ sessionId, turnId: newKey(), subject, topic, correctsTurnId: null, block, selection: NO_MATERIAL });
+    retry.current = {};
+    keepDraft({ sessionId, turnId: newKey(), subject, topic, correctsTurnId: null, block, selection: NO_MATERIAL,
+      mode: "LISTEN" });
     setMessage(null);
     reopenConfig();
     setStep("ready");
@@ -599,8 +696,13 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
       const next = await oralApi.compare(latest.id, { requestId: newKey(), gridRevision: latest.grid!.revision,
         turns: answered ? [{ turnId: answered.id, revision: answered.revision }] : confirmedTurns(latest), choices });
       keepView(next);
-      if (draftRef.current) keepDraft({ ...draftRef.current, conceptId: null, question: null });
-      setStep(next.review && !next.comparison?.conflicts.some((c) => !c.chosen) ? "feedback" : "results");
+      if (draftRef.current) keepDraft({ ...draftRef.current, conceptId: null, question: null, questionTurnId: null });
+      const settled = !next.comparison?.conflicts.some((c) => !c.chosen);
+      if (settled && draftRef.current?.mode === "ASK" && next.quiz) {
+        await askNext();
+        return;
+      }
+      setStep(next.review && settled ? "feedback" : "results");
       setAnnounce(next.review ? "Riscontro pronto." : "Confronto pronto.");
     } catch (err) {
       await refresh().catch(() => undefined);
@@ -616,16 +718,20 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
   function resume(v: OralSessionView) {
     const t = lastStudentTurn(v);
     const pending = t && t.state !== "CONFIRMED" ? t : null;
-    keepDraft({ sessionId: v.id, turnId: t?.id ?? newKey(), subject: v.subject, topic: v.topic, correctsTurnId: null,
+    retry.current = {};
+    keepDraft({ mode: v.mode, questionTurnId: pending?.questionTurnId ?? null, sessionId: v.id, turnId: t?.id ?? newKey(), subject: v.subject, topic: v.topic, correctsTurnId: null,
       block: v.planId && v.blockSeq ? { planId: v.planId, blockSeq: v.blockSeq } : null, selection: null,
-      conceptId: pending?.conceptId ?? null, question: pending?.question ?? null });
+      conceptId: pending?.conceptId ?? null, question: pending?.question
+        ?? v.turns.find((x) => x.id === pending?.questionTurnId)?.question ?? null });
     keepView(v);
+    if (!pending && v.mode === "ASK" && showQuestion(v)) return;
     setStep(!t ? "ready" : pending ? "turn" : v.review ? "feedback" : "done");
   }
 
   function correctAnswer() {
     const last = lastStudentTurn({ ...viewRef.current!, turns: viewRef.current!.turns.filter((t) => !t.conceptId) })!;
-    keepDraft({ ...draftRef.current!, turnId: newKey(), correctsTurnId: last.id, conceptId: null, question: null });
+    keepDraft({ ...draftRef.current!, turnId: newKey(), correctsTurnId: last.id, conceptId: null, question: null,
+      questionTurnId: null });
     reopenConfig();
     setStep("ready");
   }
@@ -637,6 +743,16 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
   }
 
   const about = draft ? `${draft.subject}${draft.topic ? ` · ${draft.topic}` : ""}` : null;
+  const mode = view && view.id === draft?.sessionId ? view.mode : draft?.mode ?? "LISTEN";
+  const modes = config?.modes ?? [];
+  // Indizi: sulla domanda di un punto, oppure sulla risposta libera in «Aiutami a ripetere». Mai in «Ascoltami».
+  const onQuestion = !!draft?.questionTurnId && !!draft.conceptId;
+  const coaching = mode === "COACH" && !draft?.conceptId && !draft?.correctsTurnId && turn?.state !== "CONFIRMED";
+  const help = draft && (onQuestion || coaching) ? (
+    <HintBox key={draft.turnId} hints={view?.hints ?? []} points={view?.hintPoints ?? []}
+      conceptId={onQuestion ? draft.conceptId! : null} turnId={onQuestion ? draft.questionTurnId! : turn?.id ?? null}
+      busy={busy} actions={hintActions} />
+  ) : null;
 
   return (
     <section className="oral" aria-labelledby="oral-title" data-testid="oral">
@@ -649,6 +765,7 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
       {draft?.question && (step === "record" || step === "manual" || step === "turn") && (
         <p className="oral-asked" data-testid="oral-asked">Domanda: {draft.question}</p>
       )}
+      {help && (step === "manual" || step === "turn") && <div className="card">{help}</div>}
       {config?.stt === "REPLAY" && <p className="badge oral-replay" data-testid="oral-replay">Trascrizione di prova</p>}
       {message && <p className="notice" role="alert">{message}</p>}
 
@@ -687,7 +804,11 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
         }} />
       )}
       {config && step === "ready" && (
-        <OralReady config={config} correcting={!!draft?.correctsTurnId} onStart={start}
+        <OralReady config={config} correcting={!!draft?.correctsTurnId}
+          onStart={mode === "ASK" && !draft?.correctsTurnId ? () => void askNext() : start}
+          asking={mode === "ASK" && !draft?.correctsTurnId}
+          modes={modes.length > 1 && !draft?.correctsTurnId ? <ModeChooser modes={modes} mode={mode}
+            locked={!!view} onMode={(m) => keepDraft({ ...draft!, mode: m })} /> : undefined}
           material={config.materials && draft && !draft.correctsTurnId ? <ReadyMaterial busy={busy}
             selection={draft.selection ?? (view ? selectionOf(view) : NO_MATERIAL)}
             onChange={() => chooseMaterial("ready")} onPoints={() => void openPoints("ready")} /> : undefined}
@@ -702,7 +823,7 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
       {step === "record" && (
         <OralRecord state={recState} why={why} limit={limit} segments={locals} busy={busy} recorder={recorder}
           onPause={() => void recorder.current?.pause()} onResume={() => void record()} onFinish={() => void finish()}
-          onDiscard={() => void discard()} />
+          onDiscard={() => void discard()} help={help} />
       )}
       {step === "manual" && (
         <OralManual problem={problem ?? "CHOSEN"} text={manual} busy={busy} onText={setManual}
@@ -733,7 +854,8 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
       )}
       {step === "feedback" && view?.review && view.comparison && (
         <OralFeedback review={view.review} mode={view.comparison.mode} busy={busy} onQuestion={ask}
-          onClose={() => setStep("close")} onCompare={() => setStep("results")} onText={() => setStep("done")} />
+          onClose={() => setStep("close")} onCompare={() => setStep("results")} onText={() => setStep("done")}
+          pending={!!view.quiz?.question} onPending={() => void showQuestion(view)} />
       )}
       {step === "feedback" && view && !view.review && (
         <div className="card">
@@ -748,8 +870,10 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
       )}
       {step === "question" && draft?.question && (
         <OralQuestion question={draft.question} busy={busy} onSpeak={start}
+          why={view?.quiz?.question?.why} moveOn={view?.quiz?.moveOn} help={help}
           onWrite={() => { setProblem("CHOSEN"); setStep("manual"); }}
-          onBack={() => { keepDraft({ ...draft, conceptId: null, question: null }); setStep("feedback"); }} />
+          skipLabel={draft.conceptId && mode === "ASK" ? "Salta" : draft.conceptId ? "Non adesso" : "Indietro"}
+          onSkip={() => void skip()} onStop={view?.review ? () => setStep("feedback") : undefined} />
       )}
       {config && step === "close" && view && (
         <OralClose view={view} keepDays={config.keepDays} busy={busy} onBack={() => setStep("feedback")}

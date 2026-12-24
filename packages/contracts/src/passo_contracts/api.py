@@ -1657,7 +1657,9 @@ class CaptureConfirm(ApiModel):
 
 
 class OralMode(StrEnum):
-    LISTEN = "LISTEN"
+    LISTEN = "LISTEN"  # ascolta e basta: predefinita, senza indizi
+    COACH = "COACH"  # «Aiutami a ripetere»: interviene solo su richiesta (CR-004 O5, serve la 0023)
+    ASK = "ASK"  # «Interrogami»: una domanda per turno
 
 
 class OralSessionState(StrEnum):
@@ -1757,6 +1759,8 @@ class OralTurnView(ApiModel):
     corrects_turn_id: UUID | None
     concept_id: str | None = Field(default=None, description="Turno su un solo punto (CR-004 O3)")
     question: str | None = Field(default=None, description="La domanda a cui il turno risponde")
+    question_turn_id: UUID | None = Field(default=None, description="Il turno del tutor a cui risponde (CR-004 O5)")
+    skipped: bool = Field(default=False, description="Domanda saltata: non è un errore")
     segments: list[OralSegmentView]
 
 
@@ -1887,6 +1891,7 @@ class OralResult(ApiModel):
     follow_up: bool = Field(default=False, description="Risposta data ripetendo solo questo punto (CR-004 O4)")
     contested: bool = False
     contest_note: str | None = None
+    autonomy: Autonomy | None = Field(default=None, description="Con quali indizi (CR-004 O5); null se non si sa")
 
 
 class OralConflictOption(ApiModel):
@@ -1923,6 +1928,7 @@ class OralReviewItem(ApiModel):
     first: OralStatusCode = Field(description="Esito di ciò che era stato detto all'inizio")
     after: OralStatusCode | None = Field(description="Esito dopo aver ripetuto il punto")
     reason: str
+    help: Autonomy | None = Field(default=None, description="Aiuto avuto nella risposta più recente (CR-004 O5)")
 
 
 class OralNextQuestion(ApiModel):
@@ -1958,6 +1964,7 @@ class OralOutcome(ApiModel):
     first: OralStatusCode
     after: OralStatusCode | None
     contested: bool
+    autonomy: Autonomy | None = Field(default=None, description="Aiuto avuto nella risposta più recente")
     pages: list[OralOutcomePage]
     created_at: datetime
 
@@ -1965,6 +1972,44 @@ class OralOutcome(ApiModel):
 class OralContest(ApiModel):
     contested: bool
     note: Annotated[str, Field(max_length=500)] | None = None
+
+
+HintUsed = Literal["YES", "NO"]
+
+
+class OralQuizQuestion(ApiModel):
+    """La domanda in attesa di risposta."""
+
+    turn_id: UUID = Field(description="Il turno del tutor")
+    concept_id: str | None = Field(description="null per la domanda aperta di partenza")
+    text: str
+    why: str = Field(description="Perché viene chiesta, a parole")
+    can_skip: bool
+
+
+class OralQuiz(ApiModel):
+    question: OralQuizQuestion | None
+    move_on: str | None = Field(description="Dopo due tentativi sullo stesso punto: la proposta di passare oltre")
+    finished: bool = Field(description="Non ci sono altre domande da fare adesso")
+
+
+class OralHintView(ApiModel):
+    id: UUID
+    turn_id: UUID
+    concept_id: str
+    level: int
+    text: str
+    reveals: Literal["CUE", "PARTIAL", "SOLUTION"]
+    opened: bool
+    used: HintUsed | None
+
+
+class OralHintPoint(ApiModel):
+    """Un punto su cui si può chiedere un indizio. L'etichetta non dice la risposta."""
+
+    concept_id: str
+    label: str
+    levels: int = Field(description="Quanti indizi ci sono in tutto")
 
 
 class OralSessionView(ApiModel):
@@ -1993,12 +2038,31 @@ class OralSessionView(ApiModel):
     review: OralReview | None = None
     outcomes: list[OralOutcome] = []
     evidence_kept: bool = Field(default=True, description="Falso se gli esiti conservati non hanno più le frasi")
+    quiz: OralQuiz | None = Field(default=None, description="Domande (CR-004 O5, serve la 0023)")
+    hints: list[OralHintView] = []
+    hint_points: list[OralHintPoint] = []
 
 
 class OralTurnCreate(ApiModel):
     id: UUID
     corrects_turn_id: UUID | None = None
     concept_id: Annotated[str, Field(max_length=60)] | None = Field(default=None, description="Ripeti solo un punto")
+    question_turn_id: UUID | None = Field(default=None, description="La domanda del tutor a cui si risponde")
+
+
+class OralNext(ApiModel):
+    request_id: UUID
+    concept_id: Annotated[str, Field(max_length=60)] | None = Field(default=None, description="Il punto scelto")
+
+
+class OralHintRequest(ApiModel):
+    request_id: UUID
+    concept_id: Annotated[str, Field(min_length=2, max_length=60)]
+
+
+class OralHintPut(ApiModel):
+    used: HintUsed | None = None
+    opened: bool | None = Field(default=None, description="L'indizio è stato mostrato")
 
 
 class OralTurnClose(ApiModel):

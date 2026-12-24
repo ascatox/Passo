@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from "react";
-import type { OralConfig, OralSessionView } from "../../api/types";
+import type { OralConfig, OralMode, OralSessionView } from "../../api/types";
 import type { BlockRef, Selection } from "../../lib/oral/model";
 import { day } from "./OralPast";
 import type { StartProblem } from "../../lib/oral/recorder";
@@ -18,6 +18,9 @@ export interface Draft {
   /** CR-004 O4: risposta a una domanda su un solo punto. */
   conceptId?: string | null;
   question?: string | null;
+  /** CR-004 O5: modalità scelta e domanda del tutor a cui si risponde. */
+  mode?: OralMode;
+  questionTurnId?: string | null;
 }
 
 export function OralStart({ subjects, open, done = [], compare, onChoose, onResume, onRemove, onPast }: {
@@ -108,11 +111,14 @@ export function OralStart({ subjects, open, done = [], compare, onChoose, onResu
 }
 
 /** Stato «Pronto»: cosa succede all'audio e al testo, prima di accendere il microfono. */
-export function OralReady({ config, correcting, material, onStart, onWrite, onBack }: {
+export function OralReady({ config, correcting, material, modes, asking, onStart, onWrite, onBack }: {
   config: OralConfig;
   correcting: boolean;
   /** CR-004 O2: che cosa si confronterà. Assente senza la migrazione. */
   material?: ReactNode;
+  /** CR-004 O5: scelta della modalità. */
+  modes?: ReactNode;
+  asking?: boolean;
   onStart: () => void;
   onWrite: () => void;
   onBack: () => void;
@@ -123,6 +129,7 @@ export function OralReady({ config, correcting, material, onStart, onWrite, onBa
       <h3 id="oral-step-title" tabIndex={-1}>{correcting ? "Pronto a correggere la risposta" : "Pronto?"}</h3>
       <p>Il microfono è spento. Si accende quando premi «Inizia a ripetere». Puoi fermarti a pensare quanto vuoi: finisce
         solo quando premi «Ho finito».</p>
+      {modes}
       {material}
       <dl className="oral-facts">
         <dt>Dove si trascrive</dt>
@@ -137,8 +144,9 @@ export function OralReady({ config, correcting, material, onStart, onWrite, onBa
         <dd>Se chiudi la pagina prima di confermare, la registrazione va persa.</dd>
       </dl>
       <div className="actions">
-        <button type="button" className="primary" onClick={onStart}>Inizia a ripetere</button>
-        <button type="button" className="secondary" onClick={onWrite}>Scrivo il testo a mano</button>
+        <button type="button" className="primary" onClick={onStart}>
+          {asking ? "Inizia l'interrogazione" : "Inizia a ripetere"}</button>
+        {!asking && <button type="button" className="secondary" onClick={onWrite}>Scrivo il testo a mano</button>}
         <button type="button" className="link-button" onClick={onBack}>Indietro</button>
       </div>
     </div>

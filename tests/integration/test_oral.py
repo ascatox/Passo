@@ -138,7 +138,7 @@ def database_text(dsn: str) -> str:
 def test_or01_two_segments_review_and_confirm(oral: Oral) -> None:
     config = oral.api.get("/v1/oral/config", headers=oral.h).json()
     assert config == {"stt": "REPLAY", "destination": "questo computer", "realVoiceBlocked": False,
-                      "modes": ["LISTEN"], "maxSegmentSeconds": 600, "maxSegmentBytes": 12582912,
+                      "modes": ["LISTEN", "COACH", "ASK"], "maxSegmentSeconds": 600, "maxSegmentBytes": 12582912,
                       "retentionHours": 24, "keepDays": 30, "materials": True, "compare": True, "review": True}
     assert oral.api.get("/v1/features").json()["oral"] is True
     sid = oral.session()

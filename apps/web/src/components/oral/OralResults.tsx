@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { api } from "../../api/client";
 import type { OralComparison, OralResult, OralSourceQuote, PageLink } from "../../api/types";
-import { ENGINE_NOTE, reasonText, STATUS_WORD } from "../../lib/oral/review";
+import { ENGINE_NOTE, helpText, reasonText, STATUS_WORD } from "../../lib/oral/review";
 import { PageViewer } from "../SourcesScreen";
 
 const PASTED = "pasted";
@@ -89,6 +89,7 @@ function Point({ result, when, busy, actions, onOpen }: {
       <h4>{result.title} <span className="badge oral-status">{STATUS_WORD[result.status]}</span></h4>
       {when && <p className="hint">{when}</p>}
       <p>{reasonText(result)}</p>
+      {helpText(result.autonomy) && <p className="hint">{helpText(result.autonomy)}</p>}
       {result.status === "PARTIAL" && result.missing.length > 0 && (
         <p>Da aggiungere: {result.missing.join(", ")}.</p>
       )}
