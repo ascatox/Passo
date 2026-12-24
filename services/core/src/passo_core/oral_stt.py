@@ -1,4 +1,5 @@
-"""Trascrizione dei segmenti (CR-004 O1): chiamata a passo-stt fuori dalla richiesta.
+"""Trascrizione dei segmenti (CR-004 O1): chiamata a passo-stt, o al fornitore scelto dalla famiglia (O9), fuori dalla
+richiesta.
 
 L'audio resta in memoria, in un solo posto, finché il servizio risponde. Non passa da database, disco, code o log;
 nei log solo il tipo di errore. Il pool e la coda sono piccoli di proposito.
@@ -16,6 +17,7 @@ from uuid import UUID
 
 import httpx
 
+from passo_contracts.api import SttProviderId
 from passo_contracts.errors import ErrorCode
 from passo_contracts.speech import (
     SEGMENT_ORD_HEADER,
@@ -26,6 +28,7 @@ from passo_contracts.speech import (
     SpeechResult,
 )
 
+from . import oral_stt_remote
 from .settings import Settings
 
 log = logging.getLogger("passo.core.oral")
@@ -43,13 +46,20 @@ class Job:
     ord: int
     content_type: str
     audio: bytes
+    remote: SttProviderId | None = None  # fornitore esterno mostrato allo studente; None: passo-stt
+    duration_ms: int = 0
 
 
 Store = Callable[[Job, SpeechResult | None, ErrorCode | None], None]
+# Modello e chiave della famiglia, letti e decifrati al momento della chiamata.
+Credentials = Callable[[Job], tuple[str, str] | None]
 
 
 class Transcriber:
-    def __init__(self, settings: Settings, client: httpx.Client, store: Store, *, workers: int = 2) -> None:
+    def __init__(self, settings: Settings, client: httpx.Client, store: Store, *, remote: httpx.Client,
+                 credentials: Credentials, workers: int = 2) -> None:
+        self.remote = remote
+        self.credentials = credentials
         self.settings = settings
         self.client = client
         self.store = store
@@ -71,7 +81,7 @@ class Transcriber:
             r = self.client.get("/healthz", timeout=2.0)
             r.raise_for_status()
             h = SpeechHealth.model_validate(r.json())
-            if h.ready and (h.mode is SpeechMode.LOCAL or self.settings.is_local):
+            if h.ready and (h.mode is SpeechMode.LOCAL or (h.mode is SpeechMode.REPLAY and self.settings.is_local)):
                 mode = h.mode
         except Exception as exc:  # noqa: BLE001 (motore spento, risposta strana: la funzione resta senza trascrizione)
             log.info("trascrizione non disponibile: %s", type(exc).__name__)
@@ -104,7 +114,21 @@ class Transcriber:
         with self._lock:
             self._running.discard(future)
 
+    def _call_remote(self, job: Job) -> tuple[SpeechResult | None, ErrorCode | None]:
+        try:
+            found = self.credentials(job)
+            if found is None:
+                return None, ErrorCode.STT_UNAVAILABLE
+            model, key = found
+            return oral_stt_remote.transcribe(self.remote, self.settings, job.remote, model, key, job.audio,
+                                              job.content_type, job.duration_ms)
+        except Exception as exc:  # noqa: BLE001 (mai il messaggio)
+            log.warning("trascrizione non riuscita: %s", type(exc).__name__)
+            return None, ErrorCode.STT_UNAVAILABLE
+
     def _call(self, job: Job) -> tuple[SpeechResult | None, ErrorCode | None]:
+        if job.remote is not None:
+            return self._call_remote(job)
         try:
             r = self.client.post(TRANSCRIBE_PATH, content=job.audio, timeout=self.settings.stt_timeout_s, headers={
                 SERVICE_TOKEN_HEADER: self.settings.service_token, "Content-Type": job.content_type,

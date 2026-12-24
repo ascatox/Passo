@@ -841,9 +841,11 @@ export interface CaptureView {
 // --- CR-004 O1 · «Ripeti con Passo» (/v1/oral*) --------------------------------------------------
 
 export interface OralConfig {
-  stt: "LOCAL" | "REPLAY" | "OFF";
+  stt: "LOCAL" | "REPLAY" | "REMOTE" | "OFF";
   destination: string | null;
   realVoiceBlocked: boolean;
+  /** CR-004 O9: un adulto può scegliere un modello esterno in Profilo (serve la migrazione 0026). */
+  remoteSettings?: boolean;
   /** CR-004 O8: memoria tra le prove, ripasso veloce, agenda e condivisione. */
   memory: boolean;
   modes: OralMode[];
@@ -1027,4 +1029,19 @@ export interface OralConcept {
 }
 export interface OralGrid {
   state: "NONE" | "DRAFT" | "CONFIRMED" | "STALE"; revision: number; reconfirm: boolean; concepts: OralConcept[];
+}
+
+// --- CR-004 O9 · trascrizione con un modello esterno (/v1/household/oral-stt) ---------------------------------------
+
+export type SttProviderId = "OPENROUTER" | "OPENAI" | "GROQ";
+export interface OralSttView {
+  configured: boolean;
+  provider: SttProviderId | null;
+  model: string | null;
+  keyLast4: string | null;
+  updatedAt: string | null;
+  needsKey: boolean;
+  realVoiceBlocked: boolean;
+  testProvider: boolean;
+  providers: { id: SttProviderId; label: string; defaultModel: string; models: string[] }[];
 }

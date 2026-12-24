@@ -111,6 +111,8 @@ services:
       # `make voce` lo punta al servizio stt.
       PASSO_STT_URL: ${PASSO_STT_URL:-}
       PASSO_STT_LABEL: ${PASSO_STT_LABEL:-}
+      # CR-004 O9: chiavi della trascrizione cifrate con questo segreto; vuoto, con quello degli URL firmati.
+      PASSO_SECRETS_KEY: ${PASSO_SECRETS_KEY:-}
       # Uscita dalla simulazione: in locale solo l'account di prova famiglia-vera@passo.test crea una famiglia vera.
       PASSO_HOUSEHOLD_INVITES: ${PASSO_HOUSEHOLD_INVITES:-famiglia-vera@passo.test}
     volumes:

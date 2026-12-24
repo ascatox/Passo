@@ -93,6 +93,8 @@ from passo_contracts.api import (
     OralShareDraft,
     OralShareExpiry,
     OralShareSnapshot,
+    OralSttPut,
+    OralSttView,
     OralTextPut,
     OralToolUse,
     OralTurnClose,
@@ -161,6 +163,7 @@ from . import (
     oral_compare,
     oral_evidence,
     oral_grid,
+    oral_key,
     oral_map,
     oral_material,
     oral_memory,
@@ -168,6 +171,7 @@ from . import (
     oral_review,
     oral_share,
     oral_stt,
+    oral_stt_remote,
     pins,
     planning,
     profiles,
@@ -177,7 +181,7 @@ from . import (
     trials,
 )
 from .blobs import blob_store
-from .db import Database, Principal
+from .db import Database, Principal, resolve_membership
 from .errors import ApiError, install
 from .settings import Settings
 
@@ -227,7 +231,8 @@ def _lifespan(settings: Settings, db: Database | None, owns_db: bool, jobs: oral
 
 def create_public_app(settings: Settings | None = None, db: Database | None = None, *,
                       ai: httpx.Client | None = None, hint_hooks: hints.HintHooks | None = None,
-                      stt: httpx.Client | None = None, oral_hooks: oral_compare.OralHooks | None = None) -> FastAPI:
+                      stt: httpx.Client | None = None, oral_hooks: oral_compare.OralHooks | None = None,
+                      stt_remote: httpx.Client | None = None) -> FastAPI:
     settings = settings or Settings()
     settings.validate()
     owns = db is None
@@ -237,8 +242,23 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
     hint_hooks = hint_hooks or hints.HintHooks()
     oral_hooks = oral_hooks or oral_compare.OralHooks()
     stt = stt or httpx.Client(base_url=settings.stt_url or "http://127.0.0.1:8200")
+    stt_remote = stt_remote or oral_stt_remote.client_for(settings)
+
+    def stt_credentials(job: oral_stt.Job) -> tuple[str, str] | None:
+        """Chiave della famiglia, letta solo adesso e solo se chi parla ne fa ancora parte."""
+        try:
+            with db.tx() as cur:
+                ctx = resolve_membership(cur, job.user_id)
+        except ApiError:
+            return None
+        if ctx.household_id != job.household_id:
+            return None
+        with db.job_tx(job.household_id) as cur:
+            return oral_key.secret(cur, settings, job.household_id, job.remote)
+
     jobs = oral_stt.Transcriber(settings, stt,
-                                lambda job, result, error: oral.store_result(db, settings, job, result, error))
+                                lambda job, result, error: oral.store_result(db, settings, job, result, error),
+                                remote=stt_remote, credentials=stt_credentials)
     app = FastAPI(title="Passo core", version="0.5.0", lifespan=_lifespan(settings, db, owns, jobs),
                   description="API pubblica di Passo (Fase 5). Errori application/problem+json con code stabile.")
     app.state.settings = settings
@@ -738,7 +758,9 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
         with oral_tx(p) as (cur, ctx):
             return oral_json(oral.config(settings, engine, ctx.synthetic, oral_material.ready(cur),
                                          oral_evidence.ready(cur), oral_review.ready(cur), oral_ask.ready(cur),
-                                         oral_map.ready(cur), oral_memory.ready(cur)))
+                                         oral_map.ready(cur), oral_memory.ready(cur),
+                                         family=oral_key.family(cur, settings, ctx.household_id),
+                                         remote_settings=oral_key.ready(cur)))
 
     @app.post("/v1/oral/sessions", response_model=OralSessionView, status_code=201, tags=["ripeti"],
               responses=ERRORS)
@@ -768,6 +790,40 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
         with oral_tx(p) as (cur, ctx):
             v = oral.add_turn(cur, settings, ctx.household_id, session_id, body)
         return oral_json(v, 201)
+
+    # --- trascrizione con un modello esterno (CR-004 O9) -----------------------------
+    # La scelta è della famiglia; la cambia l'adulto con la password inserita da poco. La chiave non torna mai.
+
+    @contextmanager
+    def oral_stt_tx(p: Principal):
+        with oral_tx(p) as (cur, ctx):
+            if not oral_key.ready(cur):
+                raise ApiError(404, ErrorCode.NOT_FOUND)
+            yield cur, ctx
+
+    @app.get("/v1/household/oral-stt", response_model=OralSttView, tags=["ripeti"], responses=ERRORS)
+    def get_oral_stt(p: Auth) -> JSONResponse:
+        with oral_stt_tx(p) as (cur, ctx):
+            return oral_json(oral_key.view(cur, settings, ctx.household_id, ctx.synthetic))
+
+    @app.put("/v1/household/oral-stt", response_model=OralSttView, tags=["ripeti"], responses=ERRORS)
+    def put_oral_stt(p: Auth, body: OralSttPut) -> JSONResponse:
+        """Verifica la chiave e il modello presso il fornitore (chiamate gratuite), poi salva."""
+        with oral_stt_tx(p) as (cur, ctx):
+            documents.require_recent_password(p)
+            choice = oral_key.choose(cur, settings, ctx.household_id, body)
+        # Fuori dalla transazione: il fornitore può essere lento.
+        oral_stt_remote.check(stt_remote, settings, choice.provider, choice.model, choice.key)
+        with oral_stt_tx(p) as (cur, ctx):
+            oral_key.save(cur, settings, ctx.household_id, p, choice)
+            return oral_json(oral_key.view(cur, settings, ctx.household_id, ctx.synthetic))
+
+    @app.delete("/v1/household/oral-stt", response_model=OralSttView, tags=["ripeti"], responses=ERRORS)
+    def delete_oral_stt(p: Auth) -> JSONResponse:
+        with oral_stt_tx(p) as (cur, ctx):
+            documents.require_recent_password(p)
+            oral_key.remove(cur, ctx.household_id)
+            return oral_json(oral_key.view(cur, settings, ctx.household_id, ctx.synthetic))
 
     @app.put("/v1/oral/turns/{turn_id}/segments/{segment_id}", response_model=OralSessionView, status_code=202,
              tags=["ripeti"], responses=ERRORS)
@@ -810,16 +866,18 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
 
             try:
                 with oral_tx(p) as (cur, ctx):
+                    family = oral_key.family(cur, settings, ctx.household_id)
                     sid, token = oral.start_segment(
                         cur, settings, ctx, turn_id, segment_id, ord_=ord_, started_ms=started_ms,
                         duration_ms=duration_ms, mime=base_media_type(content_type),
-                        sha256=hashlib.sha256(audio).hexdigest(), engine=engine, reserve=reserve)
+                        sha256=hashlib.sha256(audio).hexdigest(), engine=engine, reserve=reserve, family=family)
             except BaseException:
                 if True in reserved:
                     jobs.release()
                 raise
             if token is not None:  # dopo il commit: il thread trova la riga
-                jobs.submit(oral_stt.Job(p.user_id, ctx.household_id, segment_id, token, ord_, content_type, audio))
+                jobs.submit(oral_stt.Job(p.user_id, ctx.household_id, segment_id, token, ord_, content_type, audio,
+                                         remote=family.provider if family else None, duration_ms=duration_ms))
             with oral_tx(p) as (cur, _):
                 return oral.view(cur, settings, sid)
 
