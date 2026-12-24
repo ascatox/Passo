@@ -113,6 +113,8 @@ Passo è pensato per minorenni, quindi le regole sui dati fanno parte del prodot
 - **L’AI riceve ciò che le serve per rispondere.** Quando è attiva, testi, foto e PDF passano da un fornitore esterno,
   su server che dichiarano di non conservarli e di non usarli per addestrare modelli. Vale anche per le frasi scritte
   in «Aggiungi».
+- **La voce esce solo se un adulto lo sceglie.** In «Ripeti con Passo» (spenta nel servizio di prova) un adulto può
+  scegliere un modello esterno per trasformare la voce in testo, con la propria chiave. Passo non conserva l’audio.
 - **Ogni famiglia vede solo i propri dati.** Un PIN facoltativo copre note private e domande sull’iPad condiviso.
 - **Si può cancellare tutto** dal Profilo: agenda, piani, sessioni, note e materiali. Restano l’account, le
   impostazioni e il registro dei consensi.
