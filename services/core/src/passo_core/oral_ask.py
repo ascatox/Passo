@@ -14,7 +14,7 @@ from psycopg.types.json import Jsonb
 from passo_contracts.api import OralHintPut, OralHintRequest, OralNext
 from passo_contracts.errors import ErrorCode
 
-from . import oral_evidence, oral_hint, oral_material, oral_review
+from . import oral_evidence, oral_hint, oral_material, oral_memory, oral_review
 from .domain import oral_ask as rules
 from .errors import ApiError
 
@@ -135,6 +135,8 @@ def next_question(cur: psycopg.Cursor, session_id: UUID, body: OralNext) -> bool
     if pending and body.concept_id in (None, pending[1]["concept_id"]):
         return False  # la domanda c'è già: si aspetta «Ho finito»
     concepts = _concepts(cur, session_id)
+    if s["mode"] == "QUICK":
+        return _quick(cur, session_id, s, concepts, turns, pending, body)
     if not students and body.concept_id is None:
         if s["mode"] != "ASK":
             raise _no("Prima ripeti quello che sai: poi ti faccio una domanda")
@@ -159,6 +161,32 @@ def next_question(cur: psycopg.Cursor, session_id: UUID, body: OralNext) -> bool
         cur.execute("UPDATE app.oral_turn SET skipped = true WHERE id = %s", (pending[0],))
     asked = choice.question | {"why": choice.why}
     _insert(cur, s["household_id"], session_id, body.request_id, choice.concept_id, asked)
+    return True
+
+
+def _quick_left(concepts: dict, turns: dict[str, dict]) -> list[str]:
+    """I punti del ripasso veloce non ancora chiesti, finché le domande sono meno di tre."""
+    asked = [t["concept_id"] for t in turns.values() if t["role"] == "TUTOR"]
+    return [] if len(asked) >= oral_memory.MAX_QUICK else [c for c in concepts if c not in asked]
+
+
+def _quick(cur: psycopg.Cursor, session_id: UUID, s: dict, concepts: dict, turns: dict, pending,
+           body: OralNext) -> bool:
+    """Una domanda per punto, con una variante diversa da quella dell'ultima volta."""
+    if pending:
+        return False
+    left = _quick_left(concepts, turns)
+    if not left or (body.concept_id is not None and body.concept_id not in left):
+        return False
+    cid = body.concept_id or left[0]
+    used, why = oral_memory.last_question(cur, session_id, cid)
+    page = concepts[cid]["page"]
+    question = next((q for q in rules.questions(concepts[cid]["body"], cid, page) if q["id"] != used), None)
+    if question is None:
+        where = f" di pagina {page}" if page else ""
+        question = {"id": f"v-{cid}"[:60], "text": f"C'è un punto{where} da riprendere: che cosa ricordi?",
+                    "given": [], "variant": 0, "asks": []}
+    _insert(cur, s["household_id"], session_id, body.request_id, cid, question | {"why": why or "Ripasso di oggi."})
     return True
 
 
@@ -296,8 +324,11 @@ def view_fields(cur: psycopg.Cursor, session_id: UUID, is_open: bool) -> dict:
     turns = oral_hint.turns(cur, session_id)
     pending, points = _pending(turns), _points(cur, session_id, concepts)
     history = _history(turns)
-    finished = bool(points) and pending is None and rules.choose(
-        points, _options(concepts, points), history, _guided(hints)) is None
+    if _session(cur, session_id)["mode"] == "QUICK":
+        finished = pending is None and not _quick_left(concepts, turns)
+    else:
+        finished = bool(points) and pending is None and rules.choose(
+            points, _options(concepts, points), history, _guided(hints)) is None
     out["quiz"] = {
         "question": None if pending is None else {
             "turnId": pending[0], "conceptId": pending[1]["concept_id"], "text": pending[1]["question_text"],

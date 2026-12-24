@@ -18,6 +18,9 @@ import psycopg
 from .config import owner_dsn
 
 TABLES = [
+    "app.oral_share",
+    "app.oral_agenda",
+    "app.oral_result",
     "app.oral_pref",
     "app.oral_hint",
     "app.oral_outcome",

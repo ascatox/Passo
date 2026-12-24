@@ -79,10 +79,20 @@ from passo_contracts.api import (
     OralHintRequest,
     OralMaterials,
     OralMaterialsPut,
+    OralMemoryView,
     OralNext,
     OralProfileSettings,
+    OralQuickStart,
+    OralReviewCreate,
+    OralReviewLink,
+    OralReviewPreview,
     OralSessionCreate,
     OralSessionView,
+    OralShare,
+    OralShareCreate,
+    OralShareDraft,
+    OralShareExpiry,
+    OralShareSnapshot,
     OralTextPut,
     OralToolUse,
     OralTurnClose,
@@ -146,13 +156,17 @@ from . import (
     internal,
     learning,
     oral,
+    oral_agenda,
     oral_ask,
     oral_compare,
     oral_evidence,
     oral_grid,
     oral_map,
     oral_material,
+    oral_memory,
+    oral_quick,
     oral_review,
+    oral_share,
     oral_stt,
     pins,
     planning,
@@ -724,7 +738,7 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
         with oral_tx(p) as (cur, ctx):
             return oral_json(oral.config(settings, engine, ctx.synthetic, oral_material.ready(cur),
                                          oral_evidence.ready(cur), oral_review.ready(cur), oral_ask.ready(cur),
-                                         oral_map.ready(cur)))
+                                         oral_map.ready(cur), oral_memory.ready(cur)))
 
     @app.post("/v1/oral/sessions", response_model=OralSessionView, status_code=201, tags=["ripeti"],
               responses=ERRORS)
@@ -910,6 +924,85 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
         with oral_tx(p) as (cur, _):
             oral_map.require(cur)
             return oral_json(oral.use_map(cur, settings, session_id))
+
+    # --- memoria, ripasso veloce, agenda e condivisione (CR-004 O8): serve la 0025 ---------------------------------
+
+    def body_of(view):
+        return view.model_dump(mode="json", by_alias=True)
+
+    @app.get("/v1/profiles/{profile_id}/oral-memory", response_model=OralMemoryView, tags=["ripeti"],
+             responses=ERRORS)
+    def oral_memory_view(p: Auth, profile_id: UUID) -> JSONResponse:
+        with oral_tx(p) as (cur, _):
+            oral_memory.require(cur)
+            return oral_json(oral_memory.view(cur, profile_id))
+
+    @app.post("/v1/oral/quick", response_model=OralSessionView, tags=["ripeti"], responses=ERRORS)
+    def start_oral_quick(p: Auth, body: OralQuickStart) -> JSONResponse:
+        with oral_tx(p) as (cur, ctx):
+            oral_memory.require(cur)
+            pending = oral_quick.prepare(cur, ctx.household_id, body, ctx.synthetic)
+            if pending is None:
+                return oral_json(oral.view(cur, settings, body.id))
+        envelope = oral_grid.ask(settings, ai, pending)  # fuori transazione
+        with oral_tx(p) as (cur, ctx):
+            oral_memory.require(cur)
+            oral_quick.store(cur, settings, ctx.household_id, body, pending, envelope)
+            return oral_json(oral.view(cur, settings, body.id))
+
+    @app.get("/v1/oral/sessions/{session_id}/review-preview", response_model=OralReviewPreview, tags=["ripeti"],
+             responses=ERRORS)
+    def preview_oral_review(p: Auth, session_id: UUID) -> JSONResponse:
+        with oral_tx(p) as (cur, _):
+            oral_memory.require(cur)
+            return oral_json(oral_agenda.preview(cur, session_id))
+
+    @app.post("/v1/oral/reviews", response_model=OralReviewLink, status_code=201, tags=["ripeti"], responses=ERRORS)
+    def create_oral_review(p: Auth, body: OralReviewCreate) -> JSONResponse:
+        with oral_tx(p) as (cur, ctx):
+            oral_memory.require(cur)
+            status, link = oral_agenda.create(cur, ctx.household_id, body)
+        return oral_json(link, status)
+
+    @app.post("/v1/oral/shares/preview", response_model=OralShareSnapshot, tags=["ripeti"], responses=ERRORS)
+    def preview_oral_share(p: Auth, body: OralShareDraft) -> JSONResponse:
+        with oral_tx(p) as (cur, _):
+            oral_memory.require(cur)
+            return oral_json(oral_share.snapshot(cur, body))
+
+    @app.post("/v1/oral/shares", response_model=OralShare, status_code=201, tags=["ripeti"], responses=ERRORS)
+    def create_oral_share(p: Auth, body: OralShareCreate) -> JSONResponse:
+        with oral_tx(p) as (cur, ctx):
+            oral_memory.require(cur)
+            status, share = oral_share.create(cur, ctx.household_id, body)
+        return oral_json(share, status)
+
+    @app.get("/v1/profiles/{profile_id}/oral-shares", response_model=list[OralShare], tags=["ripeti"],
+             responses=ERRORS)
+    def list_oral_shares(p: Auth, profile_id: UUID) -> JSONResponse:
+        with oral_tx(p) as (cur, _):
+            oral_memory.require(cur)
+            return oral_json([body_of(s) for s in oral_share.listing(cur, profile_id)])
+
+    @app.get("/v1/oral/shares/{share_id}", response_model=OralShare, tags=["ripeti"], responses=ERRORS)
+    def get_oral_share(p: Auth, share_id: UUID) -> JSONResponse:
+        with oral_tx(p) as (cur, _):
+            oral_memory.require(cur)
+            oral_share.expire(cur, share_id)  # resta anche se poi si risponde 410
+        with oral_tx(p) as (cur, _):
+            return oral_json(oral_share.get(cur, share_id))
+
+    @app.put("/v1/oral/shares/{share_id}/revoke", response_model=OralShare, tags=["ripeti"], responses=ERRORS)
+    def revoke_oral_share(p: Auth, share_id: UUID) -> JSONResponse:
+        with oral_tx(p) as (cur, _):
+            oral_memory.require(cur)
+            return oral_json(oral_share.revoke(cur, share_id))
+
+    @app.put("/v1/oral/shares/{share_id}/expiry", response_model=OralShare, tags=["ripeti"], responses=ERRORS)
+    def expire_oral_share(p: Auth, share_id: UUID, body: OralShareExpiry) -> JSONResponse:
+        with oral_tx(p) as (cur, _):
+            oral_memory.require(cur)
+            return oral_json(oral_share.set_expiry(cur, share_id, body.days))
 
     @app.get("/v1/oral/materials", response_model=OralMaterials, tags=["ripeti"], responses=ERRORS)
     def oral_materials(p: Auth, profile_id: Annotated[UUID, Query(alias="profileId")],
@@ -1409,6 +1502,8 @@ def create_internal_app(settings: Settings | None = None, db: Database | None = 
     def sweep() -> JSONResponse:
         """Sweeper (§3.5), chiamato dal worker: prenotazioni scadute, oggetti rimasti, job su fonti eliminate."""
         out = sources.sweep(db, settings, blob_store(settings), recompute=study.recompute)
+        if gone := oral_share.sweep(db):
+            out["oralSharesExpired"] = gone
         if expired := oral.sweep(db):
             out["oralExpired"] = expired
         return JSONResponse(out)

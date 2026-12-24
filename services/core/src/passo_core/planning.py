@@ -162,13 +162,26 @@ def _commitments(cur: psycopg.Cursor, profile_id: UUID, day: date) -> list[dict]
          WHERE c.status = 'ACTIVE' AND (c.profile_id = %s OR c.profile_id IS NULL)
            AND (c.due_kind = 'NONE' OR (c.due_kind = 'KNOWN' AND c.due_date >= %s))
          ORDER BY c.due_date NULLS LAST, c.created_at, c.id""", (profile_id, day))
-    return cur.fetchall()
+    return _spaced(cur, cur.fetchall(), day)
+
+
+def _spaced(cur: psycopg.Cursor, rows: list[dict], day: date) -> list[dict]:
+    """CR-004 O8: un ripasso orale a distanza si pianifica solo nel suo giorno, e quel giorno non è in ritardo."""
+    cur.execute("SELECT to_regclass('app.oral_agenda') IS NOT NULL AS ready")
+    if not cur.fetchone()["ready"]:
+        return rows
+    cur.execute("SELECT commitment_id FROM app.oral_agenda")
+    reviews = {r["commitment_id"] for r in cur.fetchall()}
+    return [r | {"same_day": True} if r["id"] in reviews else r for r in rows
+            if r["id"] not in reviews or r["due_date"] in (None, day)]
 
 
 def _deadline(row: dict) -> date | None:
     """Preparazione della verifica, oppure il giorno prima della consegna; nessuna data, nessuna scadenza."""
     if row["kind"] == "EXAM":
         return row["prep"]
+    if row.get("same_day"):
+        return row["due_date"]
     return row["due_date"] - timedelta(days=1) if row["due_kind"] == "KNOWN" else None
 
 

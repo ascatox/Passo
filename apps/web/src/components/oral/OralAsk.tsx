@@ -6,6 +6,7 @@ export const MODE: Record<OralMode, { name: string; about: string }> = {
   LISTEN: { name: "Ascoltami", about: "Resto in silenzio finché non premi «Ho finito». Nessun indizio." },
   COACH: { name: "Aiutami a ripetere", about: "Intervengo solo se mi chiedi un indizio." },
   ASK: { name: "Interrogami", about: "Ti faccio una domanda alla volta." },
+  QUICK: { name: "Ripasso veloce", about: "Poche domande sui punti da rivedere." },
 };
 
 /** Come lavorare insieme. Si sceglie prima di cominciare. */

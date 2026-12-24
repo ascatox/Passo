@@ -1,6 +1,7 @@
 /** Passi comuni alle prove di «Ripeti con Passo» (CR-004 O5-O6). */
 import AxeBuilder from "@axe-core/playwright";
 import { type APIRequestContext, expect, type Page } from "@playwright/test";
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -97,4 +98,41 @@ export async function shots(page: Page, name: string): Promise<void> {
   await check(page, `${name}-390x844-scuro`);
   await page.emulateMedia({ colorScheme: "light" });
   await page.setViewportSize({ width: 1080, height: 810 });
+}
+
+/** CR-004 O8: sposta indietro le date dei dati sintetici della memoria orale, per provare il «giorno dopo». */
+export function shiftOral(days: number): void {
+  const db = process.env.PASSO_E2E_DB_URL ?? "postgresql://postgres:postgres@localhost:54322/postgres";
+  execFileSync("uv", ["run", "--quiet", "python", "-c", `
+import sys, psycopg
+days, dsn = int(sys.argv[1]), sys.argv[2]
+with psycopg.connect(dsn) as c:
+    c.execute("UPDATE app.oral_result SET day = day - %(d)s, created_at = created_at - make_interval(days => %(d)s)",
+              {"d": days})
+`, String(days), db], { cwd: path.resolve(HERE, "..", "..", ".."), stdio: "pipe" });
+}
+
+/**
+ * Giorno 1 della CR: due punti spiegati, poi la domanda su Filippi con un indizio. Si chiude conservando gli esiti.
+ * Si torna alla schermata iniziale di «Ripeti con Passo».
+ */
+export async function dayOne(page: Page): Promise<void> {
+  await listened(page, `${C1} ${AZIO}`);
+  await page.getByRole("button", { name: "Prova una domanda" }).click();
+  const question = page.getByTestId("oral-question");
+  await expect(question.getByRole("heading")).toContainText("Filippi");
+  await question.getByRole("button", { name: "Mi serve un indizio" }).click();
+  await question.getByRole("radio", { name: "Sì, l'ho usato" }).check();
+  await write(page, "Scrivo la risposta", FILIPPI);
+  const close = page.getByRole("button", { name: "Chiudi per oggi" });
+  const next = question.getByRole("button", { name: "Basta così" });
+  await expect(close.or(next)).toBeVisible();
+  if (await next.isVisible()) await next.click();
+  await close.click();
+  await page.getByRole("button", { name: "Salva e chiudi" }).click();
+  await reopen(page);
+}
+
+export async function reopen(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Apri «Ripeti con Passo»" }).click();
 }

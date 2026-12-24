@@ -1660,6 +1660,7 @@ class OralMode(StrEnum):
     LISTEN = "LISTEN"  # ascolta e basta: predefinita, senza indizi
     COACH = "COACH"  # «Aiutami a ripetere»: interviene solo su richiesta (CR-004 O5, serve la 0023)
     ASK = "ASK"  # «Interrogami»: una domanda per turno
+    QUICK = "QUICK"  # «Ripasso veloce»: fino a tre punti da rivedere (CR-004 O8, serve la 0025)
 
 
 class OralSessionState(StrEnum):
@@ -1702,6 +1703,7 @@ class OralConfig(ApiModel):
     compare: bool = Field(default=False, description="Confronto con il materiale (CR-004 O3, serve la 0021)")
     review: bool = Field(default=False, description="Riscontro, nuova prova ed esiti conservati (CR-004 O4, 0022)")
     map_tool: bool = Field(default=False, description="Mappa come strumento consentito (CR-004 O7, serve la 0024)")
+    memory: bool = Field(default=False, description="Memoria, ripasso veloce, agenda e condivisione (CR-004 O8, 0025)")
 
 
 class OralSessionCreate(ApiModel):
@@ -2031,6 +2033,109 @@ class OralToolUse(ApiModel):
     tool: Literal["MAPPA"]
 
 
+class OralMemoryNote(ApiModel):
+    """Una frase sul progresso, solo quando due tentativi comparabili la documentano."""
+
+    concept_id: str
+    text: str
+
+
+class OralMemoryPoint(ApiModel):
+    concept_id: str
+    title: str
+    subject: str
+    session_id: UUID = Field(description="L'ultima prova in cui il punto è stato ripetuto")
+    why: str
+    due: date
+    due_now: bool
+
+
+class OralMemoryView(ApiModel):
+    points: list[OralMemoryPoint]
+    quick_subject: str | None = Field(description="La materia del ripasso veloce di oggi")
+    quick: list[str] = Field(description="Al massimo tre punti del ripasso veloce di oggi")
+
+
+class OralQuickStart(ApiModel):
+    id: UUID
+    profile_id: UUID
+
+
+class OralReviewExisting(ApiModel):
+    commitment_id: UUID
+    day: date
+    minutes: int
+
+
+class OralReviewPreview(ApiModel):
+    session_id: UUID
+    subject: str
+    title: str
+    day: date
+    minutes: int
+    max_minutes: int = Field(description="Un solo blocco: non più della durata di un blocco del profilo")
+    existing: OralReviewExisting | None
+
+
+class OralReviewCreate(ApiModel):
+    id: UUID
+    session_id: UUID
+    day: date
+    minutes: Annotated[int, Field(ge=5, le=60)]
+
+
+class OralReviewLink(ApiModel):
+    commitment_id: UUID
+    day: date
+    minutes: int
+    title: str
+    existing: bool = Field(description="Vero se il ripasso c'era già: non è stato creato niente")
+
+
+OralAudience = Literal["FAMILY", "TUTOR"]
+
+
+class OralShareDraft(ApiModel):
+    session_id: UUID
+    audience: OralAudience
+    concept_ids: Annotated[list[Annotated[str, Field(max_length=60)]], Field(min_length=1, max_length=14)]
+    days: Annotated[int, Field(ge=1, le=30)] = 7
+
+
+class OralShareCreate(OralShareDraft):
+    id: UUID
+
+
+class OralShareItem(ApiModel):
+    title: str
+    first: str
+    after: str | None
+    autonomy: Autonomy | None
+    pages: list[int]
+
+
+class OralShareSnapshot(ApiModel):
+    """Ciò che si condivide: nessun audio, nessuna frase, nessuna nota e nessuna contestazione."""
+
+    subject: str
+    topic: str | None
+    day: date
+    items: list[OralShareItem]
+
+
+class OralShare(ApiModel):
+    id: UUID
+    session_id: UUID
+    audience: OralAudience
+    created_at: datetime
+    expires_at: datetime
+    snapshot: OralShareSnapshot | None
+
+
+class OralShareExpiry(ApiModel):
+    days: Annotated[int, Field(ge=1, le=30)]
+
+
 class OralSessionView(ApiModel):
     id: UUID
     profile_id: UUID
@@ -2062,6 +2167,7 @@ class OralSessionView(ApiModel):
     hint_points: list[OralHintPoint] = []
     map_links: list[OralMapLink] = Field(default=[], description="Collegamenti della mappa (CR-004 O7)")
     tools: list[Literal["MAPPA"]] = Field(default=[], description="Strumenti consentiti usati nella prova")
+    memory_notes: list[OralMemoryNote] = Field(default=[], description="Progressi documentati (CR-004 O8)")
 
 
 class OralTurnCreate(ApiModel):

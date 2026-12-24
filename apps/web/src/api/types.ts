@@ -844,6 +844,8 @@ export interface OralConfig {
   stt: "LOCAL" | "REPLAY" | "OFF";
   destination: string | null;
   realVoiceBlocked: boolean;
+  /** CR-004 O8: memoria tra le prove, ripasso veloce, agenda e condivisione. */
+  memory: boolean;
   modes: OralMode[];
   maxSegmentSeconds: number;
   maxSegmentBytes: number;
@@ -859,7 +861,27 @@ export interface OralConfig {
   mapTool?: boolean;
 }
 
-export type OralMode = "LISTEN" | "COACH" | "ASK";
+export type OralMode = "LISTEN" | "COACH" | "ASK" | "QUICK";
+export interface OralMemoryNote { conceptId: string; text: string }
+export interface OralMemoryPoint {
+  conceptId: string; title: string; subject: string; sessionId: string; why: string; due: string; dueNow: boolean;
+}
+export interface OralMemoryView { points: OralMemoryPoint[]; quickSubject: string | null; quick: string[] }
+export interface OralReviewLink { commitmentId: string; day: string; minutes: number; title: string; existing: boolean }
+export interface OralReviewPreview {
+  sessionId: string; subject: string; title: string; day: string; minutes: number; maxMinutes: number;
+  existing: { commitmentId: string; day: string; minutes: number } | null;
+}
+export type OralAudience = "FAMILY" | "TUTOR";
+export interface OralShareDraft { sessionId: string; audience: OralAudience; conceptIds: string[]; days: number }
+export interface OralShareSnapshot {
+  subject: string; topic: string | null; day: string;
+  items: { title: string; first: OralStatus; after: OralStatus | null; autonomy: Autonomy | null; pages: number[] }[];
+}
+export interface OralShare {
+  id: string; sessionId: string; audience: OralAudience; createdAt: string; expiresAt: string;
+  snapshot: OralShareSnapshot | null;
+}
 export interface OralQuizQuestion { turnId: string; conceptId: string | null; text: string; why: string; canSkip: boolean }
 export interface OralQuiz { question: OralQuizQuestion | null; moveOn: string | null; finished: boolean }
 export interface OralHint {
@@ -938,6 +960,7 @@ export interface OralSessionView {
   evidenceKept?: boolean;
   /** CR-004 O7: collegamenti della mappa sostenuti dalle fonti, strumenti consentiti usati. */
   mapLinks?: OralMapLink[];
+  memoryNotes?: OralMemoryNote[];
   tools?: "MAPPA"[];
 }
 
