@@ -620,3 +620,37 @@ main.today .now-subject { overflow-wrap: anywhere; }
 .skill-goal { font-weight: 700; color: var(--action-dark); }
 .skill-badges { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .badge.plain { background: var(--ground); color: var(--ink); border: 1px solid var(--line); }
+
+/* CR-003 I8 · tentativo a fine esercizio e storico dell'abilità */
+.attempt { background: var(--ground); border-radius: var(--radius-sm); padding: 0.9rem 1.1rem; margin: 1rem 0; }
+.attempt h4 { font-size: 1.1rem; margin-top: 0; }
+.attempt .field { margin-bottom: 0; }
+.attempt-answer { font-size: 1.3rem; font-weight: 700; margin: 0.25rem 0; overflow-wrap: anywhere; }
+.attempt .how { border-top: 1px solid var(--line-soft); margin-top: 1rem; padding-top: 0.75rem; }
+.attempt button[aria-pressed="true"] { background: var(--action-soft); border-color: var(--action); color: var(--action-dark); }
+.skill-history summary { padding: 0.7rem 0; font-weight: 600; cursor: pointer; }
+.skill-history ul { padding-left: 1.1rem; margin: 0.5rem 0; }
+.skill-history li { overflow-wrap: anywhere; }
+
+/* CR-003 I9 · il prossimo passo */
+.next-step { background: var(--action-soft); border-radius: var(--radius-sm); padding: 0.9rem 1.1rem; margin: 1rem 0; }
+.next-step h4 { font-size: 1.1rem; margin-top: 0; }
+.next-step .explanation { border-left: 4px solid var(--action); padding-left: 0.8rem; margin: 0.75rem 0; }
+.next-step .prerequisite { margin: 0.75rem 0; }
+.next-step p { margin: 0.4rem 0 0.6rem; }
+.next-step h4 { margin-bottom: 0.4rem; }
+.skill.chosen { grid-column: 1 / -1; } /* la proposta ha bisogno di spazio, e le altre schede non si allungano */
+
+/* CR-003 I10 · allenamento dentro Oggi: sotto ai compiti e più discreto della loro scheda. */
+.training-card h2 { font-size: 1.3rem; margin: 0.25rem 0 0.4rem; overflow-wrap: anywhere; }
+.training-card .now-kicker { color: var(--muted); }
+.training-card .actions { align-items: center; }
+.training-line { color: var(--muted); margin: 0 0 1.25rem; }
+.training-line p { margin: 0; }
+#training-why p { margin: 0.5rem 0 0; }
+.phase-statement { font-size: 1.15rem; font-weight: 600; }
+.worked { background: var(--ground); border-radius: var(--radius-sm); padding: 0.9rem 1.1rem 0.9rem 2.2rem; }
+.worked li + li { margin-top: 0.4rem; }
+.phase .explanation { border-left: 4px solid var(--action); padding-left: 0.8rem; }
+.training-timer { margin: 0 0 0.75rem; }
+.time-up p { margin: 0 0 0.6rem; }

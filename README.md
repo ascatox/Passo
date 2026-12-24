@@ -129,7 +129,9 @@ valutazione specifica sulla protezione dei dati dei minori.
 | Agenda e piano per **qualsiasi materia** | Gli esercizi guidati sono 10, tutti di **fisica**, e attendono la revisione di un tutor. |
 | Compiti da una frase, da foto e PDF, o a mano | Il testo è stato provato con l’AI reale su frasi inventate. La lettura di foto e PDF in «Aggiungi» finora è stata provata solo con risposte simulate. |
 | Indizi e formulario dal proprio materiale, con la fonte | Servono PDF con testo. Le **foto** caricate in «Materiali» si conservano ma non producono ancora indizi. Il formulario non è ancora stato provato con l’AI reale. |
-| In **Studio**, «Cosa sto imparando»: lo studente sceglie un obiettivo di fisica e inizia l’esercizio collegato | Le competenze con un esercizio sono 3. Passo non registra ancora se la risposta è giusta e non propone da solo il passo successivo. |
+| In **Studio**, «Cosa sto imparando»: lo studente sceglie un obiettivo di fisica, rivede le sue prove e riceve una proposta su che cosa fare dopo, con il motivo | Le competenze con un esercizio sono 3. Le regole sono scritte a mano, non decise dall’AI, e non sono ancora state provate con uno studente. |
+| In **Oggi**, un allenamento facoltativo di circa 15 minuti sull’obiettivo scelto: un esempio, un esercizio insieme, uno da provare | Solo per le stesse 3 competenze. Il piano accettato non cambia. Non è ancora stato provato con uno studente. |
+| A fine esercizio, controllo facoltativo del risultato: numero e unità di misura | Vale solo per gli esercizi di Passo e solo per il risultato, non per il procedimento. Per il libro c’è un’autovalutazione. |
 | Pausa e ripresa, anche senza rete | Senza rete non si possono preparare nuovi piani. |
 | Consenso, scadenza dei documenti, PIN e cancellazione | L’accesso è solo su invito. |
 | Uso da tastiera, testo ingrandito e contrasto controllati con test automatici | Manca una verifica completa su iPad reale con VoiceOver. |

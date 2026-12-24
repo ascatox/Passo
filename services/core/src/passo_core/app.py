@@ -6,6 +6,7 @@ import time
 from collections.abc import Awaitable, Callable
 from contextlib import asynccontextmanager
 from datetime import date
+from datetime import time as day_time
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -83,12 +84,17 @@ from passo_contracts.api import (
     SessionSourcesPut,
     SessionStart,
     SessionView,
+    SkillCheckPut,
+    SkillHistory,
     SourcePayload,
     SourceView,
     StudentProfile,
     SummaryItem,
     SummaryRequest,
     SummaryView,
+    TrainingOffer,
+    TrainingPut,
+    TrainingStart,
     TrialClose,
     TrialCreate,
     TrialSwitch,
@@ -119,6 +125,7 @@ from . import (
     profiles,
     sources,
     study,
+    training,
     trials,
 )
 from .blobs import blob_store
@@ -840,6 +847,21 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
         with db.household_tx(p) as (cur, _):
             return _json(learning.view(cur, profile_id))
 
+    @app.get("/v1/profiles/{profile_id}/learning/skills/{skill_id}", response_model=SkillHistory,
+             tags=["competenze"], responses=ERRORS)
+    def get_skill_history(p: Auth, profile_id: UUID, skill_id: str) -> JSONResponse:
+        """Storico dei tentativi su un'abilità, con conteggi sul primo tentativo valutato di ogni prova."""
+        with db.household_tx(p) as (cur, _):
+            h = learning.history(cur, profile_id, skill_id)
+            return _json(h.model_copy(update={"trainings": training.records(cur, profile_id, skill_id)}))
+
+    @app.put("/v1/profiles/{profile_id}/learning/skills/{skill_id}/check", response_model=LearningView,
+             tags=["competenze"], responses=ERRORS)
+    def put_skill_check(p: Auth, profile_id: UUID, skill_id: str, body: SkillCheckPut) -> JSONResponse:
+        """Inizia, salta o chiude la prova iniziale di un'abilità (CR-003 I9). Facoltativa e ripetibile."""
+        with db.household_tx(p) as (cur, ctx):
+            return _json(learning.set_check(cur, ctx.household_id, profile_id, skill_id, body.active))
+
     @app.put("/v1/profiles/{profile_id}/learning/goal", response_model=LearningView, tags=["competenze"],
              responses=ERRORS)
     def put_learning_goal(p: Auth, profile_id: UUID, body: LearningGoalPut) -> JSONResponse:
@@ -853,6 +875,34 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
     def delete_learning_goal(p: Auth, profile_id: UUID) -> JSONResponse:
         with db.household_tx(p) as (cur, _):
             return _json(learning.clear_goal(cur, profile_id))
+
+    @app.get("/v1/profiles/{profile_id}/training/{day}", response_model=TrainingOffer, tags=["competenze"],
+             responses=ERRORS)
+    def get_training(p: Auth, profile_id: UUID, day: date, now: day_time | None = None) -> JSONResponse:
+        """Allenamento proposto dentro Oggi (CR-003 I10): uno al giorno, senza scritture. NONE se non c'è niente."""
+        with db.household_tx(p) as (cur, _):
+            return _json(training.offer(cur, profile_id, day, now))
+
+    @app.put("/v1/profiles/{profile_id}/training/{day}", response_model=TrainingOffer, tags=["competenze"],
+             responses=ERRORS)
+    def put_training(p: Auth, profile_id: UUID, day: date, body: TrainingPut) -> JSONResponse:
+        """«Più tardi». Il piano resta com'è. Ripetere la stessa scelta non cambia nulla."""
+        with db.household_tx(p) as (cur, ctx):
+            return _json(training.postpone(cur, ctx.household_id, profile_id, day, body.now))
+
+    @app.post("/v1/profiles/{profile_id}/training/{day}/start", response_model=SessionView, status_code=201,
+              tags=["competenze"], responses=ERRORS)
+    def start_training(p: Auth, profile_id: UUID, day: date, body: TrainingStart,
+                       key: IdemKey = None) -> JSONResponse:
+        """Inizia l'allenamento mostrato. 409 TRAINING_STALE se nel frattempo la proposta è cambiata."""
+        key = idempotency.require_key(key)
+        payload = {"profileId": str(profile_id), "day": str(day), "exerciseId": body.exercise_id}
+        with db.household_tx(p) as (cur, ctx):
+            status, content_, _ = idempotency.run(
+                cur, ctx.household_id, "training.start", key, payload,
+                lambda: (201, training.start(cur, ctx.household_id, profile_id, day, body.exercise_id,
+                                             body.now).model_dump(mode="json", by_alias=True)))
+        return _json(content_, status)
 
     @app.post("/v1/sessions", response_model=SessionView, status_code=201, tags=["studio"], responses=ERRORS)
     def start_session(p: Auth, body: SessionStart, key: IdemKey = None) -> JSONResponse:

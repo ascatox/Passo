@@ -1,5 +1,5 @@
 {
- "version": "2026-12-23.1",
+ "version": "2026-12-23.3",
  "skills": [
   {
    "id": "fis-riconoscere-risultante",
@@ -8,7 +8,14 @@
    "title": "Riconoscere la forza risultante",
    "description": "Capire quale forza resta quando più forze agiscono sullo stesso corpo.",
    "prerequisites": [],
-   "exerciseId": null
+   "exerciseId": null,
+   "variants": [
+    "fis-ris-01",
+    "fis-ris-02"
+   ],
+   "otherWays": {},
+   "challengePrerequisite": null,
+   "example": null
   },
   {
    "id": "fis-controllare-unita",
@@ -17,7 +24,14 @@
    "title": "Controllare le unità di misura",
    "description": "Verificare che dati e risultato abbiano le unità giuste.",
    "prerequisites": [],
-   "exerciseId": null
+   "exerciseId": null,
+   "variants": [
+    "fis-uni-01",
+    "fis-uni-02"
+   ],
+   "otherWays": {},
+   "challengePrerequisite": null,
+   "example": null
   },
   {
    "id": "fis-ricavare-accelerazione",
@@ -25,8 +39,35 @@
    "subject": "Fisica",
    "title": "Ricavare l'accelerazione",
    "description": "Conosci la forza risultante e la massa: trovi di quanto accelera il corpo.",
-   "prerequisites": ["fis-riconoscere-risultante", "fis-controllare-unita"],
-   "exerciseId": "fis-newton-01"
+   "prerequisites": [
+    "fis-riconoscere-risultante",
+    "fis-controllare-unita"
+   ],
+   "exerciseId": "fis-newton-01",
+   "variants": [
+    "fis-acc-02",
+    "fis-acc-03",
+    "fis-acc-04",
+    "fis-acc-05",
+    "fis-acc-s1",
+    "fis-acc-s2"
+   ],
+   "otherWays": {
+    "WRONG_OPERATION": "Pensa alla stessa spinta su due corpi: quello con più massa accelera meno. Se il risultato cresce insieme alla massa, l'operazione va rivista.",
+    "INVERTED": "Chiediti quanti newton toccano a ogni chilogrammo. La forza si distribuisce sulla massa: la massa sta sotto la frazione.",
+    "UNIT_MULTIPLE": "Prima di calcolare scrivi le unità accanto ai numeri: N diviso kg dà m/s². Se usi grammi o chilometri, converti all'inizio.",
+    "FORCES_ADDED": "Disegna il corpo e una freccia per ogni forza. Le frecce opposte si tolgono l'una dall'altra: quello che resta è ciò che fa accelerare.",
+    "ONE_FORCE": "Disegna il corpo e una freccia per ogni forza. Le frecce opposte si tolgono l'una dall'altra: quello che resta è ciò che fa accelerare."
+   },
+   "challengePrerequisite": "fis-riconoscere-risultante",
+   "example": {
+    "statement": "Un corpo di 3 kg riceve una forza risultante di 27 N. Quanto vale l'accelerazione?",
+    "worked": [
+     "Conosci F e m, cerchi a.",
+     "Passaggio chiave: da F = m × a isoli a, quindi a = F / m.",
+     "a = 27 N / 3 kg = 9 m/s². Newton diviso chilogrammi dà metri al secondo quadrato."
+    ]
+   }
   },
   {
    "id": "fis-ricavare-massa",
@@ -34,8 +75,34 @@
    "subject": "Fisica",
    "title": "Ricavare la massa",
    "description": "Conosci la forza risultante e l'accelerazione: trovi la massa del corpo.",
-   "prerequisites": ["fis-riconoscere-risultante", "fis-controllare-unita"],
-   "exerciseId": "fis-newton-03"
+   "prerequisites": [
+    "fis-riconoscere-risultante",
+    "fis-controllare-unita"
+   ],
+   "exerciseId": "fis-newton-03",
+   "variants": [
+    "fis-mas-02",
+    "fis-mas-03",
+    "fis-mas-04",
+    "fis-mas-s1",
+    "fis-mas-s2"
+   ],
+   "otherWays": {
+    "WRONG_OPERATION": "Con la stessa forza, un corpo che accelera molto ha poca massa. Se il risultato cresce insieme all'accelerazione, l'operazione va rivista.",
+    "INVERTED": "Chiediti quanti chilogrammi riesce a muovere quella forza. L'accelerazione sta sotto la frazione.",
+    "UNIT_MULTIPLE": "Prima di calcolare scrivi le unità accanto ai numeri: N diviso m/s² dà kg. Se ti servono i grammi, converti alla fine.",
+    "FORCES_ADDED": "Disegna il corpo e una freccia per ogni forza. Le frecce opposte si tolgono l'una dall'altra: quello che resta è ciò che fa accelerare.",
+    "ONE_FORCE": "Disegna il corpo e una freccia per ogni forza. Le frecce opposte si tolgono l'una dall'altra: quello che resta è ciò che fa accelerare."
+   },
+   "challengePrerequisite": "fis-riconoscere-risultante",
+   "example": {
+    "statement": "Una forza risultante di 20 N dà a un corpo un'accelerazione di 5 m/s². Quanto vale la massa?",
+    "worked": [
+     "Conosci F e a, cerchi m.",
+     "Passaggio chiave: da F = m × a isoli m, quindi m = F / a.",
+     "m = 20 N / 5 m/s² = 4 kg. Newton diviso metri al secondo quadrato dà chilogrammi."
+    ]
+   }
   },
   {
    "id": "fis-calcolare-forza",
@@ -43,8 +110,32 @@
    "subject": "Fisica",
    "title": "Calcolare la forza",
    "description": "Conosci la massa e l'accelerazione: trovi la forza risultante che agisce sul corpo.",
-   "prerequisites": ["fis-controllare-unita"],
-   "exerciseId": "fis-newton-02"
+   "prerequisites": [
+    "fis-controllare-unita"
+   ],
+   "exerciseId": "fis-newton-02",
+   "variants": [
+    "fis-for-02",
+    "fis-for-03",
+    "fis-for-04",
+    "fis-for-s1",
+    "fis-for-s2"
+   ],
+   "otherWays": {
+    "WRONG_OPERATION": "Un corpo con il doppio della massa ha bisogno del doppio della forza, a parità di accelerazione. La forza cresce con tutte e due.",
+    "UNIT_MULTIPLE": "Prima di calcolare scrivi le unità accanto ai numeri: kg per m/s² dà N. Se parti da grammi, converti all'inizio.",
+    "FORCES_ADDED": "Disegna il corpo e una freccia per ogni forza. Le frecce opposte si tolgono l'una dall'altra: quello che resta è ciò che fa accelerare.",
+    "ONE_FORCE": "Disegna il corpo e una freccia per ogni forza. Le frecce opposte si tolgono l'una dall'altra: quello che resta è ciò che fa accelerare."
+   },
+   "challengePrerequisite": "fis-riconoscere-risultante",
+   "example": {
+    "statement": "Un corpo di 4 kg accelera di 3 m/s². Quanto vale la forza risultante?",
+    "worked": [
+     "Conosci m e a, cerchi F.",
+     "Passaggio chiave: la legge F = m × a è già pronta, basta sostituire i numeri.",
+     "F = 4 kg × 3 m/s² = 12 N. Chilogrammi per metri al secondo quadrato dà newton."
+    ]
+   }
   }
  ]
 }

@@ -376,7 +376,7 @@ export type HelpKind = "REPHRASE" | "HINT" | "FORMULA" | "EXAMPLE" | "HUMAN" | "
 export type SessionState = "ACTIVE" | "PAUSED" | "COMPLETED";
 export type SessionEventType =
   | "PAUSE" | "RESUME" | "HEARTBEAT" | "STEP_DONE" | "HELP_OPENED" | "HELP_CLOSED" | "NOTE_SAVED" | "NOTE_DELETED"
-  | "FINISH";
+  | "FINISH" | "ATTEMPT_SAVED";
 export type PauseReason = "USER" | "HIDDEN" | "RECOVERED";
 export type NoteKind = "PRIVATE" | "QUESTION";
 
@@ -398,6 +398,7 @@ export interface Exercise {
   steps: StudyStep[];
   contentVersion: string;
   reviewed: boolean;
+  skillId?: string | null;
 }
 
 /** Competenze e obiettivo (CR-003 I7). OPENED: esercizio già aperto, nessun giudizio su com'è andato. */
@@ -411,7 +412,26 @@ export interface Skill {
   /** Nullo: non c'è ancora un esercizio, quindi non si può scegliere come obiettivo. */
   exercise: ExerciseSummary | null;
   reviewed: boolean;
-  status: "TO_TRY" | "OPENED";
+  status: "TO_TRY" | "OPENED" | "ATTEMPTED";
+  /** Nullo: il server non può ancora proporre (migrazione 0017). */
+  decision?: SkillDecision | null;
+}
+
+/** Prossimo passo (CR-003 I9): lo calcola il core con regole fisse, a ogni lettura. */
+export interface SkillDecision {
+  action: "CLARIFY" | "INITIAL_CHECK" | "FIRST_EXERCISE" | "CHANGE_EXPLANATION" | "ANOTHER_EXAMPLE" | "HINTS_CLOSED"
+    | "ASK_HOW" | "CHALLENGE" | "CHANGE_CONTEXT" | "BACK_TO_LEVEL" | "ANOTHER_DAY";
+  rule: number;
+  reason: string;
+  proposedOn: string;
+  level: number;
+  exercise: ExerciseSummary | null;
+  basedOn: string[];
+  policyVersion: string;
+  sessionId: string | null;
+  explanation: string | null;
+  prerequisite: { skill: { id: string; title: string }; exercise: ExerciseSummary } | null;
+  check: { question: number; total: number; started: boolean } | null;
 }
 
 export interface LearningView {
@@ -432,6 +452,7 @@ export interface SessionView {
   id: string;
   profileId: string;
   exerciseId: string;
+  training?: TrainingView | null; // CR-003 I10
   book?: Exercise | null; // Piano UX I4: percorso sul libro dai dati confermati, senza aiuti curati
   planId: string | null;
   blockSeq: number | null;
@@ -443,14 +464,109 @@ export interface SessionView {
   visibleHelp: OpenedHelp | null;
   notes: SessionNote[];
   activeMinutes: number;
+  activeSeconds?: number; // assente nelle copie salvate prima di I10
   startedAt: string;
   lastEventAt: string;
   completedAt: string | null;
   events: number;
   sourceIds: string[];
   aiHelps: AiHelpRef[];
+  /** null: il server non può ancora salvarli (migrazione 0016). Assente nelle copie salvate prima di I8. */
+  attempts?: AttemptView[] | null;
   /** Cresce quando il server toglie dati derivati da una fonte eliminata: la copia in cache non vale più. */
   revision: number;
+}
+
+/** Tentativo (CR-003 I8): lo stesso attemptId rettifica, non aggiunge. La correzione la fa solo il server. */
+export type Outcome = "CORRECT" | "PARTIAL" | "WRONG" | "NOT_ASSESSED";
+export type AnswerIssue = "NUMBER_UNREADABLE" | "UNIT_MISSING" | "UNIT_UNKNOWN" | "UNIT_INCOMPATIBLE";
+export type Autonomy = "ALONE" | "ALLOWED_TOOLS" | "WITH_HINT" | "GUIDED" | "UNKNOWN";
+
+export interface AttemptIn {
+  attemptId: string;
+  answer?: string;
+  /** Solo sul libro: lo dice lo studente, Passo non può verificarlo. */
+  selfOutcome?: Exclude<Outcome, "NOT_ASSESSED">;
+  autonomy?: Autonomy;
+  tools?: "FORMULARY"[];
+  usedHelps?: OpenedHelp[];
+  helpedByPerson?: boolean;
+  timeZone?: string;
+  /** Lo studente conferma o esclude l'errore ipotizzato dal server. */
+  errorConfirmed?: boolean;
+  /** Solo negli allenamenti: la fase a cui risponde. */
+  stepId?: string;
+}
+
+export interface AttemptView {
+  id: string;
+  ordinal: number;
+  at: string;
+  timeZone: string;
+  localDate: string;
+  contentVersion: string;
+  answer: string | null;
+  outcome: Outcome;
+  assessedBy: "RUBRIC" | "SELF" | null;
+  issue: AnswerIssue | null;
+  autonomy: Autonomy;
+  toClarify: boolean;
+  tools: "FORMULARY"[];
+  usedHelps: OpenedHelp[];
+  helpedByPerson: boolean;
+  revisions: number;
+  errorKind?: string | null;
+  errorText?: string | null;
+  errorConfirmed?: boolean | null;
+  stepId?: string | null;
+}
+
+export interface SkillHistory {
+  profileId: string;
+  skillId: string;
+  counts: {
+    assessed: number; correct: number; partial: number; wrong: number; autonomyKnown: number; correctAlone: number;
+    correctWithTools: number; autonomyUnknown: number; notAssessed: number;
+  };
+  attempts: { sessionId: string; exerciseTitle: string; counted: boolean; challenge?: boolean; guided?: boolean; attempt: AttemptView }[];
+  trainings?: { day: string; status: TrainingStatus; reason: string; minutes: number; exerciseTitle: string; sessionId: string | null }[];
+}
+
+/** Allenamento 3-8-4 dentro Oggi (CR-003 I10). Non scrive mai nel piano. */
+export type TrainingStatus = "NONE" | "PROPOSED" | "POSTPONED" | "NO_TIME" | "STARTED" | "DONE";
+
+export interface TrainingPlace {
+  start: string;
+  end: string;
+  planId: string | null;
+  blockSeq: number | null; // null: tempo libero nella disponibilità
+  blockLabel: string | null;
+  leftMinutes: number;
+}
+
+export interface TrainingOffer {
+  day: string;
+  status: TrainingStatus;
+  skill: { id: string; title: string } | null;
+  subject: string | null;
+  minutes: number;
+  exerciseId: string | null;
+  reason: string | null;
+  basedOn: string[];
+  place: TrainingPlace | null;
+  suggestedDay: string | null;
+  sessionId: string | null;
+  usedMinutes: number;
+}
+
+export interface TrainingView {
+  skill: { id: string; title: string };
+  reason: string;
+  minutes: number;
+  phases: { stepId: string; minutes: number; statement: string; question: string | null; worked: string[] }[];
+  exercise: Exercise;
+  explanation: string | null;
+  place: TrainingPlace;
 }
 
 export interface SessionEventIn {
@@ -465,6 +581,7 @@ export interface SessionEventIn {
   noteKind?: NoteKind;
   body?: string;
   sourceIds?: string[];
+  attempt?: AttemptIn;
 }
 
 export interface SessionEventsResult {
@@ -476,7 +593,7 @@ export interface SessionEventsResult {
 }
 
 export type SummaryAudience = "FAMILY" | "TUTOR";
-export type SummaryItemKind = "DONE" | "REMAINING" | "HELPS" | "TIME" | "QUESTION" | "PRIVATE_NOTE";
+export type SummaryItemKind = "DONE" | "REMAINING" | "HELPS" | "TIME" | "RESULT" | "QUESTION" | "PRIVATE_NOTE";
 
 export interface SummaryItem {
   id: string;

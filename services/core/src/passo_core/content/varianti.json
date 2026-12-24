@@ -1,0 +1,488 @@
+{
+ "families": [
+  {
+   "skill": "fis-ricavare-accelerazione",
+   "level": 1,
+   "unit": "m/s²",
+   "symbol": "a",
+   "search": [
+    "seconda legge",
+    "accelerazione",
+    "forza",
+    "massa"
+   ],
+   "helps": {
+    "REPHRASE": "Conosci quanto forte si spinge e quanta massa c'è da muovere. Cerchi di quanto cambia la velocità ogni secondo.",
+    "HINT": "Quale grandezza vuoi isolare?",
+    "FORMULA": "F = m × a, quindi a = F / m. Unità: N / kg = m/s².",
+    "EXAMPLE": "Esempio diverso: con F = 12 N e m = 4 kg si ottiene a = 12 N / 4 kg = 3 m/s²."
+   },
+   "exercises": [
+    {
+     "id": "fis-acc-02",
+     "title": "Slitta: trova l'accelerazione",
+     "statement": "Una slitta di 3 kg riceve una forza risultante di 18 N. Quanto vale l'accelerazione?",
+     "value": 6,
+     "mistakes": [
+      {
+       "kind": "WRONG_OPERATION",
+       "value": 54,
+       "text": "hai moltiplicato la forza per la massa"
+      },
+      {
+       "kind": "INVERTED",
+       "value": 0.1667,
+       "text": "hai diviso la massa per la forza"
+      }
+     ]
+    },
+    {
+     "id": "fis-acc-03",
+     "title": "Scatola: trova l'accelerazione",
+     "statement": "Su una scatola di 5 kg agisce una forza risultante di 35 N. Quanto vale l'accelerazione?",
+     "value": 7,
+     "mistakes": [
+      {
+       "kind": "WRONG_OPERATION",
+       "value": 175,
+       "text": "hai moltiplicato la forza per la massa"
+      },
+      {
+       "kind": "INVERTED",
+       "value": 0.1429,
+       "text": "hai diviso la massa per la forza"
+      }
+     ]
+    },
+    {
+     "id": "fis-acc-04",
+     "title": "Carrello: trova l'accelerazione",
+     "statement": "Un carrello di 9 kg è spinto da una forza risultante di 45 N. Quanto vale l'accelerazione?",
+     "value": 5,
+     "mistakes": [
+      {
+       "kind": "WRONG_OPERATION",
+       "value": 405,
+       "text": "hai moltiplicato la forza per la massa"
+      },
+      {
+       "kind": "INVERTED",
+       "value": 0.2,
+       "text": "hai diviso la massa per la forza"
+      }
+     ]
+    },
+    {
+     "id": "fis-acc-05",
+     "title": "Pallone: trova l'accelerazione",
+     "statement": "Un pallone medicinale di 3 kg riceve una forza risultante di 24 N. Quanto vale l'accelerazione?",
+     "value": 8,
+     "mistakes": [
+      {
+       "kind": "WRONG_OPERATION",
+       "value": 72,
+       "text": "hai moltiplicato la forza per la massa"
+      },
+      {
+       "kind": "INVERTED",
+       "value": 0.125,
+       "text": "hai diviso la massa per la forza"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "skill": "fis-ricavare-accelerazione",
+   "level": 2,
+   "unit": "m/s²",
+   "symbol": "a",
+   "search": [
+    "forza risultante",
+    "seconda legge",
+    "accelerazione"
+   ],
+   "helps": {
+    "REPHRASE": "Le due forze tirano da parti opposte. Prima trova che cosa resta, poi pensa alla massa.",
+    "HINT": "Quale forza resta quando due forze si contrastano?",
+    "FORMULA": "F risultante = F maggiore − F minore, poi a = F / m.",
+    "EXAMPLE": "Esempio diverso: con 17 N da una parte e 8 N dall'altra su 3 kg, la risultante è 17 N − 8 N = 9 N e a = 9 N / 3 kg = 3 m/s²."
+   },
+   "exercises": [
+    {
+     "id": "fis-acc-s1",
+     "title": "Sfida: due forze su un carrello",
+     "statement": "Su un carrello di 4 kg agiscono 24 N verso destra e 8 N verso sinistra. Quanto vale l'accelerazione?",
+     "value": 4,
+     "mistakes": [
+      {
+       "kind": "FORCES_ADDED",
+       "value": 8,
+       "text": "hai sommato due forze che si contrastano"
+      },
+      {
+       "kind": "ONE_FORCE",
+       "value": 6,
+       "text": "hai usato una forza sola"
+      }
+     ]
+    },
+    {
+     "id": "fis-acc-s2",
+     "title": "Sfida: spinta e attrito",
+     "statement": "Una cassa di 5 kg è spinta in avanti con 40 N. L'attrito la frena con 10 N. Quanto vale l'accelerazione?",
+     "value": 6,
+     "mistakes": [
+      {
+       "kind": "FORCES_ADDED",
+       "value": 10,
+       "text": "hai sommato due forze che si contrastano"
+      },
+      {
+       "kind": "ONE_FORCE",
+       "value": 8,
+       "text": "hai usato una forza sola"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "skill": "fis-ricavare-massa",
+   "level": 1,
+   "unit": "kg",
+   "symbol": "m",
+   "search": [
+    "seconda legge",
+    "massa",
+    "forza",
+    "accelerazione"
+   ],
+   "helps": {
+    "REPHRASE": "Conosci la forza e di quanto cambia la velocità ogni secondo. Cerchi quanta massa si sta muovendo.",
+    "HINT": "Quale grandezza vuoi isolare?",
+    "FORMULA": "F = m × a, quindi m = F / a. Unità: N : (m/s²) = kg.",
+    "EXAMPLE": "Esempio diverso: con F = 12 N e a = 4 m/s² si ottiene m = 12 N / 4 m/s² = 3 kg."
+   },
+   "exercises": [
+    {
+     "id": "fis-mas-02",
+     "title": "Slitta: trova la massa",
+     "statement": "Una forza risultante di 24 N dà a una slitta un'accelerazione di 3 m/s². Quanto vale la massa della slitta?",
+     "value": 8,
+     "mistakes": [
+      {
+       "kind": "WRONG_OPERATION",
+       "value": 72,
+       "text": "hai moltiplicato la forza per l'accelerazione"
+      },
+      {
+       "kind": "INVERTED",
+       "value": 0.125,
+       "text": "hai diviso l'accelerazione per la forza"
+      }
+     ]
+    },
+    {
+     "id": "fis-mas-03",
+     "title": "Scatola: trova la massa",
+     "statement": "Una scatola accelera di 7 m/s² sotto una forza risultante di 42 N. Quanto vale la massa della scatola?",
+     "value": 6,
+     "mistakes": [
+      {
+       "kind": "WRONG_OPERATION",
+       "value": 294,
+       "text": "hai moltiplicato la forza per l'accelerazione"
+      },
+      {
+       "kind": "INVERTED",
+       "value": 0.1667,
+       "text": "hai diviso l'accelerazione per la forza"
+      }
+     ]
+    },
+    {
+     "id": "fis-mas-04",
+     "title": "Carrello: trova la massa",
+     "statement": "Un carrello accelera di 4 m/s² con una forza risultante di 36 N. Quanto vale la massa del carrello?",
+     "value": 9,
+     "mistakes": [
+      {
+       "kind": "WRONG_OPERATION",
+       "value": 144,
+       "text": "hai moltiplicato la forza per l'accelerazione"
+      },
+      {
+       "kind": "INVERTED",
+       "value": 0.1111,
+       "text": "hai diviso l'accelerazione per la forza"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "skill": "fis-ricavare-massa",
+   "level": 2,
+   "unit": "kg",
+   "symbol": "m",
+   "search": [
+    "forza risultante",
+    "seconda legge",
+    "massa"
+   ],
+   "helps": {
+    "REPHRASE": "Le due forze tirano da parti opposte. Prima trova che cosa resta, poi pensa all'accelerazione.",
+    "HINT": "Quale forza resta quando due forze si contrastano?",
+    "FORMULA": "F risultante = F maggiore − F minore, poi m = F / a.",
+    "EXAMPLE": "Esempio diverso: con 17 N da una parte e 8 N dall'altra e a = 3 m/s², la risultante è 17 N − 8 N = 9 N e m = 9 N / 3 m/s² = 3 kg."
+   },
+   "exercises": [
+    {
+     "id": "fis-mas-s1",
+     "title": "Sfida: due forze, trova la massa",
+     "statement": "Su un corpo agiscono 30 N verso destra e 6 N verso sinistra. L'accelerazione è 4 m/s². Quanto vale la massa?",
+     "value": 6,
+     "mistakes": [
+      {
+       "kind": "FORCES_ADDED",
+       "value": 9,
+       "text": "hai sommato due forze che si contrastano"
+      },
+      {
+       "kind": "ONE_FORCE",
+       "value": 7.5,
+       "text": "hai usato una forza sola"
+      }
+     ]
+    },
+    {
+     "id": "fis-mas-s2",
+     "title": "Sfida: spinta e attrito, trova la massa",
+     "statement": "Una cassa è spinta con 50 N e l'attrito la frena con 10 N. Accelera di 5 m/s². Quanto vale la massa?",
+     "value": 8,
+     "mistakes": [
+      {
+       "kind": "FORCES_ADDED",
+       "value": 12,
+       "text": "hai sommato due forze che si contrastano"
+      },
+      {
+       "kind": "ONE_FORCE",
+       "value": 10,
+       "text": "hai usato una forza sola"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "skill": "fis-calcolare-forza",
+   "level": 1,
+   "unit": "N",
+   "symbol": "F",
+   "search": [
+    "seconda legge",
+    "forza",
+    "massa",
+    "accelerazione"
+   ],
+   "helps": {
+    "REPHRASE": "Conosci quanta massa si muove e di quanto cambia la velocità ogni secondo. Cerchi la forza che serve.",
+    "HINT": "Quale legge collega massa, accelerazione e forza?",
+    "FORMULA": "F = m × a. Unità: kg × m/s² = N.",
+    "EXAMPLE": "Esempio diverso: con m = 5 kg e a = 2 m/s² si ottiene F = 5 kg × 2 m/s² = 10 N."
+   },
+   "exercises": [
+    {
+     "id": "fis-for-02",
+     "title": "Slitta: trova la forza",
+     "statement": "Una slitta di 4 kg accelera di 5 m/s². Quanto vale la forza risultante?",
+     "value": 20,
+     "mistakes": [
+      {
+       "kind": "WRONG_OPERATION",
+       "value": 0.8,
+       "text": "hai diviso invece di moltiplicare"
+      },
+      {
+       "kind": "WRONG_OPERATION",
+       "value": 1.25,
+       "text": "hai diviso invece di moltiplicare"
+      }
+     ]
+    },
+    {
+     "id": "fis-for-03",
+     "title": "Scatola: trova la forza",
+     "statement": "Una scatola di 3 kg accelera di 6 m/s². Quanto vale la forza risultante?",
+     "value": 18,
+     "mistakes": [
+      {
+       "kind": "WRONG_OPERATION",
+       "value": 0.5,
+       "text": "hai diviso invece di moltiplicare"
+      },
+      {
+       "kind": "WRONG_OPERATION",
+       "value": 2.0,
+       "text": "hai diviso invece di moltiplicare"
+      }
+     ]
+    },
+    {
+     "id": "fis-for-04",
+     "title": "Carrello: trova la forza",
+     "statement": "Un carrello di 7 kg accelera di 2 m/s². Quanto vale la forza risultante?",
+     "value": 14,
+     "mistakes": [
+      {
+       "kind": "WRONG_OPERATION",
+       "value": 3.5,
+       "text": "hai diviso invece di moltiplicare"
+      },
+      {
+       "kind": "WRONG_OPERATION",
+       "value": 0.2857,
+       "text": "hai diviso invece di moltiplicare"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "skill": "fis-calcolare-forza",
+   "level": 2,
+   "unit": "N",
+   "symbol": "F",
+   "search": [
+    "forza risultante",
+    "attrito",
+    "seconda legge"
+   ],
+   "helps": {
+    "REPHRASE": "La spinta deve fare due cose: vincere l'attrito e far accelerare la cassa.",
+    "HINT": "La forza risultante è già tutta la spinta?",
+    "FORMULA": "F risultante = m × a. Spinta = F risultante + attrito.",
+    "EXAMPLE": "Esempio diverso: con m = 2 kg, a = 3 m/s² e attrito 5 N, la risultante è 2 × 3 = 6 N e la spinta è 6 N + 5 N = 11 N."
+   },
+   "exercises": [
+    {
+     "id": "fis-for-s1",
+     "title": "Sfida: quanto bisogna spingere",
+     "statement": "Una cassa di 3 kg accelera di 2 m/s² mentre l'attrito la frena con 4 N. Con quanta forza viene spinta?",
+     "value": 10,
+     "mistakes": [
+      {
+       "kind": "ONE_FORCE",
+       "value": 6,
+       "text": "hai usato una forza sola"
+      }
+     ]
+    },
+    {
+     "id": "fis-for-s2",
+     "title": "Sfida: spingere un carrello",
+     "statement": "Un carrello di 6 kg accelera di 2 m/s² mentre l'attrito lo frena con 5 N. Con quanta forza viene spinto?",
+     "value": 17,
+     "mistakes": [
+      {
+       "kind": "ONE_FORCE",
+       "value": 12,
+       "text": "hai usato una forza sola"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "skill": "fis-riconoscere-risultante",
+   "level": 1,
+   "unit": "N",
+   "symbol": "F",
+   "search": [
+    "forza risultante",
+    "somma di forze"
+   ],
+   "helps": {
+    "REPHRASE": "Due spinte sulla stessa linea ma in versi opposti. Quanta spinta resta?",
+    "HINT": "Le due forze si aiutano o si contrastano?",
+    "FORMULA": "Versi opposti: F risultante = F maggiore − F minore.",
+    "EXAMPLE": "Esempio diverso: 14 N verso destra e 4 N verso sinistra danno 14 N − 4 N = 10 N verso destra."
+   },
+   "exercises": [
+    {
+     "id": "fis-ris-01",
+     "title": "Che forza resta?",
+     "statement": "Su una cassa agiscono 15 N verso destra e 9 N verso sinistra. Quanto vale la forza risultante?",
+     "value": 6,
+     "mistakes": [
+      {
+       "kind": "FORCES_ADDED",
+       "value": 24,
+       "text": "hai sommato due forze che si contrastano"
+      }
+     ]
+    },
+    {
+     "id": "fis-ris-02",
+     "title": "Tiro alla fune",
+     "statement": "Una squadra tira la fune con 200 N, l'altra con 130 N in verso opposto. Quanto vale la forza risultante?",
+     "value": 70,
+     "mistakes": [
+      {
+       "kind": "FORCES_ADDED",
+       "value": 330,
+       "text": "hai sommato due forze che si contrastano"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "skill": "fis-controllare-unita",
+   "level": 1,
+   "unit": "m/s²",
+   "symbol": "a",
+   "search": [
+    "unità di misura",
+    "chilogrammi",
+    "grammi"
+   ],
+   "helps": {
+    "REPHRASE": "La massa è scritta in un'unità che non va d'accordo con i newton. Sistemala prima di calcolare.",
+    "HINT": "Con i newton, in quale unità deve stare la massa?",
+    "FORMULA": "1 kg = 1000 g. Poi a = F / m, con la massa in kg.",
+    "EXAMPLE": "Esempio diverso: 300 g = 0,3 kg. Con F = 3 N si ottiene a = 3 N / 0,3 kg = 10 m/s²."
+   },
+   "exercises": [
+    {
+     "id": "fis-uni-01",
+     "title": "Grammi e newton",
+     "statement": "Una forza risultante di 2 N agisce su un corpo di 500 g. Quanto vale l'accelerazione?",
+     "value": 4,
+     "mistakes": [
+      {
+       "kind": "UNIT_NOT_CONVERTED",
+       "value": 0.004,
+       "text": "hai lasciato la massa in grammi"
+      }
+     ]
+    },
+    {
+     "id": "fis-uni-02",
+     "title": "Una macchinina",
+     "statement": "Una macchinina di 200 g riceve una forza risultante di 1 N. Quanto vale l'accelerazione?",
+     "value": 5,
+     "mistakes": [
+      {
+       "kind": "UNIT_NOT_CONVERTED",
+       "value": 0.005,
+       "text": "hai lasciato la massa in grammi"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

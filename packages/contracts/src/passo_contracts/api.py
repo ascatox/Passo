@@ -698,18 +698,68 @@ class Exercise(ApiModel):
     steps: list[StudyStep]
     content_version: str
     reviewed: bool = Field(description="Rivisto da un tutor. Falso finché la revisione non c'è")
+    skill_id: str | None = Field(default=None, description="Abilità principale (CR-003). Nulla: nessuna associazione")
 
 
 class SkillStatus(StrEnum):
     """Solo fatti, nessuna stima (CR-003 I7): gli esiti arrivano con i tentativi (I8)."""
 
     TO_TRY = "TO_TRY"  # Da provare
+    ATTEMPTED = "ATTEMPTED"  # almeno un tentativo registrato (I8): il dettaglio è nello storico
     OPENED = "OPENED"  # l'esercizio collegato è già stato aperto; nessun giudizio su com'è andata
 
 
 class SkillRef(ApiModel):
     id: str
     title: str
+
+
+class NextAction(StrEnum):
+    """Azioni del motore di adattamento (CR-003 I9). Le sceglie il core con regole fisse, mai un modello."""
+
+    CLARIFY = "CLARIFY"  # regola 1: risposta da sistemare o dati contraddittori
+    INITIAL_CHECK = "INITIAL_CHECK"  # regola 2: due domande brevi, si possono saltare
+    FIRST_EXERCISE = "FIRST_EXERCISE"  # regola 2, prova iniziale saltata
+    CHANGE_EXPLANATION = "CHANGE_EXPLANATION"  # regola 3: stesso errore confermato in giorni diversi
+    ANOTHER_EXAMPLE = "ANOTHER_EXAMPLE"  # regola 4
+    HINTS_CLOSED = "HINTS_CLOSED"  # regola 5: variante con indizi chiusi ma disponibili
+    ASK_HOW = "ASK_HOW"  # regola 6
+    CHALLENGE = "CHALLENGE"  # regola 7: valutata a parte
+    CHANGE_CONTEXT = "CHANGE_CONTEXT"  # regola 7 al livello massimo
+    BACK_TO_LEVEL = "BACK_TO_LEVEL"  # dopo una sfida non riuscita: il livello raggiunto resta
+    ANOTHER_DAY = "ANOTHER_DAY"  # regola 8
+
+
+class SkillCheck(ApiModel):
+    question: int = Field(ge=1)
+    total: int
+    started: bool
+
+
+class SkillCheckPut(ApiModel):
+    active: bool = Field(description="true: inizia la prova iniziale; false: saltala o chiudila")
+
+
+class Prerequisite(ApiModel):
+    skill: SkillRef
+    exercise: ExerciseSummary
+
+
+class SkillDecision(ApiModel):
+    """Prossimo passo proposto. Si ricalcola a ogni lettura dai tentativi: rettificarne uno cambia la proposta."""
+
+    action: NextAction
+    rule: int = Field(ge=1, le=8, description="Riga della tabella delle regole (CR-003 §5)")
+    reason: str = Field(description="Motivo leggibile, in una frase o due")
+    proposed_on: date = Field(description="Giorno proposto: non è una scadenza")
+    level: int
+    exercise: ExerciseSummary | None
+    based_on: list[UUID] = Field(description="Tentativi che spiegano la proposta")
+    policy_version: str
+    session_id: UUID | None = Field(default=None, description="Prova su cui serve una risposta (regole 1 e 6)")
+    explanation: str | None = Field(default=None, description="Un altro modo di vederlo (regola 3)")
+    prerequisite: Prerequisite | None = None
+    check: SkillCheck | None = None
 
 
 class Skill(ApiModel):
@@ -723,6 +773,39 @@ class Skill(ApiModel):
                                                          "quindi non si può scegliere come obiettivo")
     reviewed: bool = Field(description="Rivisto da un tutor. Falso: contenuto sperimentale")
     status: SkillStatus
+    decision: SkillDecision | None = Field(default=None, description=(
+        "Nullo: abilità senza esercizio, oppure migrazione 0017 non ancora applicata"))
+
+
+class SkillCounts(ApiModel):
+    """Conteggi sul primo tentativo valutato di ogni prova. Nessuna percentuale: con pochi dati ingannerebbe."""
+
+    assessed: int
+    correct: int
+    partial: int
+    wrong: int
+    autonomy_known: int
+    correct_alone: int = Field(description="Corrette da solo, senza strumenti")
+    correct_with_tools: int = Field(description="Corrette con i soli strumenti consentiti")
+    autonomy_unknown: int
+    not_assessed: int = Field(description="Prove con risposta da sistemare")
+
+
+class SkillAttempt(ApiModel):
+    session_id: UUID
+    exercise_title: str
+    counted: bool = Field(description="È il primo tentativo valutato di una prova ordinaria: entra nei conteggi")
+    challenge: bool = Field(default=False, description="Sfida: valutata a parte, mai nei conteggi")
+    guided: bool = Field(default=False, description="Fatto insieme, durante un allenamento: mai nei conteggi")
+    attempt: AttemptView
+
+
+class SkillHistory(ApiModel):
+    profile_id: UUID
+    skill_id: str
+    counts: SkillCounts
+    attempts: list[SkillAttempt] = Field(description="Dal più recente, al massimo 50")
+    trainings: list[TrainingRecord] = Field(default_factory=list, description="Allenamenti scelti o rimandati (I10)")
 
 
 class LearningGoal(ApiModel):
@@ -767,6 +850,7 @@ class SessionEventType(StrEnum):
     NOTE_SAVED = "NOTE_SAVED"
     NOTE_DELETED = "NOTE_DELETED"
     FINISH = "FINISH"
+    ATTEMPT_SAVED = "ATTEMPT_SAVED"  # risposta e come ci si è arrivati (CR-003 I8), anche a sessione conclusa
 
 
 class PauseReason(StrEnum):
@@ -778,6 +862,98 @@ class PauseReason(StrEnum):
 class NoteKind(StrEnum):
     PRIVATE = "PRIVATE"
     QUESTION = "QUESTION"
+
+
+class Outcome(StrEnum):
+    CORRECT = "CORRECT"
+    PARTIAL = "PARTIAL"
+    WRONG = "WRONG"
+    NOT_ASSESSED = "NOT_ASSESSED"
+
+
+class AssessedBy(StrEnum):
+    RUBRIC = "RUBRIC"  # confronto con la soluzione curata: verificato
+    SELF = "SELF"  # lo dice lo studente (libro, senza soluzione attendibile): mai mescolato ai risultati verificati
+
+
+class AnswerIssue(StrEnum):
+    """Perché una risposta non si può valutare: è da sistemare, non è un errore."""
+
+    NUMBER_UNREADABLE = "NUMBER_UNREADABLE"
+    UNIT_MISSING = "UNIT_MISSING"
+    UNIT_UNKNOWN = "UNIT_UNKNOWN"
+    UNIT_INCOMPATIBLE = "UNIT_INCOMPATIBLE"  # unità di un'altra grandezza
+
+
+class ErrorKind(StrEnum):
+    """Errori riconoscibili dal risultato. È un'ipotesi: conta solo se lo studente la conferma."""
+
+    WRONG_OPERATION = "WRONG_OPERATION"
+    INVERTED = "INVERTED"
+    FORCES_ADDED = "FORCES_ADDED"
+    ONE_FORCE = "ONE_FORCE"
+    UNIT_NOT_CONVERTED = "UNIT_NOT_CONVERTED"
+    UNIT_MULTIPLE = "UNIT_MULTIPLE"
+
+
+class Autonomy(StrEnum):
+    ALONE = "ALONE"
+    ALLOWED_TOOLS = "ALLOWED_TOOLS"  # compatibile con l'autonomia
+    WITH_HINT = "WITH_HINT"
+    GUIDED = "GUIDED"  # passo passo
+    UNKNOWN = "UNKNOWN"
+
+
+class StudyTool(StrEnum):
+    FORMULARY = "FORMULARY"
+
+
+class OpenedHelp(ApiModel):
+    step_id: str
+    kind: HelpKind
+
+
+class AttemptIn(ApiModel):
+    """Stato completo del tentativo: un nuovo evento con lo stesso attemptId lo rettifica, non ne aggiunge un altro."""
+
+    attempt_id: UUID
+    answer: Annotated[str, Field(max_length=60)] | None = Field(
+        default=None, description="Come l'ha scritta lo studente. Solo per gli esercizi con una soluzione curata")
+    self_outcome: Literal[Outcome.CORRECT, Outcome.PARTIAL, Outcome.WRONG] | None = Field(
+        default=None, description="Autovalutazione, solo per il percorso sul libro")
+    autonomy: Autonomy | None = Field(default=None, description="Dichiarata dallo studente. Assente: sconosciuta")
+    tools: list[StudyTool] = Field(default_factory=list, max_length=5)
+    used_helps: list[OpenedHelp] = Field(default_factory=list, max_length=60, description=(
+        "Aiuti che lo studente dice di aver usato, tra quelli aperti. Aprire un aiuto non basta per finire qui"))
+    helped_by_person: bool = Field(default=False, description="Una persona ha aiutato sulla soluzione. Ricordare di "
+                                                              "iniziare è un'altra cosa e non si registra qui")
+    time_zone: Annotated[str, Field(max_length=60)] | None = Field(default=None, description="Fuso IANA")
+    step_id: Annotated[str, Field(max_length=40)] | None = Field(
+        default=None, description="Solo negli allenamenti: la fase a cui si riferisce la risposta")
+    error_confirmed: bool | None = Field(default=None, description="Lo studente conferma o esclude l'errore ipotizzato")
+
+
+class AttemptView(ApiModel):
+    id: UUID
+    ordinal: int = Field(description="Nella sessione, da 1. Per i conteggi vale il primo tentativo valutato")
+    at: datetime
+    time_zone: str
+    local_date: date
+    content_version: str
+    answer: str | None
+    outcome: Outcome
+    assessed_by: AssessedBy | None
+    issue: AnswerIssue | None
+    autonomy: Autonomy
+    error_kind: ErrorKind | None = Field(default=None, description="Errore ipotizzato dal risultato")
+    error_text: str | None = Field(default=None, description="Lo stesso, da chiedere allo studente")
+    error_confirmed: bool | None = None
+    to_clarify: bool = Field(description="Dati contraddittori («da solo» con un aiuto usato): autonomia sconosciuta")
+    tools: list[StudyTool]
+    used_helps: list[OpenedHelp]
+    helped_by_person: bool
+    revisions: int = Field(description="Quante volte la risposta è stata riscritta. Le versioni restano negli eventi")
+    step_id: str | None = Field(default=None, description="Allenamento: fase della risposta")
 
 
 class SessionEventIn(ApiModel):
@@ -793,10 +969,94 @@ class SessionEventIn(ApiModel):
     body: Annotated[str, Field(max_length=1000)] | None = None
     source_ids: list[UUID] | None = Field(default=None, max_length=3,
                                           description="Nota derivata da un indizio: fonti citate (B19)")
+    attempt: AttemptIn | None = None
 
 
 class SessionEventsIn(ApiModel):
     events: list[SessionEventIn] = Field(min_length=1, max_length=500)
+
+
+# --- Allenamento 3-8-4 (CR-003 I10) --------------------------------------------
+
+
+class TrainingStatus(StrEnum):
+    NONE = "NONE"  # niente da proporre oggi, o migrazione 0018 non ancora applicata
+    PROPOSED = "PROPOSED"
+    POSTPONED = "POSTPONED"  # «Più tardi»: non si ripropone da solo, ma si può ancora iniziare
+    NO_TIME = "NO_TIME"  # la giornata non ha spazio: si suggerisce un altro giorno
+    STARTED = "STARTED"
+    DONE = "DONE"
+
+
+class TrainingPlace(ApiModel):
+    """Dove sta l'allenamento. Con un blocco ne usa una parte, il resto è per il compito. Il piano non si scrive mai."""
+
+    start: time
+    end: time
+    plan_id: UUID | None = Field(default=None, description="Nullo: tempo libero nella disponibilità di oggi")
+    block_seq: int | None = None
+    block_label: str | None = None
+    left_minutes: int = Field(description="Minuti del blocco che restano al compito")
+
+
+class TrainingOffer(ApiModel):
+    day: date
+    status: TrainingStatus
+    skill: SkillRef | None = None
+    subject: str | None = None
+    minutes: int = 0
+    exercise_id: str | None = Field(default=None, description="Prova finale: identifica la proposta quando si inizia")
+    action: NextAction | None = None
+    rule: int | None = None
+    reason: str | None = None
+    based_on: list[UUID] = Field(default_factory=list)
+    policy_version: str | None = None
+    place: TrainingPlace | None = None
+    suggested_day: date | None = Field(default=None, description="NO_TIME: primo giorno con tempo libero")
+    session_id: UUID | None = None
+    used_minutes: int = Field(default=0, description="Tempo attivo dell'allenamento di oggi, senza le pause")
+
+
+class TrainingStart(ApiModel):
+    exercise_id: Annotated[str, Field(max_length=40)] = Field(description="Quello della proposta mostrata")
+    now: time | None = Field(default=None, description="Ora locale, per il tempo libero che resta")
+
+
+class TrainingPut(ApiModel):
+    status: Literal[TrainingStatus.POSTPONED]
+    now: time | None = None
+
+
+class TrainingRecord(ApiModel):
+    """Perché quel giorno è stato proposto quell'allenamento. Copia fissata alla scelta: le regole possono cambiare."""
+
+    day: date
+    status: TrainingStatus
+    reason: str
+    rule: int
+    policy_version: str
+    based_on: list[UUID]
+    minutes: int
+    exercise_title: str
+    session_id: UUID | None
+
+
+class TrainingPhase(ApiModel):
+    step_id: str
+    minutes: int = Field(description="Durata indicativa: si va avanti quando si vuole")
+    statement: str
+    question: str | None = Field(default=None, description="Domanda guida")
+    worked: list[str] = Field(default_factory=list, description="Esempio svolto. Fuori da ogni conteggio")
+
+
+class TrainingView(ApiModel):
+    skill: SkillRef
+    reason: str
+    minutes: int
+    phases: list[TrainingPhase]
+    exercise: Exercise = Field(description="Le tre fasi come passaggi, con gli aiuti: basta per lavorare senza rete")
+    explanation: str | None = Field(default=None, description="Un altro modo di vederlo (regola 3)")
+    place: TrainingPlace
 
 
 class SessionStart(ApiModel):
@@ -806,11 +1066,6 @@ class SessionStart(ApiModel):
     plan_id: UUID | None = Field(default=None, description="Piano attivo da cui parte la sessione (Inizia in Oggi)")
     block_seq: int | None = None
     local_time: time | None = Field(default=None, description="Ora locale di inizio, per il blocco del piano")
-
-
-class OpenedHelp(ApiModel):
-    step_id: str
-    kind: HelpKind
 
 
 class SessionNote(ApiModel):
@@ -835,6 +1090,7 @@ class SessionView(ApiModel):
     exercise_id: str
     book: Exercise | None = Field(default=None, description="Percorso sul libro (I4): passaggi dai dati confermati, "
                                                             "senza aiuti curati")
+    training: TrainingView | None = Field(default=None, description="Allenamento 3-8-4 (CR-003 I10)")
     plan_id: UUID | None
     block_seq: int | None
     block_label: str | None
@@ -846,12 +1102,15 @@ class SessionView(ApiModel):
     notes: list[SessionNote]
     active_minutes: int = Field(description="Tempo attivo, senza il tempo a schermo chiuso (RN02). Non mostrato "
                                             "durante lo studio")
+    active_seconds: int = Field(default=0, description="Lo stesso, per il timer facoltativo dell'allenamento")
     started_at: datetime
     last_event_at: datetime
     completed_at: datetime | None
     events: int
     source_ids: list[UUID] = Field(default_factory=list, description="Materiali scelti per la sessione (RF14)")
     ai_helps: list[AiHelpRef] = Field(default_factory=list)
+    attempts: list[AttemptView] | None = Field(default=None, description="null: il server non può ancora salvarli "
+                                                                        "(manca la 0016), il client non li chiede")
     revision: int = Field(default=0, description="Cresce quando il server toglie dati derivati da una fonte "
                                                  "eliminata: il client scarta la copia in cache")
 
@@ -861,6 +1120,8 @@ class SessionEventsResult(ApiModel):
     duplicates: int
     ignored: int = Field(description="Eventi registrati ma senza effetto (es. passaggio già fatto)")
     rejected: int = Field(default=0, description="Eventi scartati perché citano una fonte eliminata (B19)")
+    diverged: int = Field(default=0, description="Tentativi con un eventId già ricevuto ma contenuto diverso: resta il "
+                                                 "primo, il client rilegge la sessione e chiede allo studente")
     session: SessionView
 
 
@@ -874,12 +1135,13 @@ class SummaryItemKind(StrEnum):
     REMAINING = "REMAINING"
     HELPS = "HELPS"
     TIME = "TIME"
+    RESULT = "RESULT"
     QUESTION = "QUESTION"
     PRIVATE_NOTE = "PRIVATE_NOTE"
 
 
 class SummaryItem(ApiModel):
-    id: str = Field(description="done, remaining, helps, time oppure note:<id>")
+    id: str = Field(description="done, remaining, helps, time, result oppure note:<id>")
     kind: SummaryItemKind
     label: str
     text: str

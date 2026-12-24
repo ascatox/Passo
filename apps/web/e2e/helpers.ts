@@ -90,3 +90,18 @@ export async function token(request: APIRequestContext, actor = "profilo-a"): Pr
 }
 
 export const shotsDir = path.join(HERE, "..", "test-results", "screens");
+
+/** Sposta indietro di qualche giorno una prova sintetica: serve a provare regole che contano i giorni (CR-003 I9). */
+export function shiftStudy(sessionId: string, days: number): void {
+  const db = process.env.PASSO_E2E_DB_URL ?? "postgresql://postgres:postgres@localhost:54322/postgres";
+  execFileSync("uv", ["run", "--quiet", "python", "-c", `
+import sys, psycopg
+sid, days, dsn = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+with psycopg.connect(dsn) as c:
+    for t, cols, key in (("study_session", ("started_at", "last_event_at", "completed_at"), "id"),
+                         ("session_event", ("at",), "session_id"), ("attempt", ("at", "local_date"), "session_id")):
+        sets = ", ".join(f"{x} = {x} - make_interval(days => %(d)s)" for x in cols)
+        c.execute(f"UPDATE app.{t} SET {sets} WHERE {key} = %(s)s", {"d": days, "s": sid})
+    c.execute("UPDATE app.training_decision SET day = day - %s WHERE session_id = %s", (days, sid))
+`, sessionId, String(days), db], { cwd: ROOT, stdio: "pipe" });
+}

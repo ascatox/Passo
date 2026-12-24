@@ -15,7 +15,7 @@ from pathlib import Path
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from passo_contracts.api import HelpKind, NoteKind, PauseReason, SessionEventType, SessionState
+from passo_contracts.api import AttemptIn, Autonomy, HelpKind, NoteKind, PauseReason, SessionEventType, SessionState
 from passo_core.domain.study import Event, replay
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -155,3 +155,40 @@ def test_replay_properties(events: list[Event], rnd: random.Random) -> None:
     # Un aiuto visibile è sempre tra quelli aperti e sul passaggio corrente.
     if s.visible_help:
         assert s.visible_help in s.opened_helps and s.visible_help[0] == s.current_step
+
+
+# --- tentativi (CR-003 I8) -------------------------------------------------------------------------------------------
+
+A1, A2 = "00000000-0000-4000-8000-0000000000a1", "00000000-0000-4000-8000-0000000000a2"
+HINT = {"stepId": "dati", "kind": "HINT"}
+
+
+def tried(k: int, when: str, attempt_id: str = A1, **kw) -> Event:
+    return Event(event_id=f"t{k}", seq=k, type=T.ATTEMPT_SAVED, at=at(when), content_version="v1",
+                 attempt=AttemptIn.model_validate({"attemptId": attempt_id, "answer": "4 m/s²", **kw}))
+
+
+def test_al05_attempt_is_counted_once_whatever_the_order_and_the_repeats() -> None:
+    events = [ev(0, "FINISH", "15:10:00"), tried(1, "15:11:00"), tried(2, "15:12:00", answer="5 m/s²"),
+              tried(3, "15:13:00", A2)]
+    s = replay(STEPS, START, events)
+    assert [(str(a.data.attempt_id), a.data.answer, a.revisions) for a in s.attempts] == [
+        (A1, "5 m/s²", 1), (A2, "4 m/s²", 0)]
+    assert s.attempts[0].at == at("15:11:00")  # la rettifica non sposta la prova
+    assert replay(STEPS, START, [*reversed(events), *events]) == s
+    assert s.state is SessionState.COMPLETED and s.ignored == 0
+
+
+def test_al04_only_what_the_student_declares_counts() -> None:
+    opened = [ev(0, "HELP_OPENED", "15:01:00", **HINT), ev(1, "HELP_CLOSED", "15:02:00")]
+
+    def last(**kw):
+        a = replay(STEPS, START, [*opened, tried(2, "15:05:00", **kw)]).attempts[0]
+        return a.autonomy, a.to_clarify, len(a.used_helps)
+
+    assert last() == (Autonomy.UNKNOWN, False, 0)  # aprire e chiudere un indizio non assegna una categoria
+    assert last(autonomy="ALONE") == (Autonomy.ALONE, False, 0)
+    assert last(autonomy="WITH_HINT", usedHelps=[HINT]) == (Autonomy.WITH_HINT, False, 1)
+    assert last(autonomy="ALONE", usedHelps=[HINT]) == (Autonomy.UNKNOWN, True, 1)  # contraddizione: da chiarire
+    assert last(autonomy="ALLOWED_TOOLS", helpedByPerson=True) == (Autonomy.UNKNOWN, True, 0)
+    assert last(autonomy="WITH_HINT", usedHelps=[{"stepId": "formula", "kind": "EXAMPLE"}])[2] == 0  # mai aperto

@@ -2,18 +2,22 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError } from "../api/client";
 import type {
   Exercise, ExerciseSummary, HelpKind, HelpResponse, MissingItem, NoteKind, PageLink, SessionEventIn, SessionView,
-  SourceView, SummaryAudience, SummaryItem, SummaryView,
+  SourceView, SummaryAudience, SummaryItem, SummaryView, TrainingView,
 } from "../api/types";
 import { newKey } from "../lib/ids";
 import { nowHHMM } from "../lib/plan";
 import { offlineStore } from "../lib/offline";
 import { HELP_LABEL, HELP_ORDER, fold, type LocalSession } from "../lib/study";
+import { FINAL, ofPhase, TOGETHER } from "../lib/training";
 import { flush, newer, record, sessionKey } from "../lib/studySync";
 import { usePinOpen } from "../lib/pinLock";
 import { Announcer } from "./Announcer";
+import { AttemptCard } from "./AttemptCard";
 import { FormularyPanel } from "./FormularyPanel";
 import { LearningPanel } from "./LearningPanel";
+import { leadsToNext } from "./NextStep";
 import { PinGate } from "./PinGate";
+import { PhaseBody, TrainingEnd, TrainingTimer } from "./TrainingSession";
 import { pagesLabel, PageViewer } from "./SourcesScreen";
 
 const HEARTBEAT_MS = 30_000;
@@ -110,7 +114,8 @@ export function StudyScreen({ userId, profileId, hasPin = false, start, onStartU
     await store.set(sessionKey(userId), s);
     // I4: il percorso sul libro arriva con la sessione e si salva come un esercizio, così si riapre anche offline.
     if (s.book) await store.set(exKey(s.exerciseId), s.book);
-    setExercise((await store.get<Exercise>(exKey(s.exerciseId))) ?? null);
+    // I10: l'allenamento porta con sé i suoi testi e non occupa il posto dell'esercizio del catalogo.
+    setExercise(s.training?.exercise ?? (await store.get<Exercise>(exKey(s.exerciseId))) ?? null);
     await refreshPending(s.id);
   }, [store, userId, refreshPending]);
 
@@ -144,7 +149,7 @@ export function StudyScreen({ userId, profileId, hasPin = false, start, onStartU
       const cached = await store.get<SessionView>(sessionKey(userId));
       if (cached) {
         await adopt(cached);
-        const ex = await store.get<Exercise>(exKey(cached.exerciseId));
+        const ex = cached.training?.exercise ?? await store.get<Exercise>(exKey(cached.exerciseId));
         const queued = (await store.queued(userId, cached.id)).map((q) => q.event);
         const now = ex ? fold(ex.steps.map((s) => s.id), cached, queued) : null;
         if (now?.state === "ACTIVE") {
@@ -380,10 +385,17 @@ export function StudyScreen({ userId, profileId, hasPin = false, start, onStartU
               }}>Preferisci un esercizio guidato di Passo?</button>
             )}
           </header>
-          <details className="statement" open={local.state !== "COMPLETED"}>
-            <summary>Consegna</summary>
-            <p data-testid="statement">{exercise.statement}</p>
-          </details>
+          {!session.training && (
+            <details className="statement" open={local.state !== "COMPLETED"}>
+              <summary>Consegna</summary>
+              <p data-testid="statement">{exercise.statement}</p>
+            </details>
+          )}
+          {session.training && local.state === "ACTIVE" && (
+            <TrainingTimer key={session.id} local={local} minutes={session.training.minutes}
+              onClose={() => void act({ type: "FINISH" }, "Allenamento chiuso.", "summary-title")}
+              onPause={() => void act({ type: "PAUSE", reason: "USER" }, "In pausa.", "resume")} />
+          )}
 
           {local.state !== "COMPLETED" && (
             <SessionSources session={session} ready={ready} offline={offline} onChoose={(ids) => void chooseSources(ids)}
@@ -392,7 +404,7 @@ export function StudyScreen({ userId, profileId, hasPin = false, start, onStartU
 
           {local.state === "ACTIVE" && (
             <ActiveStep exercise={exercise} local={local} chooser={chooser} setChooser={setChooser} act={act} ai={ai}
-              pin={{ profileId, hasPin }} onBook={!!session.book} />
+              pin={{ profileId, hasPin }} onBook={!!session.book} training={session.training ?? undefined} offline={offline} />
           )}
 
           {local.state === "PAUSED" && (
@@ -400,7 +412,7 @@ export function StudyScreen({ userId, profileId, hasPin = false, start, onStartU
               <h3 id="paused-title" tabIndex={-1}>In pausa</h3>
               <p>Prenditi il tempo che ti serve: la pausa non conta come studio e non toglie nulla.</p>
               {local.currentStepId && (
-                <p data-testid="resume-point">Riprenderai da: passaggio {local.stepsDone.length + 1} di {steps.length} ·{" "}
+                <p data-testid="resume-point">Riprenderai da: {session.training ? "fase" : "passaggio"} {local.stepsDone.length + 1} di {steps.length} ·{" "}
                   {exercise.steps.find((s) => s.id === local.currentStepId)?.title}
                   {local.visibleHelp && <>, con l'aiuto «{HELP_LABEL[local.visibleHelp.kind]}» aperto</>}.</p>
               )}
@@ -410,8 +422,8 @@ export function StudyScreen({ userId, profileId, hasPin = false, start, onStartU
                   Riprendi
                 </button>
                 <button type="button" className="secondary"
-                  onClick={() => void act({ type: "FINISH" }, "Esercizio concluso.", "summary-title")}>
-                  Ho finito l'esercizio
+                  onClick={() => void act({ type: "FINISH" }, session.training ? "Allenamento chiuso." : "Esercizio concluso.", "summary-title")}>
+                  {session.training ? "Chiudi per oggi" : "Ho finito l'esercizio"}
                 </button>
               </div>
             </section>
@@ -430,7 +442,11 @@ export function StudyScreen({ userId, profileId, hasPin = false, start, onStartU
 
           {local.state === "COMPLETED" && (
             <Summary session={session} pendingCount={pendingCount} offline={offline} local={local} exercise={exercise}
-              onAnother={() => void another()} onToday={session.planId ? onToday : undefined} act={act}
+              onAnother={() => void another()} onToday={session.planId || session.training ? onToday : undefined} act={act}
+              onNext={() => {
+                setLearning(true);
+                focusNext.current = "learning-title";
+              }}
               pin={{ profileId, hasPin }} />
           )}
         </>
@@ -474,7 +490,12 @@ function SessionSources({ session, ready, offline, onChoose, onSources }: {
   );
 }
 
-function ActiveStep({ exercise, local, chooser, setChooser, act, ai, pin, onBook = false }: {
+/** Etichette dell'allenamento: il pulsante dice cosa viene dopo. */
+const PHASE_NEXT = ["Facciamolo insieme", "Adesso prova tu", "Ho finito"];
+
+function ActiveStep({ exercise, local, chooser, setChooser, act, ai, pin, onBook = false, training, offline }: {
+  training?: TrainingView; // I10: tre fasi, con la risposta dentro la fase
+  offline: boolean;
   pin: { profileId: string; hasPin: boolean };
   onBook?: boolean; // I4: percorso sul libro, niente aiuti curati né indizi dal catalogo
   exercise: Exercise;
@@ -504,19 +525,26 @@ function ActiveStep({ exercise, local, chooser, setChooser, act, ai, pin, onBook
           <li key={st.id} className={i < index ? "done" : i === index ? "current" : undefined}>{st.title}</li>
         ))}
       </ol>
-      <p className="hint step-count">Passaggio {index + 1} di {exercise.steps.length}</p>
+      <p className="hint step-count">{training ? "Fase" : "Passaggio"} {index + 1} di {exercise.steps.length}
+        {training && <> · circa {training.phases[index]?.minutes} minuti</>}</p>
       <h3 id="step-title" tabIndex={-1}>{step.title}</h3>
       <p className="step-prompt">{step.prompt}</p>
+      {training && <PhaseBody training={training} stepId={step.id} />}
+      {training && step.id !== exercise.steps[0].id && (
+        <AttemptCard key={step.id} local={ofPhase(local, step.id)} stepId={step.id} guided={step.id === TOGETHER}
+          onBook={false} offline={offline} act={act} />
+      )}
       <div className="actions">
         <button type="button" className="primary" onClick={() => {
           setChooser(false);
           const last = index === exercise.steps.length - 1;
           void act({ type: "STEP_DONE", stepId: step.id },
-            last ? "Ultimo passaggio fatto. Esercizio concluso." : `Passaggio ${index + 2}.`,
+            last ? "Ultimo passaggio fatto. Esercizio concluso." : training ? exercise.steps[index + 1].title
+              : `Passaggio ${index + 2}.`,
             last ? "summary-title" : "step-title");
-        }}>{onBook ? "Fatto" : "Ho finito questo passaggio"}</button>
+        }}>{training ? PHASE_NEXT[index] : onBook ? "Fatto" : "Ho finito questo passaggio"}</button>
         <button type="button" className="secondary" aria-expanded={chooser} aria-controls="help-chooser"
-          onClick={() => setChooser(!chooser)}>{onBook ? "Mi serve aiuto" : "Mi sono bloccato"}</button>
+          onClick={() => setChooser(!chooser)}>{training ? "Mi serve un aiuto" : onBook ? "Mi serve aiuto" : "Mi sono bloccato"}</button>
         <button type="button" className="secondary" onClick={() => {
           setChooser(false);
           void act({ type: "PAUSE", reason: "USER" }, "In pausa.", "resume");
@@ -532,14 +560,14 @@ function ActiveStep({ exercise, local, chooser, setChooser, act, ai, pin, onBook
                 {HELP_LABEL[k]}{seen(k) && <span className="hint"> (già visto)</span>}
               </button>
             ))}
-            {!onBook && (
+            {!onBook && !training && (
               <button type="button" className="secondary small" disabled={ai.busy || ai.offline}
                 onClick={() => void ai.ask(step.id)}>
                 {HELP_LABEL.AI_HINT}{ai.offline && <span className="hint"> (serve la rete)</span>}
               </button>
             )}
           </div>
-          {!onBook && <p className="hint">«{HELP_LABEL.AI_HINT}» cerca nelle pagine che hai scelto e cita da dove prende
+          {!onBook && !training && <p className="hint">«{HELP_LABEL.AI_HINT}» cerca nelle pagine che hai scelto e cita da dove prende
             l'indizio. Se non trova nulla te lo dice, senza inventare.</p>}
         </div>
       )}
@@ -579,8 +607,8 @@ function ActiveStep({ exercise, local, chooser, setChooser, act, ai, pin, onBook
 
       <div className="actions end">
         <button type="button" className="link-button"
-          onClick={() => void act({ type: "FINISH" }, "Esercizio concluso.", "summary-title")}>
-          Ho finito l'esercizio
+          onClick={() => void act({ type: "FINISH" }, training ? "Allenamento chiuso." : "Esercizio concluso.", "summary-title")}>
+          {training ? "Chiudi per oggi" : "Ho finito l'esercizio"}
         </button>
       </div>
     </section>
@@ -734,7 +762,7 @@ const AUDIENCE: Record<SummaryAudience, string> = { FAMILY: "Famiglia", TUTOR: "
 /** Riepilogo selettivo (B17, RF10): lo studente sceglie le voci; anteprima sul dispositivo, nessun invio. */
 const PRIVATE_KINDS = new Set(["PRIVATE_NOTE", "QUESTION"]);
 
-function Summary({ session, local, exercise, pendingCount, offline, onAnother, onToday, act, pin }: {
+function Summary({ session, local, exercise, pendingCount, offline, onAnother, onToday, onNext, act, pin }: {
   pin: { profileId: string; hasPin: boolean };
   session: SessionView;
   local: LocalSession;
@@ -743,6 +771,7 @@ function Summary({ session, local, exercise, pendingCount, offline, onAnother, o
   offline: boolean;
   onAnother: () => void;
   onToday?: () => void;
+  onNext: () => void;
   act: Act;
 }) {
   const [audience, setAudience] = useState<SummaryAudience>("FAMILY");
@@ -799,14 +828,25 @@ function Summary({ session, local, exercise, pendingCount, offline, onAnother, o
   }
 
   const doneSteps = local.stepsDone.length;
+  const training = session.training;
+  const [sharing, setSharing] = useState(false); // I10: il riepilogo per altri solo se lo si chiede
+  const full = !training || sharing;
+  const final = training ? ofPhase(local, FINAL) : local;
   return (
     <section className="card summary" aria-labelledby="summary-title" data-testid="summary">
-      <h3 id="summary-title" tabIndex={-1}>Riepilogo</h3>
-      <p>Hai segnato {doneSteps === 1 ? "1 passaggio" : `${doneSteps} passaggi`} su {exercise.steps.length}. Scegli tu cosa
-        mostrare: niente viene inviato.</p>
-      {!ready && <p className="hint">{offline ? "Il riepilogo si prepara quando torna la rete."
+      <h3 id="summary-title" tabIndex={-1}>{training ? "Per oggi basta così" : "Riepilogo"}</h3>
+      {training && <TrainingEnd profileId={pin.profileId} training={training} local={local} saved={ready}
+        activeSeconds={local.activeSeconds ?? 0} version={session.events} />}
+      {full && <p>Hai segnato {doneSteps === 1 ? "1 passaggio" : `${doneSteps} passaggi`} su {exercise.steps.length}. Scegli tu cosa
+        mostrare: niente viene inviato.</p>}
+      {/* Senza la migrazione 0016 il server rifiuterebbe il tentativo e la coda resterebbe ferma: non si chiede. */}
+      {session.attempts && (!training || !!final.attempts?.length) && (
+        <AttemptCard key={session.id} local={final} stepId={training ? FINAL : undefined} onBook={!!session.book}
+          offline={offline} act={act} />
+      )}
+      {full && !ready && <p className="hint">{offline ? "Il riepilogo si prepara quando torna la rete."
         : "Sto salvando le ultime modifiche…"}</p>}
-      {!local.notes.some((n) => n.kind === "QUESTION") && (
+      {full && !local.notes.some((n) => n.kind === "QUESTION") && (
         <div className="field">
           <label htmlFor="final-question">Una domanda per il tutor (facoltativa)</label>
           <textarea id="final-question" rows={2} maxLength={1000} value={question}
@@ -816,8 +856,8 @@ function Summary({ session, local, exercise, pendingCount, offline, onAnother, o
           }, "Domanda salvata.")}>Aggiungi la domanda</button>
         </div>
       )}
-      {error && <p className="notice" role="alert">{error}</p>}
-      {items && ready && (
+      {full && error && <p className="notice" role="alert">{error}</p>}
+      {full && items && ready && (
         <>
           <fieldset className="audience">
             <legend>Per chi è l'anteprima</legend>
@@ -870,10 +910,16 @@ function Summary({ session, local, exercise, pendingCount, offline, onAnother, o
         </section>
       )}
       <div className="actions">
+        {training && onToday && <button type="button" className="primary" onClick={onToday}>Torna a Oggi</button>}
+        {training && !sharing && <button type="button" className="secondary" onClick={() => setSharing(true)}>
+          Prepara un riepilogo</button>}
+        {!training && ready && leadsToNext(exercise, session) && (
+          <button type="button" className="secondary" onClick={onNext}>Vedi il prossimo passo</button>
+        )}
         <button type="button" className="secondary" onClick={onAnother}>Prova un altro esercizio</button>
-        {onToday && <button type="button" className="secondary" onClick={onToday}>Torna a Oggi</button>}
+        {!training && onToday && <button type="button" className="secondary" onClick={onToday}>Torna a Oggi</button>}
       </div>
-      <p className="hint">Al prossimo esercizio prova prima da solo: tutti gli aiuti restano disponibili.</p>
+      {!training && <p className="hint">Al prossimo esercizio prova prima da solo: tutti gli aiuti restano disponibili.</p>}
     </section>
   );
 }

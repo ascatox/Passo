@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../api/client";
 import type {
   Agenda, AvailabilityView, PlanBlock, PlanCandidate, PlanDay, PlanItemInput, PlanPreview, PlanView, SessionView,
+  TrainingOffer,
 } from "../api/types";
 import { newKey } from "../lib/ids";
 import { dueSentence, KIND_LABEL, longDate, prepSentence } from "../lib/italian";
@@ -15,6 +16,7 @@ import {
 } from "../lib/planDraft";
 import { Announcer } from "./Announcer";
 import type { StartContext } from "./StudyScreen";
+import { TrainingCard } from "./TrainingCard";
 
 const DAY_KEY = "passo.today.day";
 const LATER_KEY = "passo.today.later"; // I5: piani per cui lo studente ha scelto «Decido più tardi»
@@ -87,6 +89,7 @@ function Residual({ plan }: { plan: PlanView }) {
   );
 }
 
+const sessionName = (s: SessionView) => s.training?.skill.title ?? s.blockLabel ?? "Un esercizio";
 const list = (xs: string[]) => [...new Set(xs)].join(", ");
 
 /** In cima a Oggi: una sola cosa da fare adesso (RF06) e quanto della giornata è già fatto. */
@@ -128,9 +131,10 @@ function TodayOverview({ plan, studyBlock, resume, otherSession, busy, when, lat
   } else if (otherSession) {
     card = (
       <section className="now-card" aria-labelledby="now-title" data-testid="other-session">
-        <p className="now-kicker" id="now-title">Hai un'attività aperta</p>
-        <h2 className="now-subject">{otherSession.blockLabel ?? "Un esercizio"}</h2>
-        <p className="now-when">È di un altro piano: riprendila da dove eri rimasto.</p>
+        <p className="now-kicker" id="now-title">{otherSession.training ? "Stavi facendo un allenamento" : "Hai un'attività aperta"}</p>
+        <h2 className="now-subject">{sessionName(otherSession)}</h2>
+        <p className="now-when">{otherSession.training ? "Riprendilo da dove eri, oppure chiudilo da lì. I compiti sono nel piano qui sotto."
+          : "È di un altro piano: riprendila da dove eri rimasto."}</p>
         <button type="button" className="now-start" disabled={busy} onClick={onResumeOther}>Riprendi</button>
       </section>
     );
@@ -204,7 +208,7 @@ function StartCard({ data, drafts, openSession, busy, onAdd, onAgenda, onResume 
     return (
       <section className="now-card" aria-labelledby="start-title" data-testid="today-state" data-state="session">
         <p className="now-kicker">Stavi facendo</p>
-        <h2 className="now-subject" id="start-title">{openSession.blockLabel ?? "Un esercizio"}</h2>
+        <h2 className="now-subject" id="start-title">{sessionName(openSession)}</h2>
         <button type="button" className="now-start" disabled={busy} onClick={onResume}>Riprendi</button>
       </section>
     );
@@ -329,6 +333,7 @@ export function TodayScreen({ userId, profileId, alias, onStudy, onAdd, onAgenda
   const [replanAt, setReplanAt] = useState(() => nowHHMM());
   const [openSession, setOpenSession] = useState<SessionView | null>(null);
   const [drafts, setDrafts] = useState(0);
+  const [training, setTraining] = useState<TrainingOffer | null>(null); // CR-003 I10
   const [later, setLater] = useState<string[]>(() => {
     try { return JSON.parse(sessionStorage.getItem(LATER_KEY) ?? "[]") as string[]; } catch { return []; }
   });
@@ -351,15 +356,19 @@ export function TodayScreen({ userId, profileId, alias, onStudy, onAdd, onAgenda
   const load = useCallback(async () => {
     try {
       // In parallelo: una richiesta in più in fila lascerebbe i pulsanti disattivati più a lungo dopo ogni azione.
-      const [d, open, agenda] = await Promise.all([
+      const [d, open, agenda, offer] = await Promise.all([
         api<PlanDay>(`/v1/profiles/${profileId}/plans/${day}`),
         api<SessionView[]>(`/v1/profiles/${profileId}/sessions?open=true`).catch(() => [] as SessionView[]),
         api<Agenda>("/v1/agenda").catch(() => null),
+        // Facoltativo: se manca o non risponde, Oggi resta quello di sempre.
+        day === todayIso() ? api<TrainingOffer>(`/v1/profiles/${profileId}/training/${day}?now=${nowHHMM()}`).catch(() => null)
+          : null,
       ]);
       if (d.day !== currentDay.current) return; // risposta di un giorno già cambiato: arriva tardi, si ignora
       setData(d);
       setFailed(false);
       setOpenSession(open[0] ?? null);
+      setTraining(offer);
       if (agenda) setDrafts(agenda.toClarify.length + agenda.toConfirm.length);
       const known = new Map<string, PlanItemInput>(
         [...(d.active?.items ?? []), ...(d.proposal?.items ?? [])].map((i) => [i.commitmentId, i]));
@@ -677,6 +686,11 @@ export function TodayScreen({ userId, profileId, alias, onStudy, onAdd, onAgenda
         }}
         onStart={(b) => onStudy(resumeHere ? null : { planId: active.id, blockSeq: b.seq, label: b.label ?? "Attività",
           localTime: nowHHMM() })} />}
+
+      {data && isToday && !proposal && !openSession && training && (
+        <TrainingCard profileId={profileId} offer={training} onOffer={setTraining} onAnnounce={setAnnounce}
+          onStarted={() => onStudy(null)} />
+      )}
 
       {data && (
         <section aria-labelledby="avail-title">

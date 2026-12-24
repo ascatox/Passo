@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../api/client";
 import type { ExerciseSummary, LearningView, Skill } from "../api/types";
+import { NextStep } from "./NextStep";
+import { SkillHistoryPanel } from "./SkillHistoryPanel";
 
-const STATUS: Record<Skill["status"], string> = { TO_TRY: "Da provare", OPENED: "Esercizio già aperto" };
+const STATUS: Record<Skill["status"], string> = { TO_TRY: "Da provare", OPENED: "Esercizio già aperto",
+  ATTEMPTED: "Già provato" };
 
 /**
  * «Cosa sto imparando» (CR-003 I7): competenze con l'esercizio che le allena e un obiettivo scelto dallo studente.
@@ -104,14 +107,19 @@ export function LearningPanel({ profileId, open, ready, current, onOpen, onAnnou
       )}
       <ul className="exercise-list">
         {withExercise.map((s) => (
-          <SkillCard key={s.id} skill={s} chosen={s.id === goal?.id} saving={saving} ready={ready} current={current}
+          <SkillCard key={s.id} profileId={profileId} skill={s} chosen={s.id === goal?.id} saving={saving} ready={ready} current={current}
+            onChanged={() => void load()} onView={(v) => {
+              request.current++;
+              setData(v);
+              focusNext.current = `next-${s.id}`;
+            }}
             onChoose={() => void save(s)} onClear={() => void save(null)} onStart={onStart} onBack={close} />
         ))}
       </ul>
       {without.length > 0 && (
         <section aria-labelledby="learning-before">
           <h3 id="learning-before">Utili da sapere prima</h3>
-          <p className="hint">Per queste non c&apos;è ancora un esercizio.</p>
+          <p className="hint">Non sono obiettivi: le incontri come domande brevi, quando servono.</p>
           <ul>{without.map((s) => <li key={s.id}><strong>{s.title}.</strong> {s.description}</li>)}</ul>
         </section>
       )}
@@ -119,7 +127,9 @@ export function LearningPanel({ profileId, open, ready, current, onOpen, onAnnou
   );
 }
 
-function SkillCard({ skill, chosen, saving, ready, current, onChoose, onClear, onStart, onBack }: {
+function SkillCard({ profileId, skill, chosen, saving, ready, current, onChoose, onClear, onStart, onBack,
+  onChanged, onView }: {
+  profileId: string;
   skill: Skill;
   chosen: boolean;
   saving: boolean;
@@ -129,7 +139,11 @@ function SkillCard({ skill, chosen, saving, ready, current, onChoose, onClear, o
   onClear: () => void;
   onStart: (exercise: ExerciseSummary) => void;
   onBack: () => void;
+  onChanged: () => void;
+  onView: (v: LearningView) => void;
 }) {
+  // Il prossimo passo prende il posto di «Inizia» per l'obiettivo e per ciò che è già stato provato.
+  const next = !!skill.decision && (chosen || skill.status === "ATTEMPTED");
   const ex = skill.exercise!;
   return (
     <li className={`card exercise skill${chosen ? " chosen" : ""}`} data-testid={`card-${skill.id}`}>
@@ -144,6 +158,9 @@ function SkillCard({ skill, chosen, saving, ready, current, onChoose, onClear, o
       {skill.prerequisites.length > 0 && (
         <p className="hint">Utile sapere prima: {skill.prerequisites.map((p) => p.title.toLowerCase()).join(", ")}.</p>
       )}
+      {next && <NextStep key={skill.decision!.sessionId ?? ""} profileId={profileId} skill={skill} blocked={!ready || !!current} onStart={onStart} onChanged={onChanged}
+        onView={onView} />}
+      {skill.status === "ATTEMPTED" && <SkillHistoryPanel profileId={profileId} skill={skill} onChanged={onChanged} />}
       {!chosen ? (
         <button type="button" className="secondary" disabled={saving} onClick={onChoose}
           aria-label={`Scegli come obiettivo: ${skill.title}`}>Scegli come obiettivo</button>
@@ -158,7 +175,7 @@ function SkillCard({ skill, chosen, saving, ready, current, onChoose, onClear, o
                 {current.exerciseId === ex.id ? "Torna all'esercizio" : "Torna al lavoro aperto"}
               </button>
             </>
-          ) : (
+          ) : !next && (
             <button type="button" className="primary" disabled={!ready} onClick={() => onStart(ex)}
               aria-label={`Inizia: ${ex.title}`}>Inizia</button>
           )}

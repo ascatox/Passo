@@ -14,7 +14,11 @@ iterazione aggiunge qui prove, limiti e la prossima.
 | I5 · Se salto un compito so come recuperarlo | consegnata (21/12) | sezione I5 qui sotto |
 | I6 · Acquisizione da fonti diverse (CR-001, seconda consegna) | consegnata (21/12) | sezione I6 qui sotto |
 | I7 · Profilo e competenze (CR-003, prima consegna) | consegnata (23/12) | sezione I7 qui sotto e [Rapporto_CR-003_I7.md](Rapporto_CR-003_I7.md) |
-| I8–I15 · Tutor adattivo (CR-003) | da fare, una per volta | — |
+| I8 · Tentativi, aiuti e strumenti (CR-003) | consegnata (23/12) | sezione I8 qui sotto e [Rapporto_CR-003_I8.md](Rapporto_CR-003_I8.md) |
+| I9 · Regole e prova iniziale (CR-003) | consegnata (23/12) | sezione I9 qui sotto e [Rapporto_CR-003_I9.md](Rapporto_CR-003_I9.md) |
+| I10 · Allenamento 3–8–4 in Oggi (CR-003) | consegnata (23/12) | sezione I10 qui sotto e [Rapporto_CR-003_I10.md](Rapporto_CR-003_I10.md) |
+| Prova con uno studente (CR-003) | da fare, prima di I11 | — |
+| I11–I15 · Tutor adattivo (CR-003) | da fare, solo se la prova lo giustifica | — |
 
 ## CR-001 · prima consegna (21/12/2026)
 
@@ -419,4 +423,73 @@ scelta che restasse salvata.
 
 **Limiti.** Safari su iPad e lettore di schermo non eseguiti. Contenuti non rivisti da un tutor.
 
-Prossima iterazione: **I8** (tentativi, aiuti e strumenti).
+## I8 · Tentativi, aiuti e strumenti (23/12/2026)
+
+Dettagli, regole, demo e ripristino nel [rapporto](Rapporto_CR-003_I8.md).
+
+**Problema.** Passo sapeva che un esercizio era stato aperto, non se il risultato tornava né con quale aiuto.
+
+**Cosa cambia.**
+- A fine esercizio, facoltativi: il risultato con l'unità, controllato senza AI e senza mostrare la soluzione, e «Come ci
+  sei arrivato?», che si può saltare.
+- Un'unità mancante o di un'altra grandezza chiede una correzione, non è un errore.
+- «Le mie prove» in «Cosa sto imparando»: tentativi e conteggi, senza percentuali.
+- Sul libro solo un'autovalutazione, separata dai risultati verificati.
+- Un aiuto aperto non decide nulla. Le sessioni già concluse restano senza risultato.
+
+**Prove.**
+
+| Prova | Esito | Evidenza |
+|---|---|---|
+| AL04 formulario, indizio e aiuto ignoto restano distinti | superato | `tests/integration/test_attempts.py`, `e2e/cr003-i8-tentativi.spec.ts` |
+| AL05 senza rete, riapertura, doppio invio, correzione: un tentativo | superato | stessi file (senza rete: sulla build) |
+| AL06 virgola, unità equivalenti e incompatibili | superato | `services/core/tests/test_grading.py`, stessi file |
+
+**Limiti.** Safari su iPad e lettore di schermo non eseguiti. Soluzioni e tolleranza non riviste da un tutor.
+
+## I9 · Regole e prova iniziale (23/12/2026)
+
+Regole, scelte da confermare, demo e ripristino nel [rapporto](Rapporto_CR-003_I9.md).
+
+**Problema.** Passo registrava le prove ma non diceva che cosa fare dopo.
+
+**Cosa cambia.**
+- In «Cosa sto imparando» compare «Il prossimo passo»: una proposta sola, con il motivo e un giorno suggerito.
+- Chi non ha ancora prove trova due domande brevi della stessa difficoltà, che può saltare.
+- Un errore riconoscibile diventa una domanda. Conta solo se lo studente lo conferma.
+- «Rivedi» in «Le mie prove» corregge una prova passata e ricalcola la proposta.
+- Le sfide si contano a parte e non fanno mai perdere il livello raggiunto.
+
+**Prove.**
+
+| Prova | Esito | Evidenza |
+|---|---|---|
+| AL07 sequenza della sezione 6, dato mancante, stesso giorno | superato | `services/core/tests/test_adapt.py`, `tests/integration/test_adaptation.py`, `e2e/cr003-i9-regole.spec.ts` |
+| AL08 errore ripetuto, errore singolo, rettifica | superato | stessi file |
+| AL09 ordine di arrivo diverso, nessun modello | superato | `test_adapt.py`, `test_adaptation.py` |
+
+**Limiti.** Safari su iPad e lettore di schermo non eseguiti. Contenuti non rivisti da un tutor.
+
+## I10 · Allenamento 3–8–4 (23/12/2026)
+
+Regole di collocazione, scelte da confermare, demo e ripristino nel [rapporto](Rapporto_CR-003_I10.md).
+
+**Problema.** Il prossimo passo si vedeva solo in Studio e non teneva conto della giornata.
+
+**Cosa cambia.**
+- In Oggi, sotto ai compiti, una proposta facoltativa da circa 15 minuti con il motivo. «Più tardi» la riduce a una riga.
+- L'allenamento usa una parte di un blocco della stessa materia o il tempo libero. Il piano accettato non cambia mai.
+- In Studio tre fasi: un esempio, un esercizio insieme, uno da provare. Timer nascosto, aiuti e pausa sempre presenti.
+- Alla fine una cosa riuscita e il passo successivo. «Le mie prove» ricorda perché quel giorno è stato proposto.
+
+**Prove.**
+
+| Prova | Esito | Evidenza |
+|---|---|---|
+| AL10 blocco da 25, rifiuto, compito non concluso | superato | `services/core/tests/test_training.py`, `tests/integration/test_training.py`, `e2e/cr003-i10-allenamento.spec.ts` |
+| AL11 pausa al minuto 6 e ripresa, timer nascosto | superato | stessi file, `lib/training.test.ts` |
+| AL12 senza rete e senza fornitori, spiegazione il giorno dopo | superato | stessi file |
+
+**Limiti.** Safari su iPad e lettore di schermo non eseguiti. Contenuti non rivisti da un tutor.
+
+Prossimo passo: **prova con uno studente**, prima di I11.
