@@ -17,6 +17,7 @@ OPEN_ID = "open"
 MAX_ATTEMPTS = 2
 MAX_LEVEL = 3
 ALONE, WITH_HINT, GUIDED, UNKNOWN = "ALONE", "WITH_HINT", "GUIDED", "UNKNOWN"
+ALLOWED_TOOLS = "ALLOWED_TOOLS"  # CR-004 O7: con uno strumento consentito, senza aiuti
 YES, NO = "YES", "NO"
 
 WHY = {

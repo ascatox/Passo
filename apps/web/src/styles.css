@@ -761,3 +761,32 @@ main.today .now-subject { overflow-wrap: anywhere; }
 .oral-keep-list legend { font-weight: 700; }
 .oral-feedback .actions { margin-top: 1rem; }
 @media (max-width: 640px) { .oral-feedback .actions button { flex: 1 1 100%; } }
+
+/* CR-004 O7 · mappa di ripasso */
+.oral-map-switch { border: 0; margin: 0.5rem 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
+.oral-map-switch legend { padding: 0; font-weight: 700; }
+.oral-map-nodes { list-style: none; margin: 0.5rem 0; padding: 0; position: relative; }
+.oral-map-nodes li > p { margin: 0.15rem 0 0.75rem; }
+.oral-map-node { display: flex; align-items: center; gap: 0.6rem; width: 100%; min-height: 44px; text-align: left;
+  padding: 0.55rem 0.75rem; border: 2px solid var(--action-line); border-radius: var(--radius-sm); background: var(--surface);
+  color: var(--ink); overflow-wrap: anywhere; }
+button.oral-map-node:hover { background: var(--action-soft); }
+.oral-map-node.PARTIAL, .oral-map-node.CONTRAST { border-style: dashed; }
+.oral-map-node.NOT_MENTIONED, .oral-map-node.TO_VERIFY, .oral-map-node.NONE { border-style: dotted; }
+.oral-map-node[aria-expanded="true"] { background: var(--highlight); }
+.oral-map-node > span:last-child { min-width: 0; }
+.oral-map-shape { flex-shrink: 0; font-size: 1.2rem; }
+.oral-map-nodes.drawn { padding-right: 6rem; }
+.oral-map-nodes li.oral-map-draw { position: absolute; inset: 0; pointer-events: none; }
+.oral-map-arcs { width: 100%; height: 100%; overflow: visible; }
+.oral-map-arcs path { fill: none; stroke: var(--action); stroke-width: 3; }
+.oral-map-arcs circle { fill: var(--action); }
+.oral-map-detail { border: 2px solid var(--action); border-radius: var(--radius-sm); padding: 0.75rem 0.9rem; margin: 0.75rem 0;
+  overflow-wrap: anywhere; }
+.oral-map-detail h5 { margin: 0.75rem 0 0.25rem; font-size: 1rem; }
+.oral-map-detail blockquote { margin: 0.25rem 0; padding: 0 0 0 0.75rem; border-left: 3px solid var(--action-line); }
+@media (max-width: 640px) { .oral-map-nodes.drawn { padding-right: 4.5rem; } }
+/* CR-004 O7 · «Ti è servito?»: su telefono la domanda sta su una riga sua e le due risposte insieme sotto. */
+@media (max-width: 640px) {
+  .oral-used legend { width: 100%; margin-right: 0; }
+}

@@ -3,7 +3,7 @@ import type { OralSessionView } from "../../api/types";
 import { turnText } from "../../lib/oral/model";
 
 /** Testo confermato: nuova risposta, ricominciare o chiudere. La conservazione è una scelta, spenta all'inizio. */
-export function OralDone({ view, keepDays, busy, points, comparing, onEdit, onCorrect, onEnd }: {
+export function OralDone({ view, keepDays, busy, points, comparing, onEdit, onCorrect, onEnd, onMap }: {
   view: OralSessionView;
   /** CR-004 O2: i punti attesi, da controllare dopo aver parlato. */
   points?: ReactNode;
@@ -13,6 +13,7 @@ export function OralDone({ view, keepDays, busy, points, comparing, onEdit, onCo
   busy: boolean;
   onEdit: (turnId: string) => void;
   onCorrect: () => void;
+  onMap?: () => void;
   onEnd: (keepText: boolean, again: boolean) => void;
 }) {
   const [keep, setKeep] = useState(false);
@@ -36,6 +37,7 @@ export function OralDone({ view, keepDays, busy, points, comparing, onEdit, onCo
       </ol>
       <button type="button" className="secondary" onClick={onCorrect}>Voglio correggere la mia risposta</button>
       {points}
+      {onMap && <p><button type="button" className="secondary" onClick={onMap}>Vedi la mappa</button></p>}
       <label className="check oral-keep">
         <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />
         <span>Conserva il testo per {keepDays} giorni</span>

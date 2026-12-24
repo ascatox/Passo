@@ -18,6 +18,7 @@ import { type HintActions, HintBox, ModeChooser, OralQuestion } from "./OralAsk"
 import { DonePoints, ReadyMaterial } from "./OralCompare";
 import { OralDone } from "./OralDone";
 import { OralGrid } from "./OralGrid";
+import { type MapKind, OralMap } from "./OralMap";
 import { OralMaterialStep, suggestion } from "./OralMaterial";
 import { OralClose } from "./OralClose";
 import { OralFeedback } from "./OralFeedback";
@@ -28,7 +29,7 @@ import { OralReview } from "./OralReview";
 import { type Draft, OralManual, OralReady, OralStart } from "./OralSetup";
 import { SpeakControls, useVoice, VoiceContext } from "./OralVoice";
 
-type Step = "home" | "ready" | "record" | "manual" | "turn" | "done" | "material" | "grid" | "results" | "feedback" | "question" | "close" | "past";
+type Step = "home" | "ready" | "record" | "manual" | "turn" | "done" | "material" | "grid" | "results" | "feedback" | "question" | "close" | "past" | "map";
 
 /** Ingresso da Oggi: il blocco del piano, con materia e argomento già scelti. */
 export interface OralEntry extends BlockRef { subject: string; topic: string | null; label: string }
@@ -49,6 +50,8 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
   const [open, setOpen] = useState<OralSessionView[]>([]);
   const [done, setDone] = useState<OralSessionView[]>([]);
   const [past, setPast] = useState<OralSessionView | null>(null);
+  const [mapFrom, setMapFrom] = useState<{ kind: MapKind; back: Step }>({ kind: "review", back: "feedback" });
+  const [mapAllowed, setMapAllowed] = useState(false); // CR-004 O7: preferenza del profilo
   const [subjects, setSubjects] = useState<string[]>([]);
   const [step, setStep] = useState<Step>("home");
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -133,6 +136,10 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
       if (!alive.current) return;
       setConfig(c);
       setOpen(o);
+      if (c.mapTool) {
+        void oralApi.settings(profileId).then((s) => alive.current && setMapAllowed(s.mapAllowed))
+          .catch(() => undefined);
+      }
       if (c.review) {
         const all = await oralApi.all(profileId);
         if (!alive.current) return;
@@ -754,6 +761,40 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
     }
   }
 
+  /** CR-004 O7: la mappa dopo la prova. Con una domanda in attesa, prima si smette l'interrogazione. */
+  async function openMap(back: Step) {
+    const pending = viewRef.current?.quiz?.question;
+    if (pending?.canSkip && mode === "ASK") {
+      setBusy(true);
+      try {
+        keepView(await oralApi.skip(pending.turnId));
+      } catch (err) {
+        fail(err, "Non riesco ad aprire la mappa. Riprova.");
+        return;
+      } finally {
+        setBusy(false);
+      }
+    }
+    setMapFrom({ kind: "review", back });
+    setStep("map");
+  }
+
+  /** CR-004 O7: prima di ripetere, come strumento consentito. Resta scritto sulla prova. */
+  async function openTool() {
+    setBusy(true);
+    setMessage(null);
+    try {
+      keepView(await oralApi.useMap(draftRef.current!.sessionId));
+      setMapFrom({ kind: "tool", back: "ready" });
+      setStep("map");
+    } catch (err) {
+      fail(err, err instanceof ApiError && err.problem.title !== codeOf(err) ? err.problem.title
+        : "Non riesco ad aprire la mappa. Riprova.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   /** Riprende una prova salvata sul server: solo testo, l'audio di prima non esiste più. */
   function resume(v: OralSessionView) {
     const t = lastStudentTurn(v);
@@ -793,6 +834,12 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
       conceptId={onQuestion ? draft.conceptId! : null} turnId={onQuestion ? draft.questionTurnId! : turn?.id ?? null}
       busy={busy} actions={hintActions} />
   ) : null;
+
+  // Mai durante l'interrogazione, e solo dopo una risposta confrontata (se il confronto c'è).
+  const canMap = !!config?.materials && view?.grid?.state === "CONFIRMED" && (!!view.comparison || !config.compare);
+  const asking = mode === "ASK" && !!view?.quiz?.question;
+  const mapTool = config?.mapTool && mapAllowed && mode === "COACH" && !draft?.correctsTurnId
+    && !(view && lastStudentTurn(view));
 
   return (
     <VoiceContext.Provider value={voice}>
@@ -856,6 +903,14 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
           material={config.materials && draft && !draft.correctsTurnId ? <ReadyMaterial busy={busy}
             selection={draft.selection ?? (view ? selectionOf(view) : NO_MATERIAL)}
             onChange={() => chooseMaterial("ready")} onPoints={() => void openPoints("ready")} /> : undefined}
+          tool={mapTool ? (
+            <div data-testid="oral-map-tool">
+              {view?.grid?.state === "CONFIRMED"
+                ? <button type="button" className="secondary" disabled={busy} onClick={() => void openTool()}>
+                  Guarda la mappa prima di iniziare</button>
+                : <p className="hint">Per guardare la mappa prima di iniziare, controlla e conferma i punti.</p>}
+            </div>
+          ) : undefined}
           onWrite={() => { setProblem("CHOSEN"); setStep("manual"); }}
           onBack={() => {
             // Una prova senza risposte (solo materiale) non ha nulla da mostrare come «confermato».
@@ -899,7 +954,9 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
       {step === "feedback" && view?.review && view.comparison && (
         <OralFeedback review={view.review} mode={view.comparison.mode} busy={busy} onQuestion={ask}
           onClose={() => setStep("close")} onCompare={() => setStep("results")} onText={() => setStep("done")}
-          pending={!!view.quiz?.question} onPending={() => void showQuestion(view)} />
+          pending={!!view.quiz?.question} onPending={() => void showQuestion(view)}
+          onMap={canMap ? () => void openMap("feedback") : undefined}
+          mapLabel={asking ? "Smetti le domande e vedi la mappa" : "Vedi la mappa"} />
       )}
       {step === "feedback" && view && !view.review && (
         <div className="card">
@@ -928,8 +985,14 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
         <OralPast view={past} busy={busy} onBack={() => { setPast(null); setStep("home"); }}
           onRemove={() => void forget(past.id, false)} />
       )}
+      {step === "map" && view && (
+        <OralMap view={view} kind={mapFrom.kind} onBack={() => setStep(mapFrom.back)}
+          onRepeat={mapFrom.kind === "review" && config?.review && view.state === "OPEN" ? (id, title) =>
+            ask(id, view.review?.next?.conceptId === id ? view.review.next.questionText
+              : `Racconta con parole tue: ${title}.`) : undefined} />
+      )}
       {config && step === "done" && view && (
-        <OralDone view={view} keepDays={config.keepDays} busy={busy}
+        <OralDone view={view} onMap={canMap && !asking ? () => void openMap("done") : undefined} keepDays={config.keepDays} busy={busy}
           comparing={config.compare && (view.compareReady || !!view.comparison)}
           points={config.materials && view.grid ? <DonePoints view={view} busy={busy}
             compare={config.compare ? { onRun: () => void compare(),

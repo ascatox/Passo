@@ -652,3 +652,25 @@ Screenshot in `passo/cr-004-o6/`.
 **Limiti.** Nessuna voce vera ascoltata: né su iPad né altrove. L'eco tra altoparlante e microfono non è provata.
 
 **Prossimo passo.** Prova su iPad di O1–O6, poi O7 (mappa di ripasso).
+
+## O7 · Mappa di ripasso (CR-004, 24/12/2026)
+
+Dettagli, scelte e limiti nel [rapporto](Rapporto_CR-004_O7.md).
+
+**Cosa cambia.** Dopo la prova «Vedi la mappa» (o elenco): punti con stato scritto, collegamenti solo se le frasi li
+sostengono, pagina e «Ripeti questo punto». Preferenza «Posso usare una mappa mentre ripeto». Su telefono «Ti è
+servito?» non va più a capo male.
+
+**File.** `services/core/src/passo_core/domain/oral_map.py`, `oral_map.py`, `oral.py`, `oral_hint.py`, `app.py`;
+`packages/contracts`; `apps/web/src/components/oral/OralMap.tsx`, `OralSettings.tsx`, `OralPanel.tsx`,
+`ProfileScreen.tsx`, `styles.css`.
+
+**Migrazione.** `0024_oral_map`. Senza, resta la mappa dopo la prova; mancano preferenza e strumento.
+
+**Prove.** OR19, OR20, OR21 superate in Chromium e WebKit (`cr004-o7-mappa.spec.ts`, `test_oral_map.py`). O1–O6
+rilanciate in Chromium (39 superate, 3 saltate). Screenshot in `passo/cr-004-o7/`.
+
+**Limiti.** Nessuna prova su iPad o con uno screen reader vero. Le griglie ricavate con le regole non hanno
+collegamenti.
+
+**Prossimo passo.** O8 (memoria, ripasso adattivo, ripasso in agenda, condivisione).

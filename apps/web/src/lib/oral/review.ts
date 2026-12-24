@@ -60,6 +60,7 @@ export function history(item: Pick<OralReviewItem, "first" | "after">): string |
 
 /** CR-004 O5: con quale aiuto è arrivata la risposta. Da soli non si scrive niente. */
 export function helpText(autonomy: Autonomy | null | undefined): string | null {
+  if (autonomy === "ALLOWED_TOOLS") return "Con la mappa, che è tra i tuoi strumenti.";
   if (autonomy === "WITH_HINT") return "Con un indizio.";
   if (autonomy === "GUIDED") return "Dopo la soluzione: conta come esposizione guidata. Riprovalo un altro giorno con una domanda diversa.";
   if (autonomy === "UNKNOWN") return "Hai aperto un indizio: non so se l'hai usato.";

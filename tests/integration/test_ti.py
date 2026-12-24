@@ -110,6 +110,8 @@ def build_household(stack: Stack, actor: str) -> dict[str, str]:
                             json={"requestId": str(uuid.uuid4()), "conceptId": concept})
     assert hinted.status_code == 200, hinted.text
     hint_id = hinted.json()["hints"][0]["id"]
+    # CR-004 O7: la preferenza sulla mappa.
+    assert stack.api.put(f"/v1/profiles/{pid}/oral-settings", headers=h, json={"mapAllowed": True}).status_code == 200
     return {"story_id": story["id"], "concept_id": proposed.json()["grid"]["concepts"][0]["id"],
             "oral_id": oral_id, "turn_id": turn_id, "evidence_id": evidence_id, "question_turn": question_turn,
             "hint_id": hint_id, "segment_id": written["turns"][0]["segments"][0]["id"],
@@ -158,7 +160,8 @@ def snapshot(stack: Stack) -> list:
                   (SELECT json_agg(t ORDER BY t.session_id, t.ord) FROM app.oral_concept t),
                   (SELECT json_agg(t ORDER BY t.id) FROM app.oral_evidence t),
                   (SELECT json_agg(t ORDER BY t.concept_id) FROM app.oral_outcome t),
-                  (SELECT json_agg(t ORDER BY t.id) FROM app.oral_hint t)"""
+                  (SELECT json_agg(t ORDER BY t.id) FROM app.oral_hint t),
+                  (SELECT json_agg(t ORDER BY t.profile_id) FROM app.oral_pref t)"""
     return list(owner_query(stack.owner_dsn, q)[0])
 
 
@@ -239,6 +242,9 @@ CALLS: list[tuple[str, str, dict | None, dict[str, str]]] = [
     # CR-004 O3: confronto.
     ("POST", "/v1/oral/sessions/{oral_id}/compare",
      {"requestId": "{request_id}", "gridRevision": 1, "turns": [{"turnId": "{turn_id}", "revision": 1}]}, {}),
+    ("GET", "/v1/profiles/{profile_id}/oral-settings", None, {}),
+    ("PUT", "/v1/profiles/{profile_id}/oral-settings", {"mapAllowed": False}, {}),
+    ("POST", "/v1/oral/sessions/{oral_id}/tools", {"tool": "MAPPA"}, {}),
     ("GET", "/v1/profiles/{profile_id}/sessions", None, {}),
     ("GET", "/v1/sessions/{session_id}", None, {}),
     ("POST", "/v1/sessions/{session_id}/events",

@@ -1,5 +1,7 @@
+import { useState } from "react";
 import type { OralSessionView } from "../../api/types";
 import { helpText, history, STATUS_WORD } from "../../lib/oral/review";
+import { OralMap } from "./OralMap";
 
 export const day = (iso: string): string =>
   new Date(iso).toLocaleDateString("it-IT", { day: "numeric", month: "long" });
@@ -11,6 +13,8 @@ export function OralPast({ view, busy, onRemove, onBack }: {
   onRemove: () => void;
   onBack: () => void;
 }) {
+  const [map, setMap] = useState(false);
+  if (map) return <OralMap view={view} kind="past" onBack={() => setMap(false)} />;
   return (
     <div className="card" data-testid="oral-past">
       <h3 id="oral-step-title" tabIndex={-1}>Prova del {day(view.createdAt)}</h3>
@@ -18,6 +22,7 @@ export function OralPast({ view, busy, onRemove, onBack }: {
         <p className="notice" data-testid="oral-no-evidence">Le frasi non sono state conservate: questi esiti non si
           possono riesaminare.</p>
       )}
+      {!!view.tools?.length && <p className="hint">Hai usato la mappa, che è tra i tuoi strumenti.</p>}
       <ul className="oral-results">
         {(view.outcomes ?? []).map((o) => (
           <li key={o.conceptId} className="oral-result" data-testid="oral-outcome">
@@ -33,6 +38,8 @@ export function OralPast({ view, busy, onRemove, onBack }: {
       </ul>
       <div className="actions">
         <button type="button" className="secondary" onClick={onBack}>Torna indietro</button>
+        {!!view.grid?.concepts.length && <button type="button" className="secondary" onClick={() => setMap(true)}>
+          Vedi la mappa</button>}
         <button type="button" className="link-button danger-text" disabled={busy} onClick={onRemove}>
           Elimina questa prova</button>
       </div>

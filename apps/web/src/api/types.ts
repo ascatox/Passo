@@ -855,6 +855,8 @@ export interface OralConfig {
   compare?: boolean;
   /** CR-004 O4: riscontro, nuova prova ed esiti conservati (serve la migrazione 0022). */
   review?: boolean;
+  /** CR-004 O7: mappa come strumento consentito (serve la migrazione 0024). */
+  mapTool?: boolean;
 }
 
 export type OralMode = "LISTEN" | "COACH" | "ASK";
@@ -934,7 +936,12 @@ export interface OralSessionView {
   review?: OralReview | null;
   outcomes?: OralOutcome[];
   evidenceKept?: boolean;
+  /** CR-004 O7: collegamenti della mappa sostenuti dalle fonti, strumenti consentiti usati. */
+  mapLinks?: OralMapLink[];
+  tools?: "MAPPA"[];
 }
+
+export interface OralMapLink { fromId: string; toId: string; names: string[] }
 
 // --- CR-004 O4 · riscontro ----------------------------------------------------------------------
 
