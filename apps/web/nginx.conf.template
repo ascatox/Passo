@@ -11,8 +11,8 @@ server {
   access_log /var/log/nginx/access.log passo;
 
   location ~ ^/(v1|readyz)(/|$) {
-    # Fase 5: caricamento delle fonti fino a 10 MB (il core rifiuta oltre, con 413 TOO_LARGE).
-    client_max_body_size 11m;
+    # Fase 5: fonti fino a 10 MB; CR-004: audio di «Ripeti» fino a 12 MB (oltre, il core risponde 413).
+    client_max_body_size 13m;
     proxy_pass http://${PASSO_CORE_HOST}:8000;
     proxy_set_header Host $host;
     proxy_read_timeout 30s;

@@ -44,7 +44,7 @@ Esiti OR01–OR03 e conteggi nella sezione O1 di [UX_progress.md](UX_progress.md
 - **Motore vero** (Whisper small int8, CPU, voce pico2wave): OR01 da browser con 36 s di traccia, testo dopo 4–5 s.
   Ha scritto «triunvirato» invece di «triumvirato» e «vince» invece di «vinse»: la revisione serve. Si ripete con
   `PASSO_E2E_STT_LOCAL=1` e passo-stt in `LOCAL`.
-- **Misure** su tracce di 1, 3 e 5 minuti: [voce-O1.md](valutazione/voce-O1.md) (10,7 s, 61 s, 148 s su 4 core;
+- **Misure** su tracce di 1, 3 e 5 minuti: [voce-O1.md](valutazione/voce-O1.md) (9,2 s, 25,1 s, 42,2 s su 4 core;
   errore sulle parole 6–10%; errori su alcuni nomi). I tempi di analisi non esistono ancora.
 - **A mano**: solo gli screenshot, controllati a 810×1080, 1080×810 e 390×844, chiaro e scuro.
 
@@ -54,7 +54,7 @@ Esiti OR01–OR03 e conteggi nella sezione O1 di [UX_progress.md](UX_progress.md
   rete e permesso revocato su un dispositivo vero. In Chromium il passaggio in secondo piano è simulato.
 - WebKit di Playwright (non installato in locale). In CI le prove con il microfono si saltano in WebKit, con il motivo;
   le parti di testo restano attive.
-- `compose.ci.yaml`: la configurazione è valida, ma l'immagine non si è costruita qui (rete di Docker). Da verificare
+- `compose.ci.yaml`: la configurazione è valida, ma l'immagine leggera non è stata costruita qui. Da verificare
   alla prima esecuzione della CI.
 - Voci vere, rumore, accenti, microfono di iPad. Le famiglie vere restano senza trascrizione
   (`PASSO_ORAL_REAL_VOICE=0`) finché le tutele non sono riviste.
