@@ -81,7 +81,7 @@ class Settings:
     # PASSO_ORAL_REAL_VOICE=1.
     oral_flag: str = field(default_factory=lambda: os.environ.get("PASSO_ORAL", ""))
     stt_url: str = field(default_factory=lambda: os.environ.get("PASSO_STT_URL", ""))
-    stt_label: str = field(default_factory=lambda: os.environ.get("PASSO_STT_LABEL", "questo computer"))
+    stt_label: str = field(default_factory=lambda: os.environ.get("PASSO_STT_LABEL") or "questo computer")
     oral_real_voice: bool = field(default_factory=lambda: os.environ.get("PASSO_ORAL_REAL_VOICE", "") == "1")
     stt_timeout_s: float = field(default_factory=lambda: float(os.environ.get("PASSO_STT_TIMEOUT_S", "600")))
     oral_stt_limit_s: float = field(default_factory=lambda: float(os.environ.get("PASSO_ORAL_STT_LIMIT_S", "900")))
