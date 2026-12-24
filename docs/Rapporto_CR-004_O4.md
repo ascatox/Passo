@@ -51,6 +51,7 @@ davanti c'è il riscontro.
 
 - Il riscontro vale quanto il confronto a regole ([confronto-O3.md](valutazione/confronto-O3.md)): un nome trascritto
   male può far sembrare incompleto un punto detto bene. Serve rileggere il testo prima di confermare.
-- Fornitore LIVE mai chiamato. Nessuna prova con voci vere, iPad, Safari o WebKit.
-- In una esecuzione dei test nel browser il giorno 1 non ha trovato la trascrizione disponibile; non si è ripetuto
-  nelle esecuzioni successive e la causa non è stata trovata.
+- Fornitore LIVE mai chiamato. Nessuna prova con voci vere o su un iPad. In WebKit passano le prove di O1–O4 che non
+  usano il microfono (il microfono finto esiste solo in Chromium).
+- Una volta, nei test, la trascrizione è risultata non disponibile. Causa probabile, non dimostrata: un «non pronto»
+  del motore restava valido 10 secondi. Ora si ricontrolla dopo 1 secondo.
