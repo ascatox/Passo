@@ -4,6 +4,11 @@ import type { BlockRef, Selection } from "../../lib/oral/model";
 import { day } from "./OralPast";
 import type { StartProblem } from "../../lib/oral/recorder";
 
+/** CR-004 O9: dove va la voce quando la famiglia ha scelto un modello esterno. */
+export const remoteLine = (config: OralConfig): string =>
+  `La voce va a ${config.destination} per diventare testo. Passo non la conserva.`;
+export const TURN_ON = "Un adulto può accenderla in Profilo › Trascrizione della voce.";
+
 /** La prova che si sta preparando: gli id nascono sul dispositivo. */
 export interface Draft {
   sessionId: string;
@@ -136,10 +141,13 @@ export function OralReady({ config, correcting, material, modes, asking, onStart
       {tool}
       <dl className="oral-facts">
         <dt>Dove si trascrive</dt>
-        <dd data-testid="oral-destination">{!off ? <>Su {config.destination ?? "questo computer"}. L'audio parte solo
+        <dd data-testid="oral-destination">{config.stt === "REMOTE" ? <>{remoteLine(config)} Parte solo quando premi
+          «Ho finito».</>
+          : !off ? <>Su {config.destination ?? "questo computer"}. L'audio parte solo
           quando premi «Ho finito» e non viene conservato.</>
           : config.realVoiceBlocked ? "Per le famiglie vere la trascrizione della voce è ancora spenta. Puoi riascoltarti e scrivere il testo: l'audio non viene inviato."
-            : "La trascrizione ora non è disponibile. Puoi riascoltarti e scrivere il testo: l'audio non viene inviato."}</dd>
+            : "La trascrizione ora non è disponibile. Puoi riascoltarti e scrivere il testo: l'audio non viene inviato."}
+          {off && !config.realVoiceBlocked && config.remoteSettings && <p data-testid="oral-turn-on">{TURN_ON}</p>}</dd>
         <dt>Cosa resta</dt>
         <dd>Il testo, per {config.retentionHours} ore. Lo conservi per {config.keepDays} giorni solo se lo scegli alla
           fine, e puoi scartarlo quando vuoi.</dd>

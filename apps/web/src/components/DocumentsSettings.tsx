@@ -158,8 +158,8 @@ export function DocumentsSettings({ onErased }: { onErased?: () => void }) {
       )}
 
       <h3>Elimina tutti i miei dati</h3>
-      <p className="hint">Cancella agenda, piani, sessioni, note, appunti, materiali e prove di questa famiglia. Restano
-        l'account e le impostazioni dei profili.</p>
+      <p className="hint">Cancella agenda, piani, sessioni, note, appunti, materiali, prove e la chiave della trascrizione di
+        questa famiglia. Restano l'account e le impostazioni dei profili.</p>
       {!eraseOpen ? (
         <button type="button" className="link-button" onClick={() => setEraseOpen(true)}>Elimina tutti i miei dati</button>
       ) : (

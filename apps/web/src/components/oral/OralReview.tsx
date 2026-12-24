@@ -5,6 +5,7 @@ import {
   changes, clock, confirmBlock, type Edits, hasTurnManual, type Row, startOf, textOf, transcribing, uncertainOf, unresolvedOf,
   type UploadState,
 } from "../../lib/oral/model";
+import { TURN_ON } from "./OralSetup";
 
 const LABEL: Record<MarkKind, string> = { uncertain: "incerto", name: "nome", date: "data", negation: "negazione" };
 
@@ -21,6 +22,16 @@ export function Marked({ text, uncertain }: { text: string; uncertain: { from: n
   );
 }
 
+/** CR-004 O9: perché il fornitore scelto dalla famiglia non ha trascritto, a parole semplici. */
+const WHY: Record<string, string> = {
+  STT_KEY_REJECTED: "La chiave della trascrizione non è più accettata. Un adulto può cambiarla in Profilo › "
+    + "Trascrizione della voce. Intanto scrivi tu questa parte.",
+  STT_CREDIT: "Sul servizio di trascrizione è finito il credito: serve un adulto. Intanto scrivi tu questa parte.",
+  STT_LIMIT: "Il servizio di trascrizione ha ricevuto troppe richieste. Aspetta un minuto e riprova.",
+  STT_MODEL: "Il modello scelto non c'è più, o non garantisce che la voce non venga conservata. Un adulto può "
+    + "sceglierne un altro in Profilo › Trascrizione della voce.",
+};
+
 function SegmentRow({ row, number, upload, edits, busy, off, onEdit, onRetry }: {
   row: Row;
   number: number;
@@ -36,6 +47,7 @@ function SegmentRow({ row, number, upload, edits, busy, off, onEdit, onRetry }: 
   const s = row.server;
   const duration = row.local?.durationMs ?? s?.durationMs ?? 0;
   const failed = s?.state === "FAILED" || (!s && upload === "failed");
+  const why = WHY[String(s?.errorCode)] ?? "Questa parte non è stata trascritta. Riprova, oppure scrivila tu.";
   const running = upload === "uploading" || s?.state === "PENDING" || s?.state === "RUNNING";
   const manual = s?.state === "MANUAL" && !row.local && !duration;
   const text = s ? textOf(s, edits) : "";
@@ -61,7 +73,7 @@ function SegmentRow({ row, number, upload, edits, busy, off, onEdit, onRetry }: 
         {running && <p role="status">Sto trascrivendo questa parte…</p>}
         {!s && !running && <p className="hint">{off ? "Non trascritta." : upload === "failed"
           ? "Non sono riuscito a inviarla." : "Non ancora trascritta."}</p>}
-        {s?.state === "FAILED" && <p className="issue">Questa parte non è stata trascritta. Riprova, oppure scrivila tu.</p>}
+        {s?.state === "FAILED" && <p className="issue">{why}</p>}
         {(failed || (!s && !running && !off)) && row.local && (
           <button type="button" className="secondary small" disabled={busy} onClick={() => onRetry(row.id)}
             aria-label={`Riprova la trascrizione della parte ${number}`}>Riprova</button>
@@ -149,12 +161,14 @@ export function OralReview({ config, turn, rows, uploads, edits, manual, busy, c
         <div className="notice" role="status" data-testid="oral-off">
           <p>La trascrizione ora non è disponibile. La registrazione resta qui e non è stata inviata a nessun altro:
             puoi riascoltarti, scrivere il testo o riprovare.</p>
+          {config.remoteSettings && !config.realVoiceBlocked && <p>{TURN_ON}</p>}
           <button type="button" className="secondary small" disabled={busy} onClick={() => onRetry()}>
             Riprova la trascrizione</button>
         </div>
       )}
       <p className="hint">Il testo riporta quello che hai detto, anche se c'è un errore. Controlla nomi, date e «non»:
-        sono evidenziati. I punti di cui il motore non è sicuro hanno una riga ondulata.</p>
+        sono evidenziati. {config.stt === "REMOTE" ? "Il modello non segnala i punti incerti: rileggi nomi e date."
+          : "I punti di cui il motore non è sicuro hanno una riga ondulata."}</p>
       {conflict && (
         <div className="issue" role="alert" data-testid="oral-conflict">
           <p>Il testo è cambiato altrove. La tua modifica è ancora qui.</p>

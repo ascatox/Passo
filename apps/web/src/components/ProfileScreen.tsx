@@ -5,6 +5,7 @@ import { WEEKDAYS } from "../lib/italian";
 import { DocumentsSettings } from "./DocumentsSettings";
 import { OralSettings } from "./oral/OralSettings";
 import { PinSettings } from "./PinSettings";
+import { TranscriptionSettings } from "./TranscriptionSettings";
 import { type ThemePref, setThemePref, themePref } from "../lib/theme";
 
 const TEXT_SIZES: [TextSize, string][] = [["NORMAL", "Normale"], ["LARGE", "Grande"], ["XLARGE", "Molto grande"]];
@@ -25,6 +26,7 @@ export function ProfileScreen({ profile, onSaved }: { profile: StudentProfile; o
   const [rowErrors, setRowErrors] = useState<Record<number, string>>({});
   const [availMsg, setAvailMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [erased, setErased] = useState(0); // dopo «Elimina tutti i miei dati» anche la chiave non c'è più
 
   useEffect(() => setForm(profile), [profile]);
   useEffect(() => {
@@ -214,7 +216,8 @@ export function ProfileScreen({ profile, onSaved }: { profile: StudentProfile; o
       <AppearanceSettings />
       <PinSettings profile={profile} onSaved={onSaved} />
       <OralSettings profileId={profile.id} />
-      <DocumentsSettings />
+      <TranscriptionSettings key={erased} />
+      <DocumentsSettings onErased={() => setErased((n) => n + 1)} />
     </main>
   );
 }
