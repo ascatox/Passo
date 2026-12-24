@@ -21,7 +21,7 @@ from fastapi.testclient import TestClient
 from passo_contracts.speech import MAX_AUDIO_BYTES, TRANSCRIBE_PATH, SpeechResult
 from passo_stt import transcribers
 from passo_stt.app import create_app, default_transcriber
-from passo_stt.transcribers import ReplayTranscriber, WhisperTranscriber, piece_from_segment
+from passo_stt.transcribers import ReplayTranscriber, WhisperTranscriber, pieces_from_segment
 
 TOKEN = "test-service-token-0123456789"
 SECRET = "Ottaviano vinse ad Azio"
@@ -156,18 +156,28 @@ def test_modello_mancante(monkeypatch):
     assert engine.ready is False
 
 
-def word(text, probability):
-    return SimpleNamespace(word=text, probability=probability)
+def word(text, probability, start=0.0, end=0.0):
+    return SimpleNamespace(word=text, probability=probability, start=start, end=end)
 
 
 def test_intervalli_incerti_sulle_parole():
     segment = SimpleNamespace(start=1.2, end=3.4, text="ignorato", words=[
         word(" Vinse", 0.9), word(" ad", 0.2), word(" Azio,", 0.3), word(" poi", 0.99), word(" tornò.", 0.1)])
-    piece = piece_from_segment(segment)
+    [piece] = pieces_from_segment(segment)
     assert piece.text == "Vinse ad Azio, poi tornò."
     assert [piece.text[r.from_:r.to] for r in piece.uncertain] == ["ad Azio", "tornò"]
     assert (piece.start_ms, piece.end_ms) == (1200, 3400)
-    assert piece_from_segment(SimpleNamespace(start=0, end=1, text="  ", words=[])) is None
+    assert pieces_from_segment(SimpleNamespace(start=0, end=1, text="  ", words=[])) == []
+
+
+def test_una_pausa_lunga_divide_il_pezzo():
+    """Il silenzio non entra in un pezzo: ogni frase si può riascoltare al suo posto."""
+    segment = SimpleNamespace(start=0.0, end=26.0, text="", words=[
+        word(" Prima.", 0.9, 0.2, 2.5), word(" Dopo", 0.2, 22.9, 23.4), word(" ancora.", 0.9, 23.5, 25.9)])
+    first, second = pieces_from_segment(segment)
+    assert (first.text, first.start_ms, first.end_ms) == ("Prima.", 0, 2500)
+    assert (second.text, second.start_ms, second.end_ms) == ("Dopo ancora.", 22900, 26000)
+    assert [second.text[r.from_:r.to] for r in second.uncertain] == ["Dopo"]
 
 
 def test_opzioni_fedeli_del_motore(monkeypatch):

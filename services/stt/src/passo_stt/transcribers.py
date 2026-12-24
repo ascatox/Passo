@@ -40,6 +40,9 @@ TRANSCRIBE_OPTIONS: dict[str, Any] = {
     "word_timestamps": True,
     "initial_prompt": None,
 }
+# Una pausa più lunga di così divide il pezzo: il filtro della voce unisce il parlato e, senza il taglio, un pezzo
+# coprirebbe anche il silenzio, e «riascolta questo punto» partirebbe nel posto sbagliato.
+SPLIT_PAUSE_S = 2.0
 _PUNCTUATION = " \t\n.,;:!?…\"'«»“”()[]{}-"
 
 
@@ -79,11 +82,8 @@ def _merge(ranges: list[tuple[int, int]]) -> list[SpeechRange]:
     return [SpeechRange(from_=a, to=b) for a, b in out]
 
 
-def piece_from_segment(segment: Any) -> SpeechPiece | None:
-    """Un segmento di faster-whisper -> un pezzo del contratto. Il testo nasce dalle parole, così gli
-    intervalli incerti cadono esattamente sui caratteri giusti."""
-    words = list(segment.words or [])
-    raw = "".join(w.word for w in words) if words else segment.text
+def _piece(words: list[Any], text_alone: str, start_s: float, end_s: float) -> SpeechPiece | None:
+    raw = "".join(w.word for w in words) if words else text_alone
     text = raw.strip()
     if not text:
         return None
@@ -99,9 +99,26 @@ def piece_from_segment(segment: Any) -> SpeechPiece | None:
             continue
         a = start + w.word.index(core) - lead
         ranges.append((a, a + len(core)))
-    start_ms = max(0, round(segment.start * 1000))
-    return SpeechPiece(start_ms=start_ms, end_ms=max(start_ms, round(segment.end * 1000)), text=text,
+    start_ms = max(0, round(start_s * 1000))
+    return SpeechPiece(start_ms=start_ms, end_ms=max(start_ms, round(end_s * 1000)), text=text,
                        uncertain=_merge(ranges))
+
+
+def pieces_from_segment(segment: Any) -> list[SpeechPiece]:
+    """Un segmento di faster-whisper -> pezzi del contratto, di solito uno. Il testo nasce dalle parole, così
+    gli intervalli incerti cadono esattamente sui caratteri giusti."""
+    words = list(segment.words or [])
+    if not words:
+        piece = _piece([], segment.text, segment.start, segment.end)
+        return [piece] if piece else []
+    groups = [[words[0]]]
+    for before, word in zip(words, words[1:], strict=False):
+        if word.start - before.end > SPLIT_PAUSE_S:
+            groups.append([])
+        groups[-1].append(word)
+    pieces = [_piece(g, "", segment.start if i == 0 else g[0].start,
+                     segment.end if i == len(groups) - 1 else g[-1].end) for i, g in enumerate(groups)]
+    return [p for p in pieces if p]
 
 
 def decode(data: bytes, max_seconds: int = MAX_DECODED_SECONDS):
@@ -182,9 +199,7 @@ class WhisperTranscriber:
             for segment in segments:  # generatore: il lavoro avviene qui
                 if cancelled.is_set():
                     raise EngineUnavailable
-                piece = piece_from_segment(segment)
-                if piece is not None:
-                    pieces.append(piece)
+                pieces.extend(pieces_from_segment(segment))
         except EngineUnavailable:
             raise
         except Exception as exc:

@@ -90,6 +90,86 @@ Prima di `make migrate` i servizi possono essere avviati, ma `/readyz` del core 
 
 </details>
 
+## Trascrizione locale
+
+«Ripeti con Passo» (CR-004) può trascrivere la voce con **passo-stt**, un servizio privato che usa Whisper sul
+computer che ospita Passo. L'audio resta in memoria, non va a fornitori esterni e nei log finiscono solo conteggi e
+tempi. Senza il servizio restano il riascolto e il testo scritto a mano.
+
+### Avvio
+
+```bash
+make voce      # come make up, con il servizio stt (profilo Compose «voce»); poi make migrate e make seed
+make down      # ferma tutto, stt compreso
+```
+
+`make up` da solo non avvia stt e lascia `PASSO_STT_URL` vuota. Al primo avvio il modello `small` (circa 500 MB) si
+**scarica da Hugging Face** nel volume `sttmodels`: serve la rete, e l'audio non c'entra. Finché il modello non è
+caricato `GET /healthz` risponde con `ready: false`. Per usare una cartella già pronta, in formato CTranslate2:
+
+```bash
+PASSO_STT_MODEL_DIR=/percorso/del/modello PASSO_STT_MODEL=/var/passo/model make voce
+```
+
+Senza Docker, dalla radice del repository (l'extra `whisper` non si installa con `uv sync --frozen`):
+
+```bash
+PASSO_SERVICE_TOKEN=dev-only-service-token-0123456789 uv run --all-packages --extra whisper python -m passo_stt
+PASSO_STT_URL=http://127.0.0.1:8200 …   # nell'ambiente del core
+```
+
+### Variabili
+
+| Variabile | Servizio | Predefinito | Effetto |
+| --- | --- | --- | --- |
+| `PASSO_STT_URL` | core | vuota | indirizzo di stt; vuota = niente trascrizione (`make voce` la imposta) |
+| `PASSO_STT_LABEL` | core | «questo computer» (anche se vuota) | dove avviene la trascrizione, mostrato prima di registrare |
+| `PASSO_STT_MODE` | stt | `LOCAL` | `REPLAY` = testi registrati, solo con `PASSO_ENV` `local` o `test` |
+| `PASSO_STT_MODEL` | stt | `small` | nome o cartella del modello Whisper (CTranslate2) |
+| `PASSO_STT_THREADS` | stt | `0` | thread del motore; `0` lascia la scelta a CTranslate2 |
+| `PASSO_STT_SCENARIO` | stt | nessuno | file JSON dei testi del replay |
+| `PASSO_STT_HOST`, `PASSO_STT_PORT` | stt | `127.0.0.1`, `8200` | dove ascolta; non va mai pubblicata |
+| `PASSO_SERVICE_TOKEN` | core e stt | obbligatorio | intestazione `X-Passo-Service-Token` |
+
+### Formati e limiti
+
+`audio/webm` (opus), `audio/mp4` (AAC, Safari), `audio/ogg` e `audio/wav`, al massimo 12 MB e 10 minuti per
+segmento (con un minuto di margine). Un lavoro alla volta, quattro in attesa, 10 minuti di tempo massimo, attesa
+compresa: oltre, `503 STT_UNAVAILABLE`. Audio non leggibile: `422 AUDIO_UNREADABLE`. La trascrizione è fedele
+(italiano, nessun suggerimento sul contenuto, filtro della voce contro le invenzioni nel silenzio). Le parole con
+probabilità sotto 0,5 arrivano come intervalli «da ricontrollare», senza percentuali. Tempi ed errori misurati su
+voce sintetica: [voce-O1](valutazione/voce-O1.md), da rifare con `make voce-misura`.
+
+### Replay e prove
+
+Lo scenario si rilegge a ogni chiamata. Sceglie per impronta SHA-256 dei byte, poi per `X-Passo-Segment-Ord`, poi
+`default`; se non trova nulla risponde 503, non inventa testo.
+
+```json
+{"segments": [{"text": "Ad Azio vinse Ottaviano.", "uncertain": ["Azio"], "outcome": "OK", "delayMs": 0}],
+ "bySha": {}, "default": {"outcome": "UNAVAILABLE"}}
+```
+
+Per le prove end-to-end con il motore vero serve un Python con l'extra e un modello sul disco, per esempio:
+
+```bash
+uv venv /tmp/sttvenv && uv pip install --python /tmp/sttvenv/bin/python -e packages/contracts -e "services/stt[whisper]"
+PASSO_STT_MODE=LOCAL PASSO_STT_MODEL=/percorso/del/modello /tmp/sttvenv/bin/python -m passo_stt
+```
+
+Il test facoltativo con il motore vero (`services/stt/tests`) si salta se manca l'extra o `PASSO_STT_MODEL`.
+
+### Un computer separato (passo futuro, non fatto)
+
+Usare un altro computer, per esempio un Mac mini, per la trascrizione **non è oggi un uso previsto**. Prima servono:
+autenticazione vera tra i due computer (non il token di sviluppo), cifratura del trasporto (TLS), limiti di
+richiesta e dimensione, e la destinazione mostrata a chi registra (`PASSO_STT_LABEL`). Non pubblicare la porta 8200.
+
+### Spegnimento
+
+`make down` ferma anche stt. Per tenere lo stack ma spegnere la trascrizione riavvia con `make up` e
+`docker compose --profile voce stop stt`: con `PASSO_STT_URL` vuota restano riascolto e testo a mano.
+
 ## Architettura
 
 **Il piano e la progressione dello studio seguono regole deterministiche.** L’AI interviene nell’estrazione delle consegne e nella produzione di indizi. Questo permette di verificare separatamente il comportamento del planner e la qualità delle risposte del modello.
@@ -100,6 +180,7 @@ Prima di `make migrate` i servizi possono essere avviati, ma `/readyz` del core 
 | [Core](../services/core/) | FastAPI. Agenda, profili, planner, sessioni, eventi idempotenti e ricerca testuale PostgreSQL sulle fonti. API pubblica `/v1` sulla porta 8000 e API interna per il worker sulla 8001. |
 | [Worker](../services/worker/) | Elabora i job dalla coda pgmq e gestisce i tentativi successivi senza accedere alle tabelle delle famiglie. |
 | [AI](../services/ai/) | Servizio FastAPI privato per estrazione, indizi e simulazione dei guasti. |
+| [STT](../services/stt/) | Servizio FastAPI privato di trascrizione locale (Whisper), facoltativo. |
 | [Contratti](../packages/contracts/) | Modelli Pydantic, codici di errore e snapshot degli schemi. |
 | [Database](../db/) | PostgreSQL, migrazioni Alembic, dati iniziali e reset. |
 | [Dati sintetici](../synthetic/) | Documenti, trascrizioni, risposte registrate e risultati attesi per le valutazioni. |
