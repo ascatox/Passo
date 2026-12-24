@@ -232,7 +232,7 @@ def test_sweeper_expires_pending_and_removes_orphans(stack: Stack) -> None:
 
 def test_materials_listed_and_downloadable(stack: Stack) -> None:
     items = stack.api.get("/v1/materials").json()
-    assert {i["materialId"] for i in items} == {"mat_dyn5", "mat_p127", "mat_sto1"}
+    assert {i["materialId"] for i in items} == {"mat_dyn5", "mat_p127", "mat_sto1", "mat_aug4"}
     r = stack.api.get(next(i["fileUrl"] for i in items if i["materialId"] == "mat_dyn5"))
     assert r.status_code == 200 and r.content == PDF.read_bytes()
     assert stack.api.get("/v1/materials/case_7f3a/file").status_code == 404  # i casi di import non sono materiali

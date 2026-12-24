@@ -271,13 +271,13 @@ def test_add_a_point_from_a_sentence_of_the_page(grid: Grid) -> None:
     assert v["grid"]["state"] == "DRAFT"
     assert len(grid.add(sid, source, 1, quote, 0).json()["grid"]["concepts"]) == 1  # doppio invio
     v = grid.propose(sid).json()
-    for i, q in enumerate(["Nel 43 a.C.", "Ottaviano, Antonio", "secondo triumvirato", "a Filippi", "Bruto e Cassio",
-                           "le forze di", "Lepido formarono"]):
+    for q in ["Nel 43 a.C.", "Ottaviano, Antonio", "secondo triumvirato", "a Filippi", "Bruto e Cassio",
+              "le forze di", "Lepido formarono"]:
         r = grid.add(sid, source, 1, q, v["grid"]["revision"])
         if r.status_code != 201:
             break
         v = r.json()
-    assert r.status_code == 409 and len(v["grid"]["concepts"]) == 7, i
+    assert r.status_code == 409 and len(v["grid"]["concepts"]) == 7
 
 
 def test_deleting_the_source_removes_its_quotes(grid: Grid) -> None:
