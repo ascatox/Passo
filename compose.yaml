@@ -107,6 +107,10 @@ services:
       PASSO_BLOB_DIR: /var/passo/blobs
       PASSO_URL_SIGNING_SECRET: ${PASSO_URL_SIGNING_SECRET:-dev-only-url-signing-secret-0123456789abcdef}
       PASSO_AI_URL: http://ai:8100
+      # CR-004 «Ripeti con Passo». URL vuoto (predefinito): niente trascrizione, restano riascolto e testo a mano.
+      # `make voce` lo punta al servizio stt.
+      PASSO_STT_URL: ${PASSO_STT_URL:-}
+      PASSO_STT_LABEL: ${PASSO_STT_LABEL:-}
       # Uscita dalla simulazione: in locale solo l'account di prova famiglia-vera@passo.test crea una famiglia vera.
       PASSO_HOUSEHOLD_INVITES: ${PASSO_HOUSEHOLD_INVITES:-famiglia-vera@passo.test}
     volumes:
@@ -137,6 +141,29 @@ services:
     volumes:
       - ./var/fault:/var/passo:ro   # scenario di guasto: make demo-fault
     expose: ["8100"]                 # mai pubblicata verso l'host
+
+  # CR-004: trascrizione sul computer che ospita lo stack. Solo con il profilo "voce" (`make voce`); mai pubblicata.
+  stt:
+    profiles: ["voce"]
+    build:
+      context: .
+      dockerfile: docker/stt.Dockerfile
+    image: passo/stt:local
+    environment:
+      <<: *secrets
+      PASSO_STT_MODE: LOCAL
+      PASSO_STT_HOST: 0.0.0.0
+      PASSO_STT_MODEL: ${PASSO_STT_MODEL:-small}
+      PASSO_STT_THREADS: ${PASSO_STT_THREADS:-0}
+    volumes:
+      - sttmodels:/var/passo/models                              # modello scaricato al primo avvio
+      - ${PASSO_STT_MODEL_DIR:-sttcartella}:/var/passo/model:ro  # oppure una cartella già pronta
+    expose: ["8200"]                                             # mai pubblicata verso l'host
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8200/healthz')"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
 
   worker:
     build:
@@ -169,3 +196,5 @@ services:
 volumes:
   dbdata:
   blobs:
+  sttmodels:
+  sttcartella:

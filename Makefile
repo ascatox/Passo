@@ -12,6 +12,7 @@ CASE ?= *
 ATTEMPT ?= *
 
 .PHONY: help up down migrate seed check test test-unit e2e eval eval-live contracts reset-trials demo-fault demo-fault-clear \
+        voce voce-misura \
         logs ps ipad ipad-offline db-up clean c1 staging-migrate staging-seed staging-smoke
 
 help: ## Elenca i comandi
@@ -22,8 +23,19 @@ up: ## Costruisce le immagini e avvia db, auth (Supabase Auth), core, ai, worker
 	$(COMPOSE) up -d --build ai worker web
 	@echo "Interfaccia: http://localhost:$(or $(PASSO_WEB_PORT),5173)  ·  prontezza: curl -s localhost:8000/readyz"
 
+voce: ## CR-004: come up, con la trascrizione locale (passo-stt, Whisper). Il primo avvio scarica il modello
+	PASSO_STT_URL=http://stt:8200 $(COMPOSE) --profile voce up -d --build ai worker web stt
+	@echo "Interfaccia: http://localhost:$(or $(PASSO_WEB_PORT),5173)"
+	@echo "Modello pronto quando ready è true: $(COMPOSE) --profile voce exec stt python -c \
+	'import urllib.request as u; print(u.urlopen(\"http://127.0.0.1:8200/healthz\").read())'"
+
+STT_PY ?= uv run --all-packages --extra whisper python
+
+voce-misura: ## CR-004: tracce sintetiche di 1, 3 e 5 minuti sul motore vero, rapporto in docs/valutazione/voce-O1.md
+	$(STT_PY) scripts/misura_voce.py $(ARGS)
+
 down: ## Ferma lo stack (i dati restano nel volume)
-	$(COMPOSE) down
+	$(COMPOSE) --profile voce down
 
 db-up: ## Avvia solo PostgreSQL (per make test)
 	$(COMPOSE) up -d --wait db
@@ -112,4 +124,4 @@ ps:
 	$(COMPOSE) ps
 
 clean: ## Ferma tutto e cancella il volume del database
-	$(COMPOSE) down -v
+	$(COMPOSE) --profile voce down -v
