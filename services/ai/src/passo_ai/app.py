@@ -224,13 +224,18 @@ def create_app(adapter: ReplayAdapter | AnthropicAdapter | None = None, service_
         log.info("acquisizione: %d operazioni proposte", len(res.output.ops))
         return JSONResponse(res.model_dump(mode="json"))
 
+    def _live(allowed: bool, shas: set[str]) -> bool:
+        """Il fornitore solo se acceso, autorizzato dal core e per i materiali ammessi; altrimenti le regole."""
+        sources = getattr(adapter, "oral_sources", None)
+        return bool(allowed and getattr(adapter, "oral_enabled", False) and sources is not None and shas <= sources)
+
     @app.post("/internal/v1/oral/concepts", response_model=ConceptsEnvelope, dependencies=[Depends(service)])
     async def oral_concepts(req: ConceptsRequest) -> JSONResponse:
         """Concetti attesi dalle sole pagine ricevute (CR-004 O2): regole locali, salvo LIVE autorizzato
         (PASSO_AI_ORAL_LIVE=1). La griglia curata ha la precedenza: per le sue pagine non si chiama nessuno.
         Se il fornitore fallisce si risponde con l'errore, senza ripiegare sulle regole."""
         started = time.perf_counter()
-        live = getattr(adapter, "oral_enabled", False) and not curated_covers(req)
+        live = _live(req.allow_provider, {p.source_sha for p in req.pages}) and not curated_covers(req)
         if live:
             res = await adapter.oral_concepts(req)
         else:
@@ -243,7 +248,7 @@ def create_app(adapter: ReplayAdapter | AnthropicAdapter | None = None, service_
     async def oral_compare(req: CompareRequest) -> JSONResponse:
         """Confronto tra testo confermato e griglia (CR-004 O3). Nei log solo conteggi, mai il testo."""
         started = time.perf_counter()
-        if getattr(adapter, "oral_enabled", False):
+        if _live(req.allow_provider, {r.source_sha for c in req.concepts for r in c.refs}):
             res = await adapter.oral_compare(req)
         else:
             output = await run_in_threadpool(lambda: validate_compare(compare(req), req))

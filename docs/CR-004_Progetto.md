@@ -28,6 +28,7 @@ Descrive le scelte comuni; esiti e limiti stanno in [UX_progress.md](UX_progress
 | `PASSO_STT_MODE` | stt | `LOCAL` | `LOCAL` (faster-whisper) oppure `REPLAY` (solo local/test) |
 | `PASSO_STT_MODEL` | stt | `small` | nome o cartella del modello Whisper in formato CTranslate2 |
 | `PASSO_AI_ORAL_LIVE` | ai | `0` | dal O3: confronto con il fornitore a pagamento. Spento, nessuna chiamata |
+| `PASSO_ORAL_AI_TIMEOUT_S` | core | `30` | attesa massima del confronto |
 
 `GET /v1/features` riporta `oral` (falso se spenta o se manca la migrazione). In staging la funzione resta spenta.
 

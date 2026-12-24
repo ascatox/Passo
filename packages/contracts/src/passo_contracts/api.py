@@ -1697,6 +1697,7 @@ class OralConfig(ApiModel):
     retention_hours: int
     keep_days: int
     materials: bool = Field(default=False, description="Materiale e punti attesi (CR-004 O2, serve la 0020)")
+    compare: bool = Field(default=False, description="Confronto con il materiale (CR-004 O3, serve la 0021)")
 
 
 class OralSessionCreate(ApiModel):
@@ -1753,6 +1754,7 @@ class OralTurnView(ApiModel):
     revision: int
     confirmed_revision: int | None
     corrects_turn_id: UUID | None
+    concept_id: str | None = Field(default=None, description="Turno su un solo punto (CR-004 O3)")
     segments: list[OralSegmentView]
 
 
@@ -1848,6 +1850,65 @@ class OralGridConfirm(ApiModel):
     grid_revision: Annotated[int, Field(ge=1)]
 
 
+class OralTurnRevision(ApiModel):
+    turn_id: UUID
+    revision: Annotated[int, Field(ge=1)]
+
+
+class OralCompareRequest(ApiModel):
+    request_id: UUID
+    grid_revision: Annotated[int, Field(ge=1)]
+    turns: Annotated[list[OralTurnRevision], Field(min_length=1, max_length=40)]
+    choices: Annotated[list[Annotated[str, Field(max_length=60)]], Field(max_length=14)] = Field(
+        default=[], description="Punti da usare quando due fonti non dicono la stessa cosa")
+
+
+class OralSourceQuote(ApiModel):
+    source_id: str
+    label: str | None
+    page_number: int
+    printed_number: int | None
+    quote: str
+
+
+class OralResult(ApiModel):
+    id: UUID
+    concept_id: str
+    title: str
+    status: Literal["EXPOSED", "PARTIAL", "CONTRAST", "NOT_MENTIONED", "TO_VERIFY"]
+    reason: str = Field(description="Codice del motivo; la frase per lo studente la scrive il web")
+    self_corrected: bool
+    turn_id: UUID | None
+    student_quotes: list[str]
+    source_quotes: list[OralSourceQuote]
+    missing: list[str] = Field(description="Etichette di ciò che manca, se il materiale le ha")
+
+
+class OralConflictOption(ApiModel):
+    concept_id: str
+    title: str
+    source_id: str
+    label: str | None
+    page_number: int
+    printed_number: int | None
+    quote: str
+
+
+class OralConflict(ApiModel):
+    kind: Literal["REVERSED", "DATE"]
+    options: list[OralConflictOption]
+    chosen: str | None = Field(description="Punto scelto dallo studente; null finché non sceglie")
+
+
+class OralComparison(ApiModel):
+    mode: Literal["RULES", "LIVE", "REPLAY"]
+    engine_version: str
+    created_at: datetime
+    outdated: bool = Field(description="Ci sono risposte confermate che non sono ancora state confrontate")
+    results: list[OralResult]
+    conflicts: list[OralConflict]
+
+
 class OralSessionView(ApiModel):
     id: UUID
     profile_id: UUID
@@ -1870,6 +1931,7 @@ class OralSessionView(ApiModel):
     pasted_text: str | None = None
     compare_ready: bool = False
     compare_blocked: Literal["NO_SOURCE", "NO_TEXT", "GRID_NOT_CONFIRMED", "GRID_STALE"] | None = None
+    comparison: OralComparison | None = None
 
 
 class OralTurnCreate(ApiModel):

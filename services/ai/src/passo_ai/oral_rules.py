@@ -952,14 +952,15 @@ def _observation(g: Grid, v: Verdict, turns: list[tuple[TurnInput, list[Sentence
 
 
 def _derived(concept: Concept) -> Concept:
-    """Un concetto scritto a mano senza elementi: si ricavano dalla sua frase, con le stesse regole prudenti."""
+    """Un concetto senza elementi (aggiunto o riscritto dallo studente): si ricavano dal passo citato, con le stesse
+    regole prudenti. Se non bastano resta senza elementi e l'esito è «Da verificare»."""
     if concept.elements:
         return concept
     elements, relations = [], []
     ref = concept.refs[0]
-    page = PageInput(source_id=ref.source_id, source_sha=ref.source_sha, page_index=ref.page_index, text=concept.idea)
-    for n, sent in enumerate(sentences(tokens(concept.idea))):
-        made = rule_concept(page, concept.idea, sent, number=n + 1)
+    page = PageInput(source_id=ref.source_id, source_sha=ref.source_sha, page_index=ref.page_index, text=ref.quote)
+    for n, sent in enumerate(sentences(tokens(ref.quote))):
+        made = rule_concept(page, ref.quote, sent, number=n + 1)
         if made and not elements:
             elements, relations = made.elements, made.relations
     return concept.model_copy(update={"elements": elements, "relations": relations})
@@ -987,7 +988,7 @@ def compare(request: CompareRequest) -> CompareOutput:
     for g in grids:
         cid = g.concept.concept_id
         if not g.items:
-            verdict = Verdict(ObservationStatus.TO_VERIFY, Reason.AMBIGUOUS, [], [])
+            verdict = Verdict(ObservationStatus.TO_VERIFY, Reason.NOT_COMPARABLE, [], [])
         else:
             verdict = judge(g, evidence[cid], turns)
         if verdict.status is ObservationStatus.NOT_MENTIONED and unreadable:

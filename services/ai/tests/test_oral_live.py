@@ -35,7 +35,7 @@ def calls(fake) -> list[dict]:
 def compare_request() -> CompareRequest:
     case = {"turns": [{"segments": ["Ad Azio Ottaviano sconfisse Antonio.",
                                     {"text": "parte dubbia", "unresolved": True}]}]}
-    return request_for(case, concepts_for([1]))
+    return request_for(case, concepts_for([1])).model_copy(update={"allow_provider": True})
 
 
 def answer(**over) -> dict:
@@ -99,15 +99,21 @@ def test_provider_unreachable_is_ai_unavailable(tmp_path, outcome) -> None:
     assert res.status_code == 503 and res.json()["code"] == ErrorCode.AI_UNAVAILABLE.value
 
 
-def test_spend_cap_and_unknown_source_stop_before_the_call(tmp_path) -> None:
+def test_spend_cap_stops_before_the_call_and_unknown_sources_use_rules(tmp_path) -> None:
     client, fake, _ = client_for(tmp_path, message(answer()), limit=0.000001)
     assert post_compare(client, compare_request()).status_code == 429
     client, fake2, _ = client_for(tmp_path, message(answer()))
     req = compare_request()
     real = req.model_copy(update={"concepts": [c.model_copy(update={"refs": [
         r.model_copy(update={"source_sha": "9" * 64}) for r in c.refs]}) for c in req.concepts]})
-    assert post_compare(client, real).status_code == 422
+    assert post_compare(client, real).json()["meta"]["mode"] == "RULES"  # materiale non ammesso: nulla a terzi
     assert calls(fake) == calls(fake2) == []
+
+
+def test_without_the_core_permission_nothing_goes_to_the_provider(tmp_path) -> None:
+    client, fake, adapter = client_for(tmp_path, message(answer()))
+    res = post_compare(client, compare_request().model_copy(update={"allow_provider": False})).json()
+    assert res["meta"]["mode"] == "RULES" and calls(fake) == [] and adapter.oral_calls == 0
 
 
 def test_live_without_oral_authorisation_uses_rules(tmp_path) -> None:
@@ -129,7 +135,7 @@ TEXT = "Cesare vinse a Farsalo nel 48 a.C. contro Pompeo."
 
 
 def pages(sha: str) -> dict:
-    return ConceptsRequest(request_id=uuid4(), subject="Storia", pages=[
+    return ConceptsRequest(request_id=uuid4(), subject="Storia", allow_provider=True, pages=[
         {"source_id": "s1", "source_sha": sha, "page_index": 0, "text": TEXT}]).model_dump(mode="json")
 
 

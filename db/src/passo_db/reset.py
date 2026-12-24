@@ -18,6 +18,7 @@ import psycopg
 from .config import owner_dsn
 
 TABLES = [
+    "app.oral_evidence",
     "app.oral_concept",
     "app.oral_source",
     "app.oral_segment",

@@ -3110,6 +3110,8 @@
           "ORAL_GRID",
           "ORAL_GRID_UNAVAILABLE",
           "STT_TIMEOUT",
+          "ORAL_COMPARE",
+          "ORAL_COMPARE_UNAVAILABLE",
           "TRIAL_OPEN_ITEMS",
           "TRIAL_CLOSED",
           "IDEMPOTENCY_KEY_REQUIRED",
@@ -4139,6 +4141,100 @@
         "title": "OralChosenSource",
         "type": "object"
       },
+      "OralCompareRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "choices": {
+            "default": [],
+            "description": "Punti da usare quando due fonti non dicono la stessa cosa",
+            "items": {
+              "maxLength": 60,
+              "type": "string"
+            },
+            "maxItems": 14,
+            "title": "Choices",
+            "type": "array"
+          },
+          "gridRevision": {
+            "minimum": 1.0,
+            "title": "Gridrevision",
+            "type": "integer"
+          },
+          "requestId": {
+            "format": "uuid",
+            "title": "Requestid",
+            "type": "string"
+          },
+          "turns": {
+            "items": {
+              "$ref": "#/components/schemas/OralTurnRevision"
+            },
+            "maxItems": 40,
+            "minItems": 1,
+            "title": "Turns",
+            "type": "array"
+          }
+        },
+        "required": [
+          "requestId",
+          "gridRevision",
+          "turns"
+        ],
+        "title": "OralCompareRequest",
+        "type": "object"
+      },
+      "OralComparison": {
+        "additionalProperties": false,
+        "properties": {
+          "conflicts": {
+            "items": {
+              "$ref": "#/components/schemas/OralConflict"
+            },
+            "title": "Conflicts",
+            "type": "array"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
+          },
+          "engineVersion": {
+            "title": "Engineversion",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "RULES",
+              "LIVE",
+              "REPLAY"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "outdated": {
+            "description": "Ci sono risposte confermate che non sono ancora state confrontate",
+            "title": "Outdated",
+            "type": "boolean"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/OralResult"
+            },
+            "title": "Results",
+            "type": "array"
+          }
+        },
+        "required": [
+          "mode",
+          "engineVersion",
+          "createdAt",
+          "outdated",
+          "results",
+          "conflicts"
+        ],
+        "title": "OralComparison",
+        "type": "object"
+      },
       "OralConceptAdd": {
         "additionalProperties": false,
         "properties": {
@@ -4298,6 +4394,12 @@
       "OralConfig": {
         "additionalProperties": false,
         "properties": {
+          "compare": {
+            "default": false,
+            "description": "Confronto con il materiale (CR-004 O3, serve la 0021)",
+            "title": "Compare",
+            "type": "boolean"
+          },
           "destination": {
             "anyOf": [
               {
@@ -4379,6 +4481,103 @@
           "revision"
         ],
         "title": "OralConfirm",
+        "type": "object"
+      },
+      "OralConflict": {
+        "additionalProperties": false,
+        "properties": {
+          "chosen": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Punto scelto dallo studente; null finché non sceglie",
+            "title": "Chosen"
+          },
+          "kind": {
+            "enum": [
+              "REVERSED",
+              "DATE"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/OralConflictOption"
+            },
+            "title": "Options",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "options",
+          "chosen"
+        ],
+        "title": "OralConflict",
+        "type": "object"
+      },
+      "OralConflictOption": {
+        "additionalProperties": false,
+        "properties": {
+          "conceptId": {
+            "title": "Conceptid",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "pageNumber": {
+            "title": "Pagenumber",
+            "type": "integer"
+          },
+          "printedNumber": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Printednumber"
+          },
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          },
+          "sourceId": {
+            "title": "Sourceid",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "conceptId",
+          "title",
+          "sourceId",
+          "label",
+          "pageNumber",
+          "printedNumber",
+          "quote"
+        ],
+        "title": "OralConflictOption",
         "type": "object"
       },
       "OralFinish": {
@@ -4730,6 +4929,92 @@
         "title": "OralRefView",
         "type": "object"
       },
+      "OralResult": {
+        "additionalProperties": false,
+        "properties": {
+          "conceptId": {
+            "title": "Conceptid",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "missing": {
+            "description": "Etichette di ciò che manca, se il materiale le ha",
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "reason": {
+            "description": "Codice del motivo; la frase per lo studente la scrive il web",
+            "title": "Reason",
+            "type": "string"
+          },
+          "selfCorrected": {
+            "title": "Selfcorrected",
+            "type": "boolean"
+          },
+          "sourceQuotes": {
+            "items": {
+              "$ref": "#/components/schemas/OralSourceQuote"
+            },
+            "title": "Sourcequotes",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "EXPOSED",
+              "PARTIAL",
+              "CONTRAST",
+              "NOT_MENTIONED",
+              "TO_VERIFY"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "studentQuotes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Studentquotes",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "turnId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turnid"
+          }
+        },
+        "required": [
+          "id",
+          "conceptId",
+          "title",
+          "status",
+          "reason",
+          "selfCorrected",
+          "turnId",
+          "studentQuotes",
+          "sourceQuotes",
+          "missing"
+        ],
+        "title": "OralResult",
+        "type": "object"
+      },
       "OralRole": {
         "enum": [
           "STUDENT",
@@ -4986,6 +5271,16 @@
             "title": "Compareready",
             "type": "boolean"
           },
+          "comparison": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OralComparison"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "createdAt": {
             "format": "date-time",
             "title": "Createdat",
@@ -5115,6 +5410,54 @@
           "turns"
         ],
         "title": "OralSessionView",
+        "type": "object"
+      },
+      "OralSourceQuote": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "pageNumber": {
+            "title": "Pagenumber",
+            "type": "integer"
+          },
+          "printedNumber": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Printednumber"
+          },
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          },
+          "sourceId": {
+            "title": "Sourceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sourceId",
+          "label",
+          "pageNumber",
+          "printedNumber",
+          "quote"
+        ],
+        "title": "OralSourceQuote",
         "type": "object"
       },
       "OralSpan": {
@@ -5253,6 +5596,27 @@
         "title": "OralTurnCreate",
         "type": "object"
       },
+      "OralTurnRevision": {
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "turnId": {
+            "format": "uuid",
+            "title": "Turnid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "turnId",
+          "revision"
+        ],
+        "title": "OralTurnRevision",
+        "type": "object"
+      },
       "OralTurnState": {
         "enum": [
           "OPEN",
@@ -5265,6 +5629,18 @@
       "OralTurnView": {
         "additionalProperties": false,
         "properties": {
+          "conceptId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Turno su un solo punto (CR-004 O3)",
+            "title": "Conceptid"
+          },
           "confirmedRevision": {
             "anyOf": [
               {
@@ -18133,6 +18509,187 @@
           }
         },
         "summary": "Oral Active",
+        "tags": [
+          "ripeti"
+        ]
+      }
+    },
+    "/v1/oral/sessions/{session_id}/compare": {
+      "post": {
+        "description": "Confronta i turni confermati con i punti confermati. Stesso requestId: nessuna seconda chiamata.",
+        "operationId": "compare_oral_v1_oral_sessions__session_id__compare_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OralCompareRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OralSessionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict"
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Gone"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Failed"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Content Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unprocessable Content"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Required"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Compare Oral",
         "tags": [
           "ripeti"
         ]

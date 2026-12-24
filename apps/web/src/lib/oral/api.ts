@@ -31,6 +31,9 @@ export const oralApi = {
     title: string | null }) => api<OralSessionView>(`${S}/${id}/grid/concepts`, { method: "POST", body }),
   confirmGrid: (id: string, gridRevision: number) =>
     api<OralSessionView>(`${S}/${id}/grid/confirm`, { method: "POST", body: { gridRevision } }),
+  compare: (id: string, body: { requestId: string; gridRevision: number;
+    turns: { turnId: string; revision: number }[]; choices?: string[] }) =>
+    api<OralSessionView>(`${S}/${id}/compare`, { method: "POST", body }),
   addTurn: (sessionId: string, id: string, correctsTurnId: string | null) =>
     api<unknown>(`${S}/${sessionId}/turns`, { method: "POST", body: { id, correctsTurnId } }),
   putSegment: (turnId: string, s: LocalSegment) =>

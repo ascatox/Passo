@@ -65,6 +65,8 @@ class Settings:
     hint_timeout_s: float = field(default_factory=lambda: float(os.environ.get("PASSO_HINT_TIMEOUT_S", "8")))
     formulary_timeout_s: float = field(default_factory=lambda: float(os.environ.get("PASSO_FORMULARY_TIMEOUT_S",
                                                                                      "30")))
+    # CR-004 O3 · confronto orale: le regole rispondono subito; il limite serve al fornitore, se acceso.
+    oral_ai_timeout_s: float = field(default_factory=lambda: float(os.environ.get("PASSO_ORAL_AI_TIMEOUT_S", "30")))
     # CR-001 · acquisizione in linguaggio naturale: chiamata sincrona a passo-ai con il solo testo del messaggio.
     capture_timeout_s: float = field(default_factory=lambda: float(os.environ.get("PASSO_CAPTURE_TIMEOUT_S", "25")))
 

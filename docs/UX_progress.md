@@ -21,6 +21,7 @@ iterazione aggiunge qui prove, limiti e la prossima.
 | I11–I15 · Tutor adattivo (CR-003) | da fare, solo se la prova lo giustifica | — |
 | O1 · Ripeti con Passo: ascolto e trascrizione (CR-004) | consegnata (24/12), prova su iPad aperta | sezione O1 qui sotto e [Rapporto_CR-004_O1.md](Rapporto_CR-004_O1.md) |
 | O2 · Materiale e punti attesi (CR-004) | consegnata (24/12), prova su iPad aperta | sezione O2 qui sotto e [Rapporto_CR-004_O2.md](Rapporto_CR-004_O2.md) |
+| O3 · Confronto con il materiale (CR-004) | consegnata (24/12), prova su iPad aperta | sezione O3 qui sotto e [Rapporto_CR-004_O3.md](Rapporto_CR-004_O3.md) |
 
 ## CR-001 · prima consegna (21/12/2026)
 
@@ -565,3 +566,23 @@ pensato per testi di storia: su testi di altre materie può non trovare punti. L
 provato con un fornitore.
 
 **Prossimo passo.** O3, confronto semantico (OR07–OR09) sopra la griglia confermata.
+
+## O3 · Confronto con il materiale (CR-004, 24/12/2026)
+
+Dettagli, scelte e limiti nel [rapporto](Rapporto_CR-004_O3.md).
+
+**Cosa cambia.** Con il testo e i punti confermati, «Confronta con il materiale» mostra per ogni punto l'esito a parole
+e le due frasi affiancate, con «Apri la pagina». Fonti che non coincidono: lo studente sceglie quale usare.
+
+**File.** `services/core/src/passo_core/oral_compare.py`, `oral_evidence.py`, `oral.py`, `oral_grid.py`;
+`services/ai` (`app.py`, `oral_rules.py`); `packages/contracts`; `apps/web/src/components/oral/OralResults.tsx`,
+`lib/oral/review.ts`.
+
+**Migrazione.** `0021_oral_evidence`, da eseguire insieme alle altre della CR-004. Senza, restano O1 e O2.
+
+**Prove.** OR07, OR08, OR09 superate (`test_oral_compare.py`, `cr004-o3-confronto.spec.ts`), motore a regole, testo
+scritto a mano. Screenshot in `passo/cr-004-o3/`.
+
+**Limiti.** Regole semplici; iPad, Safari e WebKit non provati; fornitore LIVE solo con client finto.
+
+**Prossimo passo.** O4: riscontro breve, ripetizione di un punto, contestazione.

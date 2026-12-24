@@ -79,6 +79,8 @@ class Reason(StrEnum):
     AMBIGUOUS = "AMBIGUOUS"
     UNRESOLVED_TEXT = "UNRESOLVED_TEXT"
     NO_VALID_QUOTE = "NO_VALID_QUOTE"
+    NOT_COMPARABLE = "NOT_COMPARABLE"  # del punto non si ricavano elementi da confrontare
+    SOURCE_CONFLICT = "SOURCE_CONFLICT"  # due fonti dicono cose diverse: sceglie lo studente (core)
 
 
 class OralMode(StrEnum):
@@ -181,6 +183,7 @@ class ConceptsRequest(StrictModel):
     subject: Annotated[str, Field(min_length=1, max_length=80)]
     topic: Annotated[str, Field(max_length=200)] | None = None
     pages: list[PageInput] = Field(min_length=1, max_length=20)
+    allow_provider: bool = False  # il core lo consente; senza, il motore è a regole
 
 
 class ConceptsOutput(StrictModel):
@@ -216,6 +219,7 @@ class CompareRequest(StrictModel):
     request_id: UUID
     concepts: list[Concept] = Field(min_length=1, max_length=MAX_CONCEPTS)
     turns: list[TurnInput] = Field(min_length=1, max_length=40, description="In ordine di tempo")
+    allow_provider: bool = False  # il core lo consente; senza, il motore è a regole
 
     @model_validator(mode="after")
     def _unique(self) -> Self:

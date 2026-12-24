@@ -851,6 +851,8 @@ export interface OralConfig {
   keepDays: number;
   /** CR-004 O2: materiale e punti attesi (serve la migrazione 0020). */
   materials?: boolean;
+  /** CR-004 O3: confronto con il materiale (serve la migrazione 0021). */
+  compare?: boolean;
 }
 
 export interface OralSpan { from: number; to: number }
@@ -879,6 +881,8 @@ export interface OralTurnView {
   revision: number;
   confirmedRevision: number | null;
   correctsTurnId: string | null;
+  /** CR-004 O3: turno su un solo punto. */
+  conceptId?: string | null;
   segments: OralSegmentView[];
 }
 
@@ -905,6 +909,25 @@ export interface OralSessionView {
   pastedText?: string | null;
   compareReady?: boolean;
   compareBlocked?: "NO_SOURCE" | "NO_TEXT" | "GRID_NOT_CONFIRMED" | "GRID_STALE" | null;
+  /** CR-004 O3: assente senza la migrazione 0021 o finché non c'è un confronto valido. */
+  comparison?: OralComparison | null;
+}
+
+// --- CR-004 O3 · confronto ----------------------------------------------------------------------
+
+export type OralStatus = "EXPOSED" | "PARTIAL" | "CONTRAST" | "NOT_MENTIONED" | "TO_VERIFY";
+export interface OralSourceQuote {
+  sourceId: string; label: string | null; pageNumber: number; printedNumber: number | null; quote: string;
+}
+export interface OralResult {
+  id: string; conceptId: string; title: string; status: OralStatus; reason: string; selfCorrected: boolean;
+  turnId: string | null; studentQuotes: string[]; sourceQuotes: OralSourceQuote[]; missing: string[];
+}
+export interface OralConflictOption extends OralSourceQuote { conceptId: string; title: string }
+export interface OralConflict { kind: "REVERSED" | "DATE"; options: OralConflictOption[]; chosen: string | null }
+export interface OralComparison {
+  mode: "RULES" | "LIVE" | "REPLAY"; engineVersion: string; createdAt: string; outdated: boolean;
+  results: OralResult[]; conflicts: OralConflict[];
 }
 
 // --- CR-004 O2 · materiale e punti attesi -------------------------------------------------------

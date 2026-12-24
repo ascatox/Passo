@@ -86,14 +86,19 @@ def test_instructions_in_the_source_or_in_the_speech_have_no_effect() -> None:
 
 def test_student_concept_without_elements_uses_its_sentence() -> None:
     base = concepts_for([0, 1])[0]
+    sentence = "Cesare vinse a Farsalo contro Pompeo nel 48 a.C."
     typed = Concept.model_validate(base.model_dump() | {
-        "concept_id": "mio", "idea": "Cesare vinse a Farsalo contro Pompeo nel 48 a.C.", "elements": [],
+        "concept_id": "mio", "idea": "Una mia frase diversa dalla fonte.", "elements": [],
+        "refs": [base.refs[0].model_dump() | {"quote": sentence}],
         "relations": [], "questions": [], "hints": [], "links": [], "origin": "STUDENT"})
     req = CompareRequest(request_id=uuid4(), concepts=[typed], turns=[
         {"turn_id": "t", "revision": 1,
          "segments": [{"segment_id": "s", "text": "Cesare sconfisse Pompeo a Farsalo."}]}])
     out = validate_compare(compare(req), req).observations[0]
-    assert out.status in (S.EXPOSED, S.PARTIAL)
+    assert out.status in (S.EXPOSED, S.PARTIAL)  # gli elementi vengono dal passo citato, non dall'idea
+    bare = typed.model_copy(update={"refs": [typed.refs[0].model_copy(update={"quote": "pochi dati qui"})]})
+    out = compare(req.model_copy(update={"concepts": [bare]})).observations[0]
+    assert (out.status, out.reason) == (S.TO_VERIFY, Reason.NOT_COMPARABLE)
 
 
 def test_deterministic_and_fast() -> None:

@@ -35,7 +35,7 @@ from passo_contracts.oral import (
     validate_concepts,
 )
 
-from . import oral, oral_material, profiles
+from . import documents, oral, oral_evidence, oral_material, profiles
 from .errors import ApiError
 from .settings import Settings
 
@@ -176,6 +176,7 @@ def put_materials(cur: psycopg.Cursor, settings: Settings, household_id: UUID, s
                     "VALUES (%s, %s, %s, %s, %s, %s)", (household_id, session_id, ord_, source_id, sha256, pages))
     # Materiale nuovo, griglia nuova: i punti di prima non valgono più.
     cur.execute("DELETE FROM app.oral_concept WHERE session_id = %s", (session_id,))
+    oral_evidence.drop_session(cur, session_id)
     cur.execute("UPDATE app.oral_session SET pasted_text = %s, materials_revision = materials_revision + 1, "
                 "grid_request_id = NULL, grid_revision = grid_revision + (grid_state <> 'NONE')::int, "
                 "grid_state = CASE WHEN grid_state = 'NONE' THEN 'NONE' ELSE 'STALE' END WHERE id = %s",
@@ -195,7 +196,7 @@ class Pending:
     source_ids: list[UUID]
 
 
-def prepare(cur: psycopg.Cursor, session_id: UUID, request_id: UUID) -> Pending | None:
+def prepare(cur: psycopg.Cursor, session_id: UUID, request_id: UUID, synthetic: bool = False) -> Pending | None:
     """None: questa richiesta ha già scritto la griglia (doppio invio)."""
     s = oral._open(cur, session_id)
     m = oral_material.meta(cur, session_id)
@@ -206,8 +207,10 @@ def prepare(cur: psycopg.Cursor, session_id: UUID, request_id: UUID) -> Pending 
         raise ApiError(409, ErrorCode.ORAL_GRID, "Aggiungi il materiale per confrontare la tua spiegazione")
     for p in pages:
         p["text"] = p["text"][:20000]
+    allow = synthetic or documents.active(cur)  # famiglie vere: nulla a terzi senza il consenso ai documenti
     request = ConceptsRequest.model_validate({
-        "request_id": request_id, "subject": s["subject"], "topic": s["topic"], "pages": pages[:MAX_PAGES]})
+        "request_id": request_id, "allow_provider": allow, "subject": s["subject"], "topic": s["topic"],
+        "pages": pages[:MAX_PAGES]})
     return Pending(request, m["materials_revision"], m["grid_revision"], _session_sources(cur, session_id))
 
 
@@ -245,6 +248,7 @@ def store(cur: psycopg.Cursor, settings: Settings, household_id: UUID, session_i
             (p.source_id, p.page_index, p.source_sha) for p in pending.request.pages} and len(now) <= MAX_PAGES:
         raise _changed_material()
     cur.execute("DELETE FROM app.oral_concept WHERE session_id = %s", (session_id,))
+    oral_evidence.drop_session(cur, session_id)
     for ord_, c in enumerate(envelope.output.concepts):
         data = c.model_dump(mode="json")
         refs = data.pop("refs")
@@ -268,6 +272,7 @@ def _expect(m: dict, revision: int) -> None:
 
 
 def _bump(cur: psycopg.Cursor, session_id: UUID, state: str) -> None:
+    oral_evidence.drop_session(cur, session_id)
     cur.execute("UPDATE app.oral_session SET grid_state = %s, grid_revision = grid_revision + 1 WHERE id = %s",
                 (state, session_id))
     oral._touch(cur, session_id)

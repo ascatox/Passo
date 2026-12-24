@@ -172,6 +172,12 @@ def forget_source(cur: psycopg.Cursor, source_id: UUID, *, dry_run: bool) -> int
                     "grid_revision = grid_revision + (grid_state <> 'NONE')::int, "
                     "grid_state = CASE WHEN grid_state = 'NONE' THEN 'NONE' ELSE 'STALE' END WHERE id = %s",
                     (session_id,))
+        cur.execute("SELECT to_regclass('app.oral_evidence') IS NOT NULL AS ready")
+        if cur.fetchone()["ready"]:  # le prove citano la fonte
+            cur.execute("DELETE FROM app.oral_evidence WHERE session_id = %s", (session_id,))
+            cur.execute("UPDATE app.oral_session SET compare_request_id = NULL, source_choices = '[]', "
+                        "source_conflicts = '[]' WHERE id = %s",
+                        (session_id,))
         for c in concepts(cur, session_id):
             if not any(r["source_id"] == str(source_id) for r in c["refs"]):
                 continue
