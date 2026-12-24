@@ -1,5 +1,5 @@
 /** Le parole del confronto (CR-004 O3). Mai numeri, voti o percentuali: solo frasi per lo studente. */
-import type { OralComparison, OralResult, OralSessionView, OralStatus } from "../../api/types";
+import type { OralComparison, OralResult, OralReviewItem, OralSessionView, OralStatus } from "../../api/types";
 
 export const STATUS_WORD: Record<OralStatus, string> = {
   EXPOSED: "Spiegato",
@@ -41,4 +41,19 @@ export const ENGINE_NOTE: Record<OralComparison["mode"], string> = {
 export function confirmedTurns(view: OralSessionView): { turnId: string; revision: number }[] {
   return view.turns.filter((t) => t.role === "STUDENT" && t.state === "CONFIRMED" && !t.conceptId)
     .sort((a, b) => a.ord - b.ord).map((t) => ({ turnId: t.id, revision: t.revision }));
+}
+
+/** Le frasi del riscontro breve, per un punto da riprendere. Non dicono la risposta. */
+export const TODO_LINE: Record<OralStatus, string> = {
+  EXPOSED: "spiegato",
+  PARTIAL: "manca una parte.",
+  CONTRAST: "la pagina dice una cosa diversa. Controlla.",
+  NOT_MENTIONED: "non ne abbiamo ancora parlato.",
+  TO_VERIFY: "non riesco a dirlo con certezza.",
+};
+
+/** «Prima volta» e «Dopo»: la risposta di dopo non cancella quella di prima. */
+export function history(item: Pick<OralReviewItem, "first" | "after">): string | null {
+  return item.after ? `Prima volta: ${STATUS_WORD[item.first].toLowerCase()}. Dopo: ${
+    STATUS_WORD[item.after].toLowerCase()}.` : null;
 }

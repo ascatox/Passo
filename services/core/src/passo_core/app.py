@@ -71,6 +71,7 @@ from passo_contracts.api import (
     OralConceptPatch,
     OralConfig,
     OralConfirm,
+    OralContest,
     OralFinish,
     OralGridConfirm,
     OralGridPropose,
@@ -144,6 +145,7 @@ from . import (
     oral_evidence,
     oral_grid,
     oral_material,
+    oral_review,
     oral_stt,
     pins,
     planning,
@@ -714,7 +716,7 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
         engine = jobs.engine() if settings.oral else None
         with oral_tx(p) as (cur, ctx):
             return oral_json(oral.config(settings, engine, ctx.synthetic, oral_material.ready(cur),
-                                         oral_evidence.ready(cur)))
+                                         oral_evidence.ready(cur), oral_review.ready(cur)))
 
     @app.post("/v1/oral/sessions", response_model=OralSessionView, status_code=201, tags=["ripeti"],
               responses=ERRORS)
@@ -801,6 +803,12 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
 
         return oral_json(await run_in_threadpool(accept), 202)
 
+    @app.delete("/v1/oral/turns/{turn_id}", response_model=OralSessionView, tags=["ripeti"], responses=ERRORS)
+    def delete_oral_turn(p: Auth, turn_id: UUID) -> JSONResponse:
+        """Scarta la risposta a una domanda su un punto (CR-004 O4). Il resto della prova resta."""
+        with oral_tx(p) as (cur, _):
+            return oral_json(oral.remove_point_turn(cur, settings, turn_id))
+
     @app.post("/v1/oral/turns/{turn_id}/close", response_model=OralSessionView, tags=["ripeti"], responses=ERRORS)
     def close_oral_turn(p: Auth, turn_id: UUID, body: OralTurnClose) -> JSONResponse:
         with oral_tx(p) as (cur, _):
@@ -826,7 +834,7 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
               responses=ERRORS)
     def finish_oral(p: Auth, session_id: UUID, body: OralFinish) -> JSONResponse:
         with oral_tx(p) as (cur, _):
-            return oral_json(oral.finish(cur, settings, session_id, body.keep_text))
+            return oral_json(oral.finish(cur, settings, session_id, body.keep_text, body.keep_results))
 
     @app.post("/v1/oral/sessions/{session_id}/discard", status_code=204, tags=["ripeti"], responses=ERRORS,
               response_class=Response)
@@ -910,6 +918,17 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
         with oral_tx(p) as (cur, ctx):  # accesso ricontrollato
             oral_compare.require(cur)
             return oral_json(oral_compare.store(cur, settings, ctx.household_id, session_id, pending, answer))
+
+    @app.put("/v1/oral/sessions/{session_id}/evidence/{evidence_id}/contest", response_model=OralSessionView,
+             tags=["ripeti"], responses=ERRORS)
+    def contest_oral(p: Auth, session_id: UUID, evidence_id: UUID, body: OralContest) -> JSONResponse:
+        """Contesta (o no) un'osservazione: resta visibile, ma non pesa sul riscontro."""
+        with oral_tx(p) as (cur, _):
+            oral_review.require(cur)
+            oral._open(cur, session_id)
+            oral_review.contest(cur, session_id, evidence_id, body.contested, body.note)
+            oral._touch(cur, session_id)
+            return oral_json(oral.view(cur, settings, session_id))
 
     # --- attività inserite a mano (CR-002 I3.2) ------------------------------------
 

@@ -853,6 +853,8 @@ export interface OralConfig {
   materials?: boolean;
   /** CR-004 O3: confronto con il materiale (serve la migrazione 0021). */
   compare?: boolean;
+  /** CR-004 O4: riscontro, nuova prova ed esiti conservati (serve la migrazione 0022). */
+  review?: boolean;
 }
 
 export interface OralSpan { from: number; to: number }
@@ -883,6 +885,8 @@ export interface OralTurnView {
   correctsTurnId: string | null;
   /** CR-004 O3: turno su un solo punto. */
   conceptId?: string | null;
+  /** La domanda a cui il turno risponde. */
+  question?: string | null;
   segments: OralSegmentView[];
 }
 
@@ -911,6 +915,27 @@ export interface OralSessionView {
   compareBlocked?: "NO_SOURCE" | "NO_TEXT" | "GRID_NOT_CONFIRMED" | "GRID_STALE" | null;
   /** CR-004 O3: assente senza la migrazione 0021 o finché non c'è un confronto valido. */
   comparison?: OralComparison | null;
+  /** CR-004 O4. */
+  review?: OralReview | null;
+  outcomes?: OralOutcome[];
+  evidenceKept?: boolean;
+}
+
+// --- CR-004 O4 · riscontro ----------------------------------------------------------------------
+
+export interface OralReviewItem {
+  conceptId: string; title: string; first: OralStatus; after: OralStatus | null; reason: string;
+}
+export interface OralReview {
+  headline: string; good: OralReviewItem[]; priorities: OralReviewItem[]; others: OralReviewItem[];
+  contested: OralReviewItem[];
+  next: { conceptId: string; questionText: string; reason: OralStatus } | null;
+}
+export interface OralOutcome {
+  conceptId: string; title: string; first: OralStatus; after: OralStatus | null; contested: boolean;
+  pages: { sourceId: string; label: string | null; pageNumber: number; printedNumber: number | null;
+    available: boolean }[];
+  createdAt: string;
 }
 
 // --- CR-004 O3 · confronto ----------------------------------------------------------------------
@@ -922,6 +947,8 @@ export interface OralSourceQuote {
 export interface OralResult {
   id: string; conceptId: string; title: string; status: OralStatus; reason: string; selfCorrected: boolean;
   turnId: string | null; studentQuotes: string[]; sourceQuotes: OralSourceQuote[]; missing: string[];
+  /** CR-004 O4: risposta data ripetendo solo questo punto; contestazione. */
+  followUp?: boolean; contested?: boolean; contestNote?: string | null;
 }
 export interface OralConflictOption extends OralSourceQuote { conceptId: string; title: string }
 export interface OralConflict { kind: "REVERSED" | "DATE"; options: OralConflictOption[]; chosen: string | null }

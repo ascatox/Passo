@@ -24,7 +24,8 @@ export function OralDone({ view, keepDays, busy, points, comparing, onEdit, onCo
       <ol className="oral-turns">
         {turns.map((t, i) => (
           <li key={t.id} data-testid="oral-turn">
-            <p className="hint">{t.correctsTurnId ? "Correzione della risposta" : `Risposta ${i + 1}`}
+            <p className="hint">{t.conceptId ? `Domanda: ${t.question ?? "su un punto"}`
+              : t.correctsTurnId ? "Correzione della risposta" : `Risposta ${i + 1}`}
               {t.state !== "CONFIRMED" && " · da confermare"}</p>
             <p className="oral-text">{turnText(t)}</p>
             <button type="button" className="link-button" onClick={() => onEdit(t.id)}

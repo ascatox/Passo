@@ -28,7 +28,7 @@ from passo_contracts.oral import (
     validate_compare,
 )
 
-from . import documents, oral, oral_evidence, oral_grid, oral_material
+from . import documents, oral, oral_evidence, oral_grid, oral_material, oral_review
 from .db import HouseholdContext
 from .errors import ApiError
 from .settings import Settings
@@ -220,6 +220,11 @@ def store(cur: psycopg.Cursor, settings: Settings, household_id: UUID, session_i
     follow_up = pending.only is not None
     observed = {o.concept_id: o for o in envelope.output.observations}
     asked = [c.concept_id for c in answer.request.concepts]
+    contested = []
+    if oral_review.ready(cur):  # una contestazione resta se il confronto ridà lo stesso esito sulle stesse frasi
+        cur.execute("SELECT concept_id, status, student_quotes, contest_note FROM app.oral_evidence "
+                    "WHERE session_id = %s AND follow_up = %s AND contested", (session_id, follow_up))
+        contested = cur.fetchall()
     cur.execute("DELETE FROM app.oral_evidence WHERE session_id = %s AND follow_up = %s AND concept_id = ANY(%s)",
                 (session_id, follow_up, [*asked, *answer.dropped]))
     meta = envelope.meta
@@ -238,6 +243,11 @@ def store(cur: psycopg.Cursor, settings: Settings, household_id: UUID, session_i
              Jsonb([q.model_dump(mode="json") for q in o.source_quotes] if o else []),
              Jsonb(o.missing if o else []), bool(o and o.self_corrected), meta.mode.value, meta.engine_version,
              oral_evidence.RULE_VERSION))
+    for old in contested:
+        cur.execute("UPDATE app.oral_evidence SET contested = true, contest_note = %s WHERE session_id = %s "
+                    "AND follow_up = %s AND concept_id = %s AND status = %s AND student_quotes = %s",
+                    (old["contest_note"], session_id, follow_up, old["concept_id"], old["status"],
+                     Jsonb(old["student_quotes"])))
     cur.execute("UPDATE app.oral_session SET compare_request_id = %s, source_choices = %s, source_conflicts = %s "
                 "WHERE id = %s", (pending.request_id, Jsonb(answer.choices), Jsonb(answer.conflicts), session_id))
     oral._touch(cur, session_id)

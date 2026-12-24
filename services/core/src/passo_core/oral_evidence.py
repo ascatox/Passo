@@ -90,7 +90,7 @@ def view(cur: psycopg.Cursor, session_id: UUID, grid_state: str) -> dict | None:
         return None
     meta = oral_material.meta(cur, session_id)
     rows = current(cur, session_id, meta["grid_revision"])
-    if not rows:
+    if all(r["follow_up"] for r in rows):  # manca il confronto della risposta: c'è da rifarlo
         return None
     concepts = oral_material.concepts(cur, session_id)
     by_id = {c["concept_id"]: c for c in concepts}
@@ -112,7 +112,7 @@ def view(cur: psycopg.Cursor, session_id: UUID, grid_state: str) -> dict | None:
                               "pageNumber": q["page_index"] + 1,
                               "printedNumber": pages.get((q["source_id"], q["page_index"])), "quote": q["quote"]}
                              for q in r["source_quotes"]],
-            "missing": [parts[m] for m in r["missing"] if m in parts]})
+            "missing": [parts[m] for m in r["missing"] if m in parts], "followUp": r["follow_up"]})
     spontaneous = {t["turnId"] for r in rows if not r["follow_up"] for t in r["turns"]}
     turns = turn_states(cur, session_id)
     outdated = any(t["role"] == "STUDENT" and t["state"] == "CONFIRMED" and not t["concept_id"]

@@ -22,6 +22,7 @@ iterazione aggiunge qui prove, limiti e la prossima.
 | O1 · Ripeti con Passo: ascolto e trascrizione (CR-004) | consegnata (24/12), prova su iPad aperta | sezione O1 qui sotto e [Rapporto_CR-004_O1.md](Rapporto_CR-004_O1.md) |
 | O2 · Materiale e punti attesi (CR-004) | consegnata (24/12), prova su iPad aperta | sezione O2 qui sotto e [Rapporto_CR-004_O2.md](Rapporto_CR-004_O2.md) |
 | O3 · Confronto con il materiale (CR-004) | consegnata (24/12), prova su iPad aperta | sezione O3 qui sotto e [Rapporto_CR-004_O3.md](Rapporto_CR-004_O3.md) |
+| O4 · Riscontro e nuova prova (CR-004) | consegnata (24/12), prova su iPad aperta | sezione O4 qui sotto e [Rapporto_CR-004_O4.md](Rapporto_CR-004_O4.md) |
 
 ## CR-001 · prima consegna (21/12/2026)
 
@@ -586,3 +587,23 @@ scritto a mano. Screenshot in `passo/cr-004-o3/`.
 **Limiti.** Regole semplici; iPad, Safari e WebKit non provati; fornitore LIVE solo con client finto.
 
 **Prossimo passo.** O4: riscontro breve, ripetizione di un punto, contestazione.
+
+## O4 · Riscontro e nuova prova (CR-004, 24/12/2026)
+
+Dettagli, scelte e limiti nel [rapporto](Rapporto_CR-004_O4.md).
+
+**Cosa cambia.** Dopo il confronto, «Com'è andata» in poche righe con «Prova una domanda». Si ripete un solo punto
+(«Prima volta» e «Dopo»), si contesta un'osservazione, alla chiusura si sceglie che cosa conservare. «Prove concluse»
+in «Ripeti».
+
+**File.** `services/core/src/passo_core/domain/oral_review.py`, `oral_review.py`, `oral.py`, `oral_compare.py`,
+`app.py`; `packages/contracts`; `apps/web/src/components/oral/` (`OralFeedback.tsx`, `OralClose.tsx`, `OralPast.tsx`).
+
+**Migrazione.** `0022_oral_review`, da eseguire insieme alle altre della CR-004. Senza, restano O1, O2 e O3.
+
+**Prove.** Giorno 1, OR10, OR11, OR12 superate (`cr004-o4-riscontro.spec.ts`, `test_oral_review.py`). Giorno 1 anche
+con il motore vocale locale su voce sintetica. Screenshot in `passo/cr-004-o4/`.
+
+**Limiti.** Regole semplici; iPad, Safari e WebKit non provati; fornitore LIVE solo con client finto.
+
+**Prossimo passo.** O5 della CR-004; prima, prova su iPad delle quattro iterazioni.

@@ -733,3 +733,16 @@ main.today .now-subject { overflow-wrap: anywhere; }
 .oral-pair blockquote { margin: 0.25rem 0; padding: 0 0 0 0.75rem; border-left: 3px solid var(--action-line); }
 .oral-conflict { border: 2px solid var(--action-line); border-radius: var(--radius-sm); padding: 0.75rem 0.9rem; margin: 0.75rem 0; min-width: 0; }
 .oral-conflict legend { font-weight: 700; padding: 0 0.35rem; }
+
+/* CR-004 O4: riscontro breve. Tre blocchi di parole, senza numeri; l'azione principale subito sotto. */
+.oral-block { border-left: 4px solid var(--warm-ink); padding: 0 0 0 0.75rem; margin: 0.9rem 0; overflow-wrap: anywhere; }
+.oral-block.good { border-left-color: var(--action-line); }
+.oral-block h4 { margin: 0 0 0.25rem; }
+.oral-block p { margin: 0.15rem 0; }
+.oral-others { margin-top: 1rem; }
+.oral-others summary, .oral-done-list summary { cursor: pointer; font-weight: 700; min-height: 44px; display: flex; align-items: center; }
+.oral-asked { font-weight: 700; margin: 0.25rem 0; }
+.oral-keep-list { border: 0; margin: 0.5rem 0; padding: 0; min-width: 0; }
+.oral-keep-list legend { font-weight: 700; }
+.oral-feedback .actions { margin-top: 1rem; }
+@media (max-width: 640px) { .oral-feedback .actions button { flex: 1 1 100%; } }

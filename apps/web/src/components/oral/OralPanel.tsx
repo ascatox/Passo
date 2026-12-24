@@ -17,12 +17,15 @@ import { DonePoints, ReadyMaterial } from "./OralCompare";
 import { OralDone } from "./OralDone";
 import { OralGrid } from "./OralGrid";
 import { OralMaterialStep, suggestion } from "./OralMaterial";
-import { OralResults } from "./OralResults";
+import { OralClose } from "./OralClose";
+import { OralFeedback, OralQuestion } from "./OralFeedback";
+import { OralPast } from "./OralPast";
+import { OralResults, type PointActions } from "./OralResults";
 import { OralRecord } from "./OralRecord";
 import { OralReview } from "./OralReview";
 import { type Draft, OralManual, OralReady, OralStart } from "./OralSetup";
 
-type Step = "home" | "ready" | "record" | "manual" | "turn" | "done" | "material" | "grid" | "results";
+type Step = "home" | "ready" | "record" | "manual" | "turn" | "done" | "material" | "grid" | "results" | "feedback" | "question" | "close" | "past";
 
 /** Ingresso da Oggi: il blocco del piano, con materia e argomento già scelti. */
 export interface OralEntry extends BlockRef { subject: string; topic: string | null; label: string }
@@ -41,6 +44,8 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
 }) {
   const [config, setConfig] = useState<OralConfig | null>(null);
   const [open, setOpen] = useState<OralSessionView[]>([]);
+  const [done, setDone] = useState<OralSessionView[]>([]);
+  const [past, setPast] = useState<OralSessionView | null>(null);
   const [subjects, setSubjects] = useState<string[]>([]);
   const [step, setStep] = useState<Step>("home");
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -116,6 +121,11 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
       if (!alive.current) return;
       setConfig(c);
       setOpen(o);
+      if (c.review) {
+        const all = await oralApi.all(profileId);
+        if (!alive.current) return;
+        setDone(all.filter((v) => v.state === "COMPLETED" && (v.textKept || (v.outcomes?.length ?? 0) > 0)));
+      }
     } catch {
       setMessage("Non riesco a preparare «Ripeti con Passo». Controlla la rete e riprova.");
       return;
@@ -223,7 +233,7 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
     const d = draftRef.current!;
     let v = await oralApi.get(d.sessionId);
     if (!currentTurn(v, d.turnId)) {
-      await oralApi.addTurn(d.sessionId, d.turnId, d.correctsTurnId);
+      await oralApi.addTurn(d.sessionId, d.turnId, d.correctsTurnId, d.conceptId ?? null);
       v = await oralApi.get(d.sessionId);
     }
     keepView(v);
@@ -394,8 +404,10 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
       if (seconds) await oralApi.active(draftRef.current!.sessionId, seconds).catch(() => undefined);
       await refresh();
       releaseAudio(); // confermato: l'audio non serve più
-      setStep("done");
       setAnnounce("Testo confermato.");
+      // La risposta a una domanda si confronta subito, da sola: la prima risposta non cambia.
+      if (draftRef.current?.conceptId) await compare(undefined, t.id);
+      else setStep("done");
     } catch (err) {
       fail(err, "Non posso ancora confermare: controlla che il testo ci sia e che la trascrizione sia finita.");
       await refresh().catch(() => undefined);
@@ -416,6 +428,19 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
       setAnnounce("Correzione scartata.");
       return;
     }
+    // Scartare la risposta a una domanda non butta la prova.
+    if (d?.conceptId) {
+      releaseAudio();
+      setEdits({});
+      setManual("");
+      const saved = currentTurn(viewRef.current, d.turnId);
+      if (saved) await oralApi.removeTurn(saved.id).then(keepView).catch(() =>
+        setMessage("Non ho potuto eliminare la risposta sul server: riprova."));
+      keepDraft({ ...d, conceptId: null, question: null });
+      setStep("feedback");
+      setAnnounce("Risposta scartata.");
+      return;
+    }
     const known = viewRef.current?.id;
     const pending = creating.current;
     const target = known ?? (pending ? d?.sessionId : undefined);
@@ -432,12 +457,12 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
     await loadHome();
   }
 
-  async function end(keepText: boolean, again: boolean) {
+  async function end(keepText: boolean, again: boolean, keepResults: string[] = []) {
     const id = draftRef.current?.sessionId;
     if (!id) return;
     setBusy(true);
     try {
-      await oralApi.finish(id, keepText);
+      await oralApi.finish(id, keepText, keepResults);
       const said = keepText ? "Il testo è conservato per 30 giorni." : "Il testo è stato eliminato.";
       if (!again) return onClose();
       reset();
@@ -449,6 +474,52 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
       setBusy(false);
     }
   }
+
+  /** «Non conservare niente», o «Elimina» di una prova conclusa. */
+  async function forget(id: string, leave: boolean) {
+    setBusy(true);
+    try {
+      await oralApi.remove(id);
+      if (leave) return onClose();
+      reset();
+      setPast(null);
+      setAnnounce("Eliminata. Non resta niente di questa prova.");
+      await loadHome();
+    } catch (err) {
+      fail(err, "Non sono riuscito a eliminarla. Riprova.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** «Prova una domanda» e «Ripeti solo questo punto»: un turno nuovo su quel punto. */
+  function ask(conceptId: string, question: string) {
+    keepDraft({ ...draftRef.current!, turnId: newKey(), correctsTurnId: null, conceptId, question });
+    setEdits({});
+    setManual("");
+    setMessage(null);
+    reopenConfig();
+    setStep("question");
+  }
+
+  const pointActions: PointActions = {
+    onContest: (result, contested, note) => {
+      setBusy(true);
+      void oralApi.contest(viewRef.current!.id, result.id, contested, note).then((v) => {
+        keepView(v);
+        setAnnounce(contested ? "Osservazione contestata." : "Contestazione tolta.");
+      }).catch((err) => fail(err, "Non sono riuscito a salvare. Riprova.")).finally(() => setBusy(false));
+    },
+    onRectify: (result) => {
+      const t = viewRef.current!.turns.find((x) => x.id === result.turnId);
+      if (!t) return;
+      keepDraft({ ...draftRef.current!, turnId: t.id, correctsTurnId: null, conceptId: t.conceptId ?? null,
+        question: t.question ?? null });
+      setStep("turn");
+    },
+    onRepeat: (result) => ask(result.conceptId, viewRef.current?.review?.next?.conceptId === result.conceptId
+      ? viewRef.current.review.next.questionText : `Racconta con parole tue: ${result.title}.`),
+  };
 
   function choose(subject: string, topic: string | null, block: BlockRef | null = null) {
     const sessionId = newKey();
@@ -514,7 +585,7 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
   }
 
   /** CR-004 O3: confronta il testo confermato con i punti confermati. `choice`: la fonte da usare. */
-  async function compare(choice?: string) {
+  async function compare(choice?: string, point?: string) {
     const v = viewRef.current!;
     setBusy(true);
     setMessage(null);
@@ -523,13 +594,17 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
     const choices = choice ? [choice, ...(v.comparison?.conflicts ?? [])
       .filter((c) => !c.options.some((o) => o.conceptId === choice)).flatMap((c) => c.chosen ?? [])] : undefined;
     try {
-      keepView(await oralApi.compare(v.id, { requestId: newKey(), gridRevision: v.grid!.revision,
-        turns: confirmedTurns(v), choices }));
-      setStep("results");
-      setAnnounce("Confronto pronto.");
+      const latest = viewRef.current!;
+      const answered = latest.turns.find((t) => t.id === point);
+      const next = await oralApi.compare(latest.id, { requestId: newKey(), gridRevision: latest.grid!.revision,
+        turns: answered ? [{ turnId: answered.id, revision: answered.revision }] : confirmedTurns(latest), choices });
+      keepView(next);
+      if (draftRef.current) keepDraft({ ...draftRef.current, conceptId: null, question: null });
+      setStep(next.review && !next.comparison?.conflicts.some((c) => !c.chosen) ? "feedback" : "results");
+      setAnnounce(next.review ? "Riscontro pronto." : "Confronto pronto.");
     } catch (err) {
       await refresh().catch(() => undefined);
-      setStep("done");
+      if (!point) setStep("done");
       fail(err, err instanceof ApiError && err.problem.title !== codeOf(err) ? err.problem.title
         : "Il confronto adesso non riesce. Riprova tra poco.");
     } finally {
@@ -540,15 +615,17 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
   /** Riprende una prova salvata sul server: solo testo, l'audio di prima non esiste più. */
   function resume(v: OralSessionView) {
     const t = lastStudentTurn(v);
+    const pending = t && t.state !== "CONFIRMED" ? t : null;
     keepDraft({ sessionId: v.id, turnId: t?.id ?? newKey(), subject: v.subject, topic: v.topic, correctsTurnId: null,
-      block: v.planId && v.blockSeq ? { planId: v.planId, blockSeq: v.blockSeq } : null, selection: null });
+      block: v.planId && v.blockSeq ? { planId: v.planId, blockSeq: v.blockSeq } : null, selection: null,
+      conceptId: pending?.conceptId ?? null, question: pending?.question ?? null });
     keepView(v);
-    setStep(!t ? "ready" : t.state === "CONFIRMED" ? "done" : "turn");
+    setStep(!t ? "ready" : pending ? "turn" : v.review ? "feedback" : "done");
   }
 
   function correctAnswer() {
-    const last = lastStudentTurn(viewRef.current!)!;
-    keepDraft({ ...draftRef.current!, turnId: newKey(), correctsTurnId: last.id });
+    const last = lastStudentTurn({ ...viewRef.current!, turns: viewRef.current!.turns.filter((t) => !t.conceptId) })!;
+    keepDraft({ ...draftRef.current!, turnId: newKey(), correctsTurnId: last.id, conceptId: null, question: null });
     reopenConfig();
     setStep("ready");
   }
@@ -569,6 +646,9 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
         <button type="button" className="link-button" onClick={requestClose}>Torna a Studio</button>
       </div>
       {about && <p className="hint" data-testid="oral-about">{about}{entry && draft?.block && ` · blocco «${entry.label}» del piano`}</p>}
+      {draft?.question && (step === "record" || step === "manual" || step === "turn") && (
+        <p className="oral-asked" data-testid="oral-asked">Domanda: {draft.question}</p>
+      )}
       {config?.stt === "REPLAY" && <p className="badge oral-replay" data-testid="oral-replay">Trascrizione di prova</p>}
       {message && <p className="notice" role="alert">{message}</p>}
 
@@ -599,7 +679,10 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
       }}>Riprova</button>}
 
       {config && step === "home" && (
-        <OralStart subjects={subjects} open={open} compare={config.compare} onChoose={choose} onResume={resume} onRemove={(v) => {
+        <OralStart subjects={subjects} open={open} done={done} compare={config.compare} onPast={(v) => {
+          setPast(v);
+          setStep("past");
+        }} onChoose={choose} onResume={resume} onRemove={(v) => {
           void oralApi.discard(v.id).catch(() => setMessage("Non sono riuscito a eliminarla. Riprova.")).then(loadHome);
         }} />
       )}
@@ -644,17 +727,57 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
       )}
       {step === "results" && view?.comparison && (
         <OralResults comparison={view.comparison} busy={busy} onChoose={(c) => void compare(c)}
-          onAgain={() => void compare()} onBack={() => setStep("done")} />
+          actions={config?.review && view.state === "OPEN" ? pointActions : undefined}
+          backLabel={view.review ? "Torna al riscontro" : undefined}
+          onAgain={() => void compare()} onBack={() => setStep(view.review ? "feedback" : "done")} />
+      )}
+      {step === "feedback" && view?.review && view.comparison && (
+        <OralFeedback review={view.review} mode={view.comparison.mode} busy={busy} onQuestion={ask}
+          onClose={() => setStep("close")} onCompare={() => setStep("results")} onText={() => setStep("done")} />
+      )}
+      {step === "feedback" && view && !view.review && (
+        <div className="card">
+          <h3 id="oral-step-title" tabIndex={-1}>Il confronto va rifatto</h3>
+          <p>Il testo o i punti sono cambiati.</p>
+          <div className="actions">
+            <button type="button" className="primary" disabled={busy} onClick={() => void compare()}>
+              Confronta di nuovo</button>
+            <button type="button" className="secondary" onClick={() => setStep("done")}>Vedi il testo</button>
+          </div>
+        </div>
+      )}
+      {step === "question" && draft?.question && (
+        <OralQuestion question={draft.question} busy={busy} onSpeak={start}
+          onWrite={() => { setProblem("CHOSEN"); setStep("manual"); }}
+          onBack={() => { keepDraft({ ...draft, conceptId: null, question: null }); setStep("feedback"); }} />
+      )}
+      {config && step === "close" && view && (
+        <OralClose view={view} keepDays={config.keepDays} busy={busy} onBack={() => setStep("feedback")}
+          onKeep={(keepText, concepts) => void end(keepText, false, concepts)}
+          onNothing={() => void forget(view.id, true)} />
+      )}
+      {step === "past" && past && (
+        <OralPast view={past} busy={busy} onBack={() => { setPast(null); setStep("home"); }}
+          onRemove={() => void forget(past.id, false)} />
       )}
       {config && step === "done" && view && (
         <OralDone view={view} keepDays={config.keepDays} busy={busy}
           comparing={config.compare && (view.compareReady || !!view.comparison)}
           points={config.materials && view.grid ? <DonePoints view={view} busy={busy}
-            compare={config.compare ? { onRun: () => void compare(), onSee: () => setStep("results") } : undefined}
+            compare={config.compare ? { onRun: () => void compare(),
+              onSee: () => setStep(view.review ? "feedback" : "results") } : undefined}
             onMaterial={() => { gridFrom.current = "done"; chooseMaterial("grid"); }}
             onPoints={() => void openPoints("done")} /> : undefined}
-          onEdit={(turnId) => { keepDraft({ ...draftRef.current!, turnId }); setStep("turn"); }}
-          onCorrect={correctAnswer} onEnd={(keep, again) => void end(keep, again)} />
+          onEdit={(turnId) => {
+            const t = view.turns.find((x) => x.id === turnId);
+            keepDraft({ ...draftRef.current!, turnId, conceptId: t?.conceptId ?? null, question: t?.question ?? null });
+            setStep("turn");
+          }}
+          onCorrect={correctAnswer} onEnd={(keep, again) => {
+            // Con un riscontro, chiudendo si sceglie che cosa conservare.
+            if (config.review && view.comparison && !again) setStep("close");
+            else void end(keep, again);
+          }} />
       )}
     </section>
   );

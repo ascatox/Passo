@@ -50,7 +50,7 @@ export function DonePoints({ view, busy, onMaterial, onPoints, compare }: {
               : done ? "Il confronto è pronto." : "Punti confermati. Puoi confrontare quello che hai detto."}</p>
       <div className="actions">
         {compare && !blocked && (done
-          ? <button type="button" className="primary" disabled={busy} onClick={compare.onSee}>Vedi il confronto</button>
+          ? <button type="button" className="primary" disabled={busy} onClick={compare.onSee}>{view.review ? "Vedi com'è andata" : "Vedi il confronto"}</button>
           : <button type="button" className="primary" disabled={busy} onClick={compare.onRun}>
               Confronta con il materiale</button>)}
         {missing

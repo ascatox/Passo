@@ -1,0 +1,40 @@
+import type { OralSessionView } from "../../api/types";
+import { history, STATUS_WORD } from "../../lib/oral/review";
+
+export const day = (iso: string): string =>
+  new Date(iso).toLocaleDateString("it-IT", { day: "numeric", month: "long" });
+
+/** Una prova conclusa: ciò che si è scelto di conservare, e «Elimina». */
+export function OralPast({ view, busy, onRemove, onBack }: {
+  view: OralSessionView;
+  busy: boolean;
+  onRemove: () => void;
+  onBack: () => void;
+}) {
+  return (
+    <div className="card" data-testid="oral-past">
+      <h3 id="oral-step-title" tabIndex={-1}>Prova del {day(view.createdAt)}</h3>
+      {!view.evidenceKept && (
+        <p className="notice" data-testid="oral-no-evidence">Le frasi non sono state conservate: questi esiti non si
+          possono riesaminare.</p>
+      )}
+      <ul className="oral-results">
+        {(view.outcomes ?? []).map((o) => (
+          <li key={o.conceptId} className="oral-result" data-testid="oral-outcome">
+            <h4>{o.title} <span className="badge">{STATUS_WORD[o.after ?? o.first]}</span></h4>
+            {history(o) && <p>{history(o)}</p>}
+            {o.contested && <p>Osservazione contestata.</p>}
+            <p className="hint">{o.pages.map((p) => `${p.label ?? "Fonte non più disponibile"}, pagina ${
+              p.printedNumber ?? p.pageNumber}${p.available || p.sourceId === "pasted" ? "" : " (non più disponibile)"}`)
+              .join(" · ")}</p>
+          </li>
+        ))}
+      </ul>
+      <div className="actions">
+        <button type="button" className="secondary" onClick={onBack}>Torna indietro</button>
+        <button type="button" className="link-button danger-text" disabled={busy} onClick={onRemove}>
+          Elimina questa prova</button>
+      </div>
+    </div>
+  );
+}
