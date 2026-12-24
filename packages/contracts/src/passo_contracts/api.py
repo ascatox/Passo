@@ -194,6 +194,7 @@ class Features(ApiModel):
     demo: bool
     capture: Literal["LIVE", "REPLAY", "OFF"] = Field(
         description="Interpretazione del testo: fornitore reale, replay della demo o spenta (solo inserimento manuale)")
+    oral: bool = Field(default=False, description="«Ripeti con Passo» disponibile (CR-004)")
 
 
 class ConfirmResult(ApiModel):
@@ -1648,3 +1649,158 @@ class CaptureRevision(ApiModel):
 class CaptureConfirm(ApiModel):
     revision: int = Field(ge=1)
     selected_ids: list[Annotated[str, Field(pattern=r"^p\d{1,3}$")]] = Field(max_length=60)
+
+
+# --- «Ripeti con Passo» (CR-004 O1) --------------------------------------------------------------------------------
+# L'audio non compare in nessun modello di risposta. ID di prova, turno e segmento arrivano dal client.
+
+
+class OralMode(StrEnum):
+    LISTEN = "LISTEN"
+
+
+class OralSessionState(StrEnum):
+    OPEN = "OPEN"
+    COMPLETED = "COMPLETED"
+
+
+class OralRole(StrEnum):
+    STUDENT = "STUDENT"
+    TUTOR = "TUTOR"
+
+
+class OralTurnState(StrEnum):
+    OPEN = "OPEN"
+    CLOSED = "CLOSED"
+    CONFIRMED = "CONFIRMED"
+
+
+class OralSegmentState(StrEnum):
+    PENDING = "PENDING"
+    RUNNING = "RUNNING"
+    DONE = "DONE"
+    FAILED = "FAILED"
+    MANUAL = "MANUAL"
+
+
+OralText = Annotated[str, Field(max_length=20000)]
+
+
+class OralConfig(ApiModel):
+    stt: Literal["LOCAL", "REPLAY", "OFF"]
+    destination: str | None = Field(description="Dove avviene la trascrizione; null se spenta")
+    real_voice_blocked: bool
+    modes: list[OralMode]
+    max_segment_seconds: int
+    max_segment_bytes: int
+    retention_hours: int
+    keep_days: int
+
+
+class OralSessionCreate(ApiModel):
+    id: UUID
+    profile_id: UUID
+    subject: Annotated[str, Field(min_length=1, max_length=80, pattern=r"\S")]
+    topic: Text200 | None = None
+    mode: OralMode = OralMode.LISTEN
+    plan_id: UUID | None = None
+    block_seq: Annotated[int, Field(ge=1)] | None = None
+
+    @model_validator(mode="after")
+    def _block(self) -> OralSessionCreate:
+        if (self.plan_id is None) != (self.block_seq is None):
+            raise ValueError("planId e blockSeq vanno insieme")
+        return self
+
+
+class OralSpan(ApiModel):
+    """Intervallo di caratteri [from, to) nel testo del segmento."""
+
+    start: Annotated[int, Field(ge=0, alias="from")]
+    end: Annotated[int, Field(ge=0, alias="to")]
+
+
+class OralPiece(ApiModel):
+    """Allineamento testo-audio della trascrizione originale, per riascoltare un punto."""
+
+    start_ms: int
+    end_ms: int
+    start: Annotated[int, Field(ge=0, alias="from")]
+    end: Annotated[int, Field(ge=0, alias="to")]
+
+
+class OralSegmentView(ApiModel):
+    id: UUID
+    ord: int
+    started_ms: int
+    duration_ms: int
+    state: OralSegmentState
+    error_code: ErrorCode | None
+    text: str | None
+    uncertain: list[OralSpan]
+    unresolved: bool
+    edited: bool
+    pieces: list[OralPiece]
+
+
+class OralTurnView(ApiModel):
+    id: UUID
+    ord: int
+    role: OralRole
+    state: OralTurnState
+    revision: int
+    confirmed_revision: int | None
+    corrects_turn_id: UUID | None
+    segments: list[OralSegmentView]
+
+
+class OralSessionView(ApiModel):
+    id: UUID
+    profile_id: UUID
+    subject: str
+    topic: str | None
+    mode: OralMode
+    state: OralSessionState
+    plan_id: UUID | None
+    block_seq: int | None
+    block_label: str | None
+    active_seconds: int
+    revision: int
+    created_at: datetime
+    expires_at: datetime
+    keep_until: datetime | None
+    text_kept: bool
+    turns: list[OralTurnView]
+
+
+class OralTurnCreate(ApiModel):
+    id: UUID
+    corrects_turn_id: UUID | None = None
+
+
+class OralTurnClose(ApiModel):
+    segments: Annotated[int, Field(ge=0, le=100, description="Quanti segmenti audio ha registrato il client")]
+
+
+class OralSegmentText(ApiModel):
+    id: UUID
+    text: OralText
+    unresolved: bool = False
+
+
+class OralTextPut(ApiModel):
+    revision: Annotated[int, Field(ge=1)]
+    segments: Annotated[list[OralSegmentText], Field(max_length=101)] = []
+    manual: OralText | None = Field(default=None, description="Testo a mano per tutto il turno; vuoto lo toglie")
+
+
+class OralConfirm(ApiModel):
+    revision: Annotated[int, Field(ge=1)]
+
+
+class OralActive(ApiModel):
+    seconds: Annotated[int, Field(ge=0, le=86400)]
+
+
+class OralFinish(ApiModel):
+    keep_text: bool

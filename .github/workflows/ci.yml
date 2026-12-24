@@ -73,6 +73,9 @@ jobs:
     name: Stack · C1 con compose ed e2e
     runs-on: ubuntu-latest
     needs: [python, web]
+    env:
+      # CR-004: in più passo-stt in REPLAY, per gli e2e di «Ripeti con Passo» (nessun modello, nessun audio trascritto).
+      COMPOSE_FILE: compose.yaml:compose.ci.yaml
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -86,6 +89,8 @@ jobs:
       - run: uv sync --frozen
       - name: C1 · make up, migrate, seed due volte (tempi nel log)
         run: ./scripts/c1.sh
+      - name: Trascrizione in REPLAY per gli e2e
+        run: docker compose --profile voce up -d --build --wait stt
       - name: Playwright (Chromium e WebKit)
         working-directory: apps/web
         env:
@@ -103,7 +108,7 @@ jobs:
             apps/web/test-results/
             apps/web/playwright-report/
       - if: failure()
-        run: docker compose logs --tail=200 core ai worker auth
+        run: docker compose --profile voce logs --tail=200 core ai worker stt auth
 
   staging-image:
     name: Immagine dello staging gratuito (Render)

@@ -138,7 +138,7 @@ def test_imp18_imp20_persistent_without_ai_or_catalog(make_stack, tmp_path) -> N
     s = make_stack(synthetic_dir=empty, ai_url="http://127.0.0.1:9", demo_flag="0")
     h = s.login()
     # Fuori dalla demo il replay non conta come interpretazione: il pannello offre solo l'inserimento manuale.
-    assert s.api.get("/v1/features", headers=h).json() == {"demo": False, "capture": "OFF"}
+    assert s.api.get("/v1/features", headers=h).json() == {"demo": False, "capture": "OFF", "oral": True}
     assert create(s, h).status_code == 201
     again = s.login()
     assert [c["title"] for c in agenda_items(s, again)] == ["Esercizi 31 e 32"]
@@ -148,7 +148,7 @@ def test_imp18_imp20_persistent_without_ai_or_catalog(make_stack, tmp_path) -> N
 
 
 def test_features_in_demo(stack: Stack) -> None:
-    assert stack.api.get("/v1/features").json() == {"demo": True, "capture": "REPLAY"}
+    assert stack.api.get("/v1/features").json() == {"demo": True, "capture": "REPLAY", "oral": True}
 
 
 def test_i35_manual_duplicate_asks_first(stack: Stack) -> None:
