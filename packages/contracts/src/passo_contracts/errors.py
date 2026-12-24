@@ -85,6 +85,15 @@ class ErrorCode(StrEnum):
     # Trascrizione (CR-004 O1)
     STT_UNAVAILABLE = "STT_UNAVAILABLE"
     AUDIO_UNREADABLE = "AUDIO_UNREADABLE"
+    # «Ripeti con Passo» (CR-004 O1)
+    ORAL_DISCARDED = "ORAL_DISCARDED"  # 410: prova scartata, il suo ID non si riusa
+    ORAL_EXPIRED = "ORAL_EXPIRED"  # 410: prova scaduta
+    ORAL_TURN_OPEN = "ORAL_TURN_OPEN"  # c'è già un turno aperto
+    ORAL_SEGMENT_CONFLICT = "ORAL_SEGMENT_CONFLICT"  # stesso segmento, audio o posizione diversi
+    ORAL_NOT_CONFIRMABLE = "ORAL_NOT_CONFIRMABLE"  # turno aperto, parti mancanti o in lavorazione, testo vuoto
+    ORAL_LIMIT = "ORAL_LIMIT"  # troppi turni o segmenti
+    ORAL_BUSY = "ORAL_BUSY"  # 503: troppe trascrizioni in attesa, riprova
+    STT_TIMEOUT = "STT_TIMEOUT"
     # Prove
     TRIAL_OPEN_ITEMS = "TRIAL_OPEN_ITEMS"
     TRIAL_CLOSED = "TRIAL_CLOSED"
@@ -146,4 +155,4 @@ class Problem(ApiModel):
     current_version: int | None = None
     attempts_left: int | None = Field(default=None, description="PIN_WRONG: tentativi prima del blocco")
     retry_after_minutes: int | None = Field(default=None, description="PIN_LOCKED: minuti prima di riprovare")
-    current_revision: int | None = Field(default=None, description="CAPTURE_STALE: revisione attuale della proposta")
+    current_revision: int | None = Field(default=None, description="CAPTURE_STALE, turno orale: revisione attuale")
