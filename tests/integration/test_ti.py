@@ -88,6 +88,17 @@ def build_household(stack: Stack, actor: str) -> dict[str, str]:
     proposed = stack.api.post(f"/v1/oral/sessions/{oral_id}/concepts", headers=h,
                               json={"requestId": str(uuid.uuid4())})
     assert proposed.status_code == 200, proposed.text
+    # CR-004 O3: un confronto con le sue prove.
+    grid_revision = proposed.json()["grid"]["revision"]
+    stack.api.post(f"/v1/oral/sessions/{oral_id}/grid/confirm", headers=h, json={"gridRevision": grid_revision})
+    stack.api.post(f"/v1/oral/turns/{turn_id}/close", headers=h, json={"segments": 0})
+    turn = stack.api.get(f"/v1/oral/sessions/{oral_id}", headers=h).json()["turns"][0]
+    stack.api.post(f"/v1/oral/turns/{turn_id}/confirm", headers=h, json={"revision": turn["revision"]})
+    compared = stack.api.post(f"/v1/oral/sessions/{oral_id}/compare", headers=h, json={
+        "requestId": str(uuid.uuid4()), "gridRevision": grid_revision,
+        "turns": [{"turnId": turn_id, "revision": turn["revision"]}]})
+    assert compared.status_code == 200, compared.text
+    assert owner_query(stack.owner_dsn, "SELECT count(*) FROM app.oral_evidence")[0][0] > 0
     return {"story_id": story["id"], "concept_id": proposed.json()["grid"]["concepts"][0]["id"],
             "oral_id": oral_id, "turn_id": turn_id, "segment_id": written["turns"][0]["segments"][0]["id"],
             "capture_id": cap["id"], "item_id": "p1", "question_id": "q1",
@@ -132,7 +143,8 @@ def snapshot(stack: Stack) -> list:
                   (SELECT json_agg(t ORDER BY t.id) FROM app.oral_turn t),
                   (SELECT json_agg(t ORDER BY t.id) FROM app.oral_segment t),
                   (SELECT json_agg(t ORDER BY t.session_id, t.ord) FROM app.oral_source t),
-                  (SELECT json_agg(t ORDER BY t.session_id, t.ord) FROM app.oral_concept t)"""
+                  (SELECT json_agg(t ORDER BY t.session_id, t.ord) FROM app.oral_concept t),
+                  (SELECT json_agg(t ORDER BY t.id) FROM app.oral_evidence t)"""
     return list(owner_query(stack.owner_dsn, q)[0])
 
 
@@ -202,6 +214,9 @@ CALLS: list[tuple[str, str, dict | None, dict[str, str]]] = [
     ("POST", "/v1/oral/sessions/{oral_id}/grid/concepts",
      {"revision": 1, "sourceId": "{story_id}", "pageNumber": 1, "quote": "secondo triumvirato"}, {}),
     ("POST", "/v1/oral/sessions/{oral_id}/grid/confirm", {"gridRevision": 1}, {}),
+    # CR-004 O3: confronto.
+    ("POST", "/v1/oral/sessions/{oral_id}/compare",
+     {"requestId": "{request_id}", "gridRevision": 1, "turns": [{"turnId": "{turn_id}", "revision": 1}]}, {}),
     ("GET", "/v1/profiles/{profile_id}/sessions", None, {}),
     ("GET", "/v1/sessions/{session_id}", None, {}),
     ("POST", "/v1/sessions/{session_id}/events",

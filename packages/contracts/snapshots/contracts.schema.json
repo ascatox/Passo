@@ -69,6 +69,8 @@
     "ORAL_GRID",
     "ORAL_GRID_UNAVAILABLE",
     "STT_TIMEOUT",
+    "ORAL_COMPARE",
+    "ORAL_COMPARE_UNAVAILABLE",
     "TRIAL_OPEN_ITEMS",
     "TRIAL_CLOSED",
     "IDEMPOTENCY_KEY_REQUIRED",
@@ -1060,7 +1062,9 @@
             "HEDGED",
             "AMBIGUOUS",
             "UNRESOLVED_TEXT",
-            "NO_VALID_QUOTE"
+            "NO_VALID_QUOTE",
+            "NOT_COMPARABLE",
+            "SOURCE_CONFLICT"
           ],
           "title": "Reason",
           "type": "string"
@@ -1654,6 +1658,11 @@
       },
       "additionalProperties": false,
       "properties": {
+        "allow_provider": {
+          "default": false,
+          "title": "Allow Provider",
+          "type": "boolean"
+        },
         "concepts": {
           "items": {
             "$ref": "#/$defs/Concept"
@@ -2504,6 +2513,11 @@
       },
       "additionalProperties": false,
       "properties": {
+        "allow_provider": {
+          "default": false,
+          "title": "Allow Provider",
+          "type": "boolean"
+        },
         "pages": {
           "items": {
             "$ref": "#/$defs/PageInput"
@@ -4230,6 +4244,8 @@
             "ORAL_GRID",
             "ORAL_GRID_UNAVAILABLE",
             "STT_TIMEOUT",
+            "ORAL_COMPARE",
+            "ORAL_COMPARE_UNAVAILABLE",
             "TRIAL_OPEN_ITEMS",
             "TRIAL_CLOSED",
             "IDEMPOTENCY_KEY_REQUIRED",

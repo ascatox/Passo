@@ -24,7 +24,7 @@ from passo_contracts.api import (
 from passo_contracts.errors import ErrorCode
 from passo_contracts.speech import MAX_AUDIO_BYTES, MAX_SEGMENT_SECONDS, SpeechMode, SpeechResult
 
-from . import oral_material, profiles
+from . import oral_evidence, oral_material, profiles
 from .db import Database, HouseholdContext, resolve_membership
 from .domain import oral as rules
 from .errors import ApiError
@@ -53,13 +53,14 @@ def ready(cur: psycopg.Cursor) -> bool:
     return row is not None and bool(row["ready"])
 
 
-def config(settings: Settings, engine: SpeechMode | None, synthetic: bool, materials: bool = False) -> OralConfig:
+def config(settings: Settings, engine: SpeechMode | None, synthetic: bool, materials: bool = False,
+           compare: bool = False) -> OralConfig:
     blocked = not synthetic and not settings.oral_real_voice
     stt = "OFF" if engine is None or blocked else engine.value
     return OralConfig(stt=stt, destination=None if stt == "OFF" else settings.stt_label, real_voice_blocked=blocked,
                       modes=[OralMode.LISTEN], max_segment_seconds=MAX_SEGMENT_SECONDS,
                       max_segment_bytes=MAX_AUDIO_BYTES, retention_hours=RETENTION_HOURS, keep_days=KEEP_DAYS,
-                      materials=materials)
+                      materials=materials, compare=compare)
 
 
 # --- lettura ---------------------------------------------------------------------------------------------------------
@@ -130,6 +131,8 @@ def view(cur: psycopg.Cursor, settings: Settings, session_id: UUID) -> OralSessi
                 "confirmedRevision": t["confirmed_revision"], "correctsTurnId": t["corrects_turn_id"],
                 "segments": segments}))
     extra = oral_material.view_fields(cur, session_id) if oral_material.ready(cur) else {}
+    if oral_evidence.ready(cur):
+        extra["comparison"] = oral_evidence.view(cur, session_id, extra["grid"]["state"])
     return OralSessionView(
         **extra,
         id=s["id"], profile_id=s["profile_id"], subject=s["subject"], topic=s["topic"], mode=s["mode"],
@@ -149,6 +152,7 @@ def list_for(cur: psycopg.Cursor, settings: Settings, profile_id: UUID, open_onl
 
 
 def _drop_content(cur: psycopg.Cursor, session_id: UUID) -> None:
+    oral_evidence.drop_session(cur, session_id)  # le prove citano il testo
     cur.execute("DELETE FROM app.oral_turn WHERE session_id = %s", (session_id,))  # i segmenti seguono (cascade)
     if oral_material.ready(cur):
         oral_material.drop_texts(cur, session_id)
@@ -270,6 +274,7 @@ def _changed(cur: psycopg.Cursor, turn: dict) -> None:
     """Il contenuto del turno è cambiato: nuova revisione, e un testo confermato torna da confermare."""
     cur.execute("UPDATE app.oral_turn SET revision = revision + 1, state = %s, confirmed_revision = NULL "
                 "WHERE id = %s", (rules.turn_after_change(turn["state"]), turn["id"]))
+    oral_evidence.drop_turn(cur, turn["session_id"], turn["id"])
     _touch(cur, turn["session_id"])
 
 

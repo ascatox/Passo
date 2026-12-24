@@ -66,6 +66,7 @@ from passo_contracts.api import (
     MaterialItem,
     Me,
     OralActive,
+    OralCompareRequest,
     OralConceptAdd,
     OralConceptPatch,
     OralConfig,
@@ -139,6 +140,8 @@ from . import (
     internal,
     learning,
     oral,
+    oral_compare,
+    oral_evidence,
     oral_grid,
     oral_material,
     oral_stt,
@@ -201,7 +204,7 @@ def _lifespan(settings: Settings, db: Database | None, owns_db: bool, jobs: oral
 
 def create_public_app(settings: Settings | None = None, db: Database | None = None, *,
                       ai: httpx.Client | None = None, hint_hooks: hints.HintHooks | None = None,
-                      stt: httpx.Client | None = None) -> FastAPI:
+                      stt: httpx.Client | None = None, oral_hooks: oral_compare.OralHooks | None = None) -> FastAPI:
     settings = settings or Settings()
     settings.validate()
     owns = db is None
@@ -209,6 +212,7 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
     blobs = blob_store(settings)
     ai = ai or httpx.Client(base_url=settings.ai_url)
     hint_hooks = hint_hooks or hints.HintHooks()
+    oral_hooks = oral_hooks or oral_compare.OralHooks()
     stt = stt or httpx.Client(base_url=settings.stt_url or "http://127.0.0.1:8200")
     jobs = oral_stt.Transcriber(settings, stt,
                                 lambda job, result, error: oral.store_result(db, settings, job, result, error))
@@ -709,7 +713,8 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
     def oral_config(p: Auth) -> JSONResponse:
         engine = jobs.engine() if settings.oral else None
         with oral_tx(p) as (cur, ctx):
-            return oral_json(oral.config(settings, engine, ctx.synthetic, oral_material.ready(cur)))
+            return oral_json(oral.config(settings, engine, ctx.synthetic, oral_material.ready(cur),
+                                         oral_evidence.ready(cur)))
 
     @app.post("/v1/oral/sessions", response_model=OralSessionView, status_code=201, tags=["ripeti"],
               responses=ERRORS)
@@ -858,9 +863,9 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
     @app.post("/v1/oral/sessions/{session_id}/concepts", response_model=OralSessionView, tags=["ripeti"],
               responses=ERRORS)
     def propose_oral_concepts(p: Auth, session_id: UUID, body: OralGridPropose) -> JSONResponse:
-        with oral_tx(p) as (cur, _):
+        with oral_tx(p) as (cur, ctx):
             oral_grid.require(cur)
-            pending = oral_grid.prepare(cur, session_id, body.request_id)
+            pending = oral_grid.prepare(cur, session_id, body.request_id, ctx.synthetic)
             if pending is None:
                 return oral_json(oral.view(cur, settings, session_id))
         envelope = oral_grid.ask(settings, ai, pending)  # fuori transazione
@@ -888,6 +893,23 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
         with oral_tx(p) as (cur, _):
             oral_grid.require(cur)
             return oral_json(oral_grid.confirm(cur, settings, session_id, body.grid_revision))
+
+    # --- confronto con il materiale (CR-004 O3): serve la 0021 --------------------------
+
+    @app.post("/v1/oral/sessions/{session_id}/compare", response_model=OralSessionView, tags=["ripeti"],
+              responses=ERRORS)
+    def compare_oral(p: Auth, session_id: UUID, body: OralCompareRequest) -> JSONResponse:
+        """Confronta i turni confermati con i punti confermati. Stesso requestId: nessuna seconda chiamata."""
+        with oral_tx(p) as (cur, ctx):
+            oral_compare.require(cur)
+            pending = oral_compare.prepare(cur, settings, ctx, session_id, body)
+            if pending is None:
+                return oral_json(oral.view(cur, settings, session_id))
+        answer = oral_compare.ask(settings, ai, pending)  # fuori transazione
+        oral_hooks.after_compare(body.request_id)
+        with oral_tx(p) as (cur, ctx):  # accesso ricontrollato
+            oral_compare.require(cur)
+            return oral_json(oral_compare.store(cur, settings, ctx.household_id, session_id, pending, answer))
 
     # --- attività inserite a mano (CR-002 I3.2) ------------------------------------
 
