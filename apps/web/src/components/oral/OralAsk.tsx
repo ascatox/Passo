@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { OralHint, OralHintPoint, OralMode, OralQuizQuestion } from "../../api/types";
+import { SpeakControls, VoiceChoice } from "./OralVoice";
 
 export const MODE: Record<OralMode, { name: string; about: string }> = {
   LISTEN: { name: "Ascoltami", about: "Resto in silenzio finché non premi «Ho finito». Nessun indizio." },
@@ -45,6 +46,7 @@ function Hint({ hint, current, busy, actions }: { hint: OralHint; current: boole
   return (
     <li className="oral-hint" data-testid="oral-hint" data-level={hint.level}>
       <p><strong>Indizio {hint.level}.</strong> {hint.text}</p>
+      <SpeakControls id={hint.id} text={hint.text} what="l'indizio" />
       {current && (
         <fieldset className="oral-used">
           <legend>Ti è servito?</legend>
@@ -115,7 +117,8 @@ export function HintBox({ hints, points, conceptId, turnId, busy, actions }: {
 }
 
 /** La domanda del tutor: sempre scritta, una alla volta. */
-export function OralQuestion({ question, why, moveOn, busy, help, onSpeak, onWrite, skipLabel, onSkip, onStop }: {
+export function OralQuestion({ speakId, question, why, moveOn, busy, help, onSpeak, onWrite, skipLabel, onSkip, onStop }: {
+  speakId: string;
   question: string;
   why?: OralQuizQuestion["why"];
   moveOn?: string | null;
@@ -132,6 +135,7 @@ export function OralQuestion({ question, why, moveOn, busy, help, onSpeak, onWri
       <p className="hint">Una domanda alla volta</p>
       {moveOn && <p className="notice" role="status" data-testid="oral-move-on">{moveOn}</p>}
       <h3 id="oral-step-title" tabIndex={-1}>{question}</h3>
+      <SpeakControls id={speakId} text={question} what="la domanda" />
       {why && <p className="hint" data-testid="oral-why">{why}</p>}
       <p>Il microfono è spento. Puoi pensarci quanto vuoi.</p>
       <div className="actions">
@@ -140,6 +144,7 @@ export function OralQuestion({ question, why, moveOn, busy, help, onSpeak, onWri
         <button type="button" className="link-button" disabled={busy} onClick={onSkip}>{skipLabel}</button>
         {onStop && <button type="button" className="link-button" disabled={busy} onClick={onStop}>Basta così</button>}
       </div>
+      <VoiceChoice />
       {help}
     </div>
   );

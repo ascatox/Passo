@@ -24,6 +24,7 @@ iterazione aggiunge qui prove, limiti e la prossima.
 | O3 · Confronto con il materiale (CR-004) | consegnata (24/12), prova su iPad aperta | sezione O3 qui sotto e [Rapporto_CR-004_O3.md](Rapporto_CR-004_O3.md) |
 | O4 · Riscontro e nuova prova (CR-004) | consegnata (24/12), prova su iPad aperta | sezione O4 qui sotto e [Rapporto_CR-004_O4.md](Rapporto_CR-004_O4.md) |
 | O5 · Domande e indizi (CR-004) | consegnata (24/12), prova su iPad aperta | sezione O5 in fondo e [Rapporto_CR-004_O5.md](Rapporto_CR-004_O5.md) |
+| O6 · Voce del tutor (CR-004) | consegnata (24/12), voce vera e iPad da provare | sezione O6 in fondo e [Rapporto_CR-004_O6.md](Rapporto_CR-004_O6.md) |
 
 ## CR-001 · prima consegna (21/12/2026)
 
@@ -631,3 +632,23 @@ resto va come in O4.
 letto la pagina nel confronto prima di ripetere un punto.
 
 **Prossimo passo.** O6 della CR-004 (voce del tutor).
+
+## O6 · Voce del tutor (CR-004, 24/12/2026)
+
+Dettagli, scelte e limiti nel [rapporto](Rapporto_CR-004_O6.md).
+
+**Cosa cambia.** Domande e indizi si possono ascoltare («Ascolta», «Ferma», «Riascolta»); «Leggi le domande ad alta
+voce» è spenta all'inizio. Solo voci italiane del dispositivo. La voce si ferma prima che si apra il microfono.
+
+**File.** `apps/web/src/lib/oral/voice.ts` (e `voice.test.ts`), `components/oral/OralVoice.tsx`, `OralPanel.tsx`,
+`OralAsk.tsx`, `styles.css`.
+
+**Migrazione.** Nessuna.
+
+**Prove.** OR16, OR17, OR18 superate con un sintetizzatore finto (`cr004-o6-voce.spec.ts`); OR16 anche col motore
+vocale locale. O1–O6 rilanciate in Chromium (39 superate, 3 solo col motore vero) e WebKit (29 superate, 13 saltate).
+Screenshot in `passo/cr-004-o6/`.
+
+**Limiti.** Nessuna voce vera ascoltata: né su iPad né altrove. L'eco tra altoparlante e microfono non è provata.
+
+**Prossimo passo.** Prova su iPad di O1–O6, poi O7 (mappa di ripasso).

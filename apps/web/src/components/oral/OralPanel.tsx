@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError } from "../../api/client";
 import type { Commitment, OralConfig, OralHint, OralSessionView } from "../../api/types";
 import { newKey } from "../../lib/ids";
@@ -12,6 +12,7 @@ import {
 import {
   browserDeps, type Interruption, Recorder, type RecorderState, type StartProblem,
 } from "../../lib/oral/recorder";
+import { browserVoiceDeps, readAloud, Voice } from "../../lib/oral/voice";
 import { Announcer } from "../Announcer";
 import { type HintActions, HintBox, ModeChooser, OralQuestion } from "./OralAsk";
 import { DonePoints, ReadyMaterial } from "./OralCompare";
@@ -25,6 +26,7 @@ import { OralResults, type PointActions } from "./OralResults";
 import { OralRecord } from "./OralRecord";
 import { OralReview } from "./OralReview";
 import { type Draft, OralManual, OralReady, OralStart } from "./OralSetup";
+import { SpeakControls, useVoice, VoiceContext } from "./OralVoice";
 
 type Step = "home" | "ready" | "record" | "manual" | "turn" | "done" | "material" | "grid" | "results" | "feedback" | "question" | "close" | "past";
 
@@ -79,6 +81,12 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
 
   const turn = currentTurn(view, draft?.turnId ?? null);
 
+  // CR-004 O6: la voce del tutor. Mai insieme al microfono.
+  const voice = useMemo(() => new Voice(browserVoiceDeps()), []);
+  const voiceState = useVoice(voice);
+  const micRequest = useRef(0); // «Pausa» o «Scarta» mentre la voce si spegne: il microfono non si apre
+  useEffect(() => voice.attach(), [voice]);
+
   const keepDraft = useCallback((d: Draft | null) => {
     draftRef.current = d;
     setDraft(d);
@@ -92,6 +100,8 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
 
   /** Spegne il microfono e butta l'audio. */
   const releaseAudio = useCallback(() => {
+    micRequest.current++;
+    voice.setMic(false);
     recorder.current?.discard();
     recorder.current = null;
     localsRef.current.forEach((s) => URL.revokeObjectURL(s.url));
@@ -101,7 +111,7 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
     setRecState("idle");
     setWhy(null);
     setLimit(null);
-  }, []);
+  }, [voice]);
 
   const reset = useCallback(() => {
     releaseAudio();
@@ -158,8 +168,11 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
       setLeaving({ proceed });
       return false;
     },
-    covered: () => void recorder.current?.interrupt("OTHER_SCREEN"),
-  }), [unsaved]);
+    covered: () => {
+      voice.stop();
+      void recorder.current?.interrupt("OTHER_SCREEN");
+    },
+  }), [unsaved, voice]);
 
   useEffect(() => {
     if (!unsaved) return;
@@ -180,6 +193,13 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
     }
     document.getElementById("oral-step-title")?.focus();
   }, [screen]);
+  // Cambio schermata: la voce si ferma. Sulla domanda nuova legge da sola solo se l'hai scelto.
+  useEffect(() => () => voice.stop(), [screen, voice]);
+  const askedId = draft?.questionTurnId ?? draft?.conceptId ?? "";
+  const canSpeak = voiceState.available === "yes";
+  useEffect(() => {
+    if (step === "question" && canSpeak && draft?.question && readAloud()) voice.speak(askedId, draft.question);
+  }, [step, askedId, canSpeak]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (leaving) document.getElementById("oral-stay")?.focus();
   }, [leaving]);
@@ -304,6 +324,7 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
       maxSegmentSeconds: config!.maxSegmentSeconds, maxSegmentBytes: config!.maxSegmentBytes,
     }, {
       onState: (s, reason) => {
+        voice.setMic(s === "recording" || s === "requesting");
         if (s === "closed") return; // «Ho finito»: la schermata passa subito alla trascrizione
         setRecState(s);
         setWhy(reason ?? null);
@@ -321,8 +342,15 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
       },
       onLimit: () => setLimit("reached"),
     });
+    // Prima la voce tace (fine della lettura più un margine), poi si apre il microfono.
+    const mine = micRequest.current;
+    const speaking = voice.busy;
+    voice.setMic(true);
+    if (speaking) await voice.hush();
+    if (mine !== micRequest.current || !alive.current) return;
     const failed = await recorder.current.start();
     if (!failed) return;
+    voice.setMic(false);
     if (localsRef.current.length) {
       setMessage("Il microfono non risponde. Ciò che hai già registrato resta qui: premi «Ho finito».");
     } else {
@@ -342,8 +370,10 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
   async function finish() {
     const rec = recorder.current;
     if (!rec) return;
+    micRequest.current++;
     setBusy(true);
     await rec.finish();
+    voice.setMic(false);
     recorder.current = null;
     setRecState("idle");
     if (!localsRef.current.length) {
@@ -354,6 +384,16 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
     }
     setStep("turn");
     await send();
+  }
+
+  function pause() {
+    if (recorder.current?.state !== "recording" && recorder.current?.state !== "requesting") {
+      micRequest.current++; // non ancora aperto: non si apre più
+      voice.setMic(false);
+      setRecState("paused");
+      return;
+    }
+    void recorder.current.pause();
   }
 
   const reopenConfig = () => void oralApi.config().then(setConfig).catch(() => undefined);
@@ -755,6 +795,7 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
   ) : null;
 
   return (
+    <VoiceContext.Provider value={voice}>
     <section className="oral" aria-labelledby="oral-title" data-testid="oral">
       <Announcer message={announce} />
       <div className="oral-head">
@@ -763,7 +804,10 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
       </div>
       {about && <p className="hint" data-testid="oral-about">{about}{entry && draft?.block && ` · blocco «${entry.label}» del piano`}</p>}
       {draft?.question && (step === "record" || step === "manual" || step === "turn") && (
-        <p className="oral-asked" data-testid="oral-asked">Domanda: {draft.question}</p>
+        <div className="oral-asked" data-testid="oral-asked">
+          <p>Domanda: {draft.question}</p>
+          <SpeakControls id={askedId} text={draft.question} what="la domanda" />
+        </div>
       )}
       {help && (step === "manual" || step === "turn") && <div className="card">{help}</div>}
       {config?.stt === "REPLAY" && <p className="badge oral-replay" data-testid="oral-replay">Trascrizione di prova</p>}
@@ -822,7 +866,7 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
       )}
       {step === "record" && (
         <OralRecord state={recState} why={why} limit={limit} segments={locals} busy={busy} recorder={recorder}
-          onPause={() => void recorder.current?.pause()} onResume={() => void record()} onFinish={() => void finish()}
+          onPause={pause} onResume={() => void record()} onFinish={() => void finish()}
           onDiscard={() => void discard()} help={help} />
       )}
       {step === "manual" && (
@@ -869,7 +913,7 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
         </div>
       )}
       {step === "question" && draft?.question && (
-        <OralQuestion question={draft.question} busy={busy} onSpeak={start}
+        <OralQuestion speakId={askedId} question={draft.question} busy={busy} onSpeak={start}
           why={view?.quiz?.question?.why} moveOn={view?.quiz?.moveOn} help={help}
           onWrite={() => { setProblem("CHOSEN"); setStep("manual"); }}
           skipLabel={draft.conceptId && mode === "ASK" ? "Salta" : draft.conceptId ? "Non adesso" : "Indietro"}
@@ -904,5 +948,6 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
           }} />
       )}
     </section>
+    </VoiceContext.Provider>
   );
 }
