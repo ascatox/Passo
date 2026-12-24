@@ -19,6 +19,7 @@ iterazione aggiunge qui prove, limiti e la prossima.
 | I10 · Allenamento 3–8–4 in Oggi (CR-003) | consegnata (23/12) | sezione I10 qui sotto e [Rapporto_CR-003_I10.md](Rapporto_CR-003_I10.md) |
 | Prova con uno studente (CR-003) | da fare, prima di I11 | — |
 | I11–I15 · Tutor adattivo (CR-003) | da fare, solo se la prova lo giustifica | — |
+| O1 · Ripeti con Passo: ascolto e trascrizione (CR-004) | consegnata (24/12), prova su iPad aperta | sezione O1 qui sotto e [Rapporto_CR-004_O1.md](Rapporto_CR-004_O1.md) |
 
 ## CR-001 · prima consegna (21/12/2026)
 
@@ -493,3 +494,37 @@ Regole di collocazione, scelte da confermare, demo e ripristino nel [rapporto](R
 **Limiti.** Safari su iPad e lettore di schermo non eseguiti. Contenuti non rivisti da un tutor.
 
 Prossimo passo: **prova con uno studente**, prima di I11.
+
+## O1 · Ascolto libero e trascrizione (CR-004, 24/12/2026)
+
+Progetto in [CR-004_Progetto.md](CR-004_Progetto.md), dettagli e limiti nel [rapporto](Rapporto_CR-004_O1.md).
+
+**Cosa cambia.**
+- In Studio c'è «Ripeti con Passo»: materia e argomento, registrazione con pause, trascrizione, correzione, «Conferma
+  testo». Con un esercizio aperto l'ingresso sta in fondo; aprendolo l'esercizio va in pausa.
+- Un servizio privato nuovo, `passo-stt`, trascrive sul computer che ospita Passo. Senza di lui restano riascolto e
+  testo scritto a mano.
+- L'audio sta solo nella memoria della pagina e, per il tempo della trascrizione, in quella dei servizi.
+
+**File.** `apps/web/src/components/oral/`, `apps/web/src/lib/oral/`, `StudyScreen.tsx`, `App.tsx`;
+`services/core/src/passo_core/oral.py`, `oral_stt.py`, `domain/oral.py`; `services/stt/`;
+`packages/contracts` (`speech.py`, modelli `/v1/oral*`); `compose.yaml`, `compose.ci.yaml`, `docker/stt.Dockerfile`.
+
+**Migrazione.** `0019_oral` (tabelle `app.oral_*`), da eseguire insieme alle altre della CR-004. Senza, la funzione
+resta spenta.
+
+**Prove** (Chromium, stack locale, dati e voci sintetiche, nessun servizio a pagamento).
+
+| Prova | Come | Esito | Evidenza |
+|---|---|---|---|
+| OR01 due frasi e 20 s di silenzio | microfono finto con la traccia `synthetic/oral/`; solo «Ho finito» chiude; riascolto, correzione, conferma | superato con trascrizione in replay e con il motore vero | `e2e/cr004-o1-ascolto.spec.ts`, `motore-vero-revisione.png` |
+| OR02 microfono negato, motore fermo | testo a mano; riascolto senza alcun invio, poi «Riprova»; una parte fallita si riprova da sola | superato (replay; il negato è simulato sostituendo `getUserMedia`) | stesso file |
+| OR03 pausa, ripresa, scarto, uscita | tracce `ended`, audio più corto del tempo di orologio, niente in IndexedDB, `localStorage`, `sessionStorage` e API | superato | stesso file, `lib/oral/recorder.test.ts` |
+| Unità e integrazione | pytest 583 superati e 1 saltato (poi eseguito con il motore installato: 18/18 di `services/stt`), vitest 94 | verdi | locale |
+| Regressione | Playwright Chromium: CR-004 12 superati + 1 solo con motore vero (superato a parte); le altre specifiche 91 superati e 2 saltati (offline) | verdi | locale |
+
+**Limiti.** WebKit non eseguito in locale (il browser non è installato). Safari su iPad, app dalla schermata Home,
+blocco schermo, chiamate, lettore di schermo: **non provati**. La voce provata è solo sintetica. L'immagine Docker di
+`passo-stt` per gli e2e in CI non è stata costruita qui: la prima prova è la CI.
+
+Prossimo passo: prova su iPad vero, poi **O2** (materiale e concetti attesi).
