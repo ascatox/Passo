@@ -16,6 +16,7 @@ from typing import Annotated
 import anthropic
 import httpx
 from fastapi import Depends, FastAPI, Header, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
@@ -39,7 +40,7 @@ from .anthropic_adapter import AnthropicAdapter, ModelConfig
 from .budget import LedgerUnavailable, PgSpendCap, SpendCap
 from .openrouter_adapter import OpenRouterAdapter
 from .openrouter_adapter import load_config as openrouter_config
-from .oral_concepts import ENGINE_VERSION, extract_concepts
+from .oral_concepts import ENGINE_VERSION, curated_covers, extract_concepts
 from .oral_rules import compare
 from .replay import AdapterError, ReplayAdapter, Scenario
 
@@ -72,6 +73,14 @@ def catalog_sha256(synthetic_dir: Path) -> set[str]:
         if path.exists():
             out |= {c["sha256"] for c in json.loads(path.read_text(encoding="utf-8"))["cases"]}
     return out
+
+
+def material_sha256(synthetic_dir: Path) -> set[str]:
+    """Materiali di studio sintetici: le sole fonti che «Ripeti con Passo» può far leggere al fornitore."""
+    path = synthetic_dir / "materials" / "materials.json"
+    if not path.exists():
+        return set()
+    return {m["sha256"] for m in json.loads(path.read_text(encoding="utf-8"))["materials"]}
 
 
 PROVIDERS = {"anthropic": "ANTHROPIC_API_KEY", "openrouter": "OPENROUTER_API_KEY"}
@@ -128,15 +137,17 @@ def live_adapter(env: dict[str, str] | None = None) -> AnthropicAdapter:
     synthetic = Path(env.get("PASSO_SYNTHETIC_DIR", str(_default_synthetic())))
     model = env.get("PASSO_AI_MODEL") or None
     capture = env.get("PASSO_AI_CAPTURE_LIVE") == "1"  # CR-001: testo libero al fornitore solo se autorizzato
+    # CR-004: pagine e testo detto al fornitore solo se autorizzati a parte, e solo per i materiali sintetici
+    oral = material_sha256(synthetic) if env.get("PASSO_AI_ORAL_LIVE") == "1" else None
     if provider == "openrouter":
         headers = {"Authorization": f"Bearer {env[key_name]}", "X-Title": "Passo"}
         with httpx.Client(timeout=15, headers=headers) as http:
             config = openrouter_config(http, override_model=model)
         return OpenRouterAdapter(httpx.AsyncClient(headers=headers), config, cap, catalog_sha256(synthetic),
-                                 capture_enabled=capture)
+                                 capture_enabled=capture, oral_sha256=oral)
     config = ModelConfig.load(override_model=model)
     client = anthropic.AsyncAnthropic(api_key=env[key_name])
-    return AnthropicAdapter(client, config, cap, catalog_sha256(synthetic), capture_enabled=capture)
+    return AnthropicAdapter(client, config, cap, catalog_sha256(synthetic), capture_enabled=capture, oral_sha256=oral)
 
 
 def _rules_meta(started: float) -> OralMeta:
@@ -214,21 +225,30 @@ def create_app(adapter: ReplayAdapter | AnthropicAdapter | None = None, service_
         return JSONResponse(res.model_dump(mode="json"))
 
     @app.post("/internal/v1/oral/concepts", response_model=ConceptsEnvelope, dependencies=[Depends(service)])
-    def oral_concepts(req: ConceptsRequest) -> JSONResponse:
-        """Concetti attesi dalle sole pagine ricevute (CR-004 O2): regole locali, con ogni adattatore."""
+    async def oral_concepts(req: ConceptsRequest) -> JSONResponse:
+        """Concetti attesi dalle sole pagine ricevute (CR-004 O2): regole locali, salvo LIVE autorizzato
+        (PASSO_AI_ORAL_LIVE=1). La griglia curata ha la precedenza: per le sue pagine non si chiama nessuno.
+        Se il fornitore fallisce si risponde con l'errore, senza ripiegare sulle regole."""
         started = time.perf_counter()
-        output = validate_concepts(extract_concepts(req), req)
-        res = ConceptsEnvelope(output=output, meta=_rules_meta(started))
-        log.info("concetti: %d da %d pagine", len(output.concepts), len(req.pages))
+        live = getattr(adapter, "oral_enabled", False) and not curated_covers(req)
+        if live:
+            res = await adapter.oral_concepts(req)
+        else:
+            output = await run_in_threadpool(lambda: validate_concepts(extract_concepts(req), req))
+            res = ConceptsEnvelope(output=output, meta=_rules_meta(started))
+        log.info("concetti: %d da %d pagine (%s)", len(res.output.concepts), len(req.pages), res.meta.mode.value)
         return JSONResponse(res.model_dump(mode="json"))
 
     @app.post("/internal/v1/oral/compare", response_model=CompareEnvelope, dependencies=[Depends(service)])
-    def oral_compare(req: CompareRequest) -> JSONResponse:
+    async def oral_compare(req: CompareRequest) -> JSONResponse:
         """Confronto tra testo confermato e griglia (CR-004 O3). Nei log solo conteggi, mai il testo."""
         started = time.perf_counter()
-        output = validate_compare(compare(req), req)
-        res = CompareEnvelope(output=output, meta=_rules_meta(started))
-        log.info("confronto: %d concetti, %d turni", len(req.concepts), len(req.turns))
+        if getattr(adapter, "oral_enabled", False):
+            res = await adapter.oral_compare(req)
+        else:
+            output = await run_in_threadpool(lambda: validate_compare(compare(req), req))
+            res = CompareEnvelope(output=output, meta=_rules_meta(started))
+        log.info("confronto: %d concetti, %d turni (%s)", len(req.concepts), len(req.turns), res.meta.mode.value)
         return JSONResponse(res.model_dump(mode="json"))
 
     @app.get("/internal/v1/stats", dependencies=[Depends(service)])
