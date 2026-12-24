@@ -11,6 +11,7 @@ import { LoginScreen } from "./components/LoginScreen";
 import { ProfileScreen } from "./components/ProfileScreen";
 import { SourcesScreen } from "./components/SourcesScreen";
 import { prefetchContent, type StartContext, StudyScreen } from "./components/StudyScreen";
+import type { OralEntry } from "./components/oral/OralPanel";
 import { TodayScreen } from "./components/TodayScreen";
 import { mayLeave, screenCovered } from "./lib/oral/guard";
 import { isWaking, waitUntilReady } from "./lib/wake";
@@ -30,6 +31,7 @@ export function App() {
   const [view, setView] = useState<View>(() => (sessionStorage.getItem(VIEW_KEY) as View | null) ?? "today");
   const [offline, setOffline] = useState(false);
   const [studyStart, setStudyStart] = useState<StartContext | null>(null);
+  const [repeat, setRepeat] = useState<OralEntry | null>(null); // CR-004: «Ripeti» da Oggi
   // CR-001: «+ Aggiungi» apre un pannello sopra la schermata corrente; i vecchi link a Importa lo aprono.
   const [adding, setAdding] = useState(() => /^#(importa|import|aggiungi)$/.test(window.location.hash));
   const opener = useRef<HTMLElement | null>(null);
@@ -180,13 +182,17 @@ export function App() {
     else if (view === "today" && profile) {
       content = <TodayScreen key={`${profile.id}.${changes}`} userId={session.userId} profileId={profile.id} alias={profile.alias} onAdd={openAdd}
         onAgenda={() => go("agenda")}
+        onRepeat={(entry) => {
+          setRepeat(entry);
+          go("study");
+        }}
         onStudy={(ctx) => {
         setStudyStart(ctx);
         go("study");
       }} />;
     } else if (view === "study" && profile) {
       content = <StudyScreen key={profile.id} userId={session.userId} profileId={profile.id}
-        hasPin={!!profile.hasPin} start={studyStart}
+        hasPin={!!profile.hasPin} start={studyStart} repeat={repeat} onRepeatUsed={() => setRepeat(null)}
         onStartUsed={() => setStudyStart(null)} onToday={() => go("today")} onSources={() => go("sources")} />;
     }
     else if (view === "sources") content = <SourcesScreen synthetic={me.synthetic} />;

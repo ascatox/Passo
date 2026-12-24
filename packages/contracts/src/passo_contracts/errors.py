@@ -93,6 +93,9 @@ class ErrorCode(StrEnum):
     ORAL_NOT_CONFIRMABLE = "ORAL_NOT_CONFIRMABLE"  # turno aperto, parti mancanti o in lavorazione, testo vuoto
     ORAL_LIMIT = "ORAL_LIMIT"  # troppi turni o segmenti
     ORAL_BUSY = "ORAL_BUSY"  # 503: troppe trascrizioni in attesa, riprova
+    ORAL_MATERIAL_CHANGED = "ORAL_MATERIAL_CHANGED"  # 409: materiale o fonte cambiati mentre si proponevano i punti
+    ORAL_GRID = "ORAL_GRID"  # 409: i punti non si possono proporre, aggiungere o confermare così
+    ORAL_GRID_UNAVAILABLE = "ORAL_GRID_UNAVAILABLE"  # 503: non si riescono a proporre i punti adesso
     STT_TIMEOUT = "STT_TIMEOUT"
     # Prove
     TRIAL_OPEN_ITEMS = "TRIAL_OPEN_ITEMS"

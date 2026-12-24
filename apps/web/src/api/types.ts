@@ -848,6 +848,8 @@ export interface OralConfig {
   maxSegmentBytes: number;
   retentionHours: number;
   keepDays: number;
+  /** CR-004 O2: materiale e punti attesi (serve la migrazione 0020). */
+  materials?: boolean;
 }
 
 export interface OralSpan { from: number; to: number }
@@ -896,4 +898,34 @@ export interface OralSessionView {
   keepUntil: string | null;
   textKept: boolean;
   turns: OralTurnView[];
+  /** Assente senza la migrazione 0020. */
+  grid?: OralGrid | null;
+  materials?: OralChosenSource[];
+  pastedText?: string | null;
+  compareReady?: boolean;
+  compareBlocked?: "NO_SOURCE" | "NO_TEXT" | "GRID_NOT_CONFIRMED" | "GRID_STALE" | null;
+}
+
+// --- CR-004 O2 · materiale e punti attesi -------------------------------------------------------
+
+export interface OralMaterialPage { pageNumber: number; printedNumber: number | null; hasText: boolean }
+export interface OralMaterialSource {
+  sourceId: string; label: string; subject: string | null; pages: OralMaterialPage[]; sameSubject: boolean;
+}
+export interface OralSuggestion {
+  sourceId: string; pages: number[]; reason: "PLAN_SESSION" | "SAME_SUBJECT_LAST_USED" | "COMMITMENT_PAGES";
+}
+export interface OralMaterials { suggested: OralSuggestion[]; sources: OralMaterialSource[] }
+export interface OralChosenSource { sourceId: string; label: string | null; pages: OralMaterialPage[]; available: boolean }
+export interface OralRef {
+  /** ID della fonte, oppure «pasted» per gli appunti incollati. */
+  sourceId: string; label: string | null; pageNumber: number; printedNumber: number | null; quote: string | null;
+  available: boolean;
+}
+export interface OralConcept {
+  id: string; title: string; idea: string; excluded: boolean; edited: boolean;
+  origin: "CURATED" | "RULES" | "STUDENT" | "MODEL"; refs: OralRef[];
+}
+export interface OralGrid {
+  state: "NONE" | "DRAFT" | "CONFIRMED" | "STALE"; revision: number; reconfirm: boolean; concepts: OralConcept[];
 }

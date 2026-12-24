@@ -5,6 +5,39 @@ import type { Segment } from "./recorder";
 /** Un segmento registrato in questa pagina. L'audio vive solo qui, in memoria. */
 export interface LocalSegment extends Segment { id: string; url: string }
 
+/** Il blocco del piano da cui si è partiti. Il piano non cambia. */
+export interface BlockRef { planId: string; blockSeq: number }
+
+/** Materiale scelto per una prova, prima che il server lo conosca. */
+export interface Selection {
+  sources: { sourceId: string; pages: number[]; label: string }[];
+  pastedText: string | null;
+}
+
+export const NO_MATERIAL: Selection = { sources: [], pastedText: null };
+export const hasMaterial = (s: Selection): boolean => s.sources.length > 0 || !!s.pastedText?.trim();
+
+/** La frase della CR quando non c'è nulla con cui confrontare (OR05). */
+export const ADD_MATERIAL = "Aggiungi il materiale per confrontare la tua spiegazione";
+
+export const pageList = (pages: readonly number[]): string =>
+  `${pages.length === 1 ? "pagina" : "pagine"} ${pages.join(", ")}`;
+
+/** Il materiale come lo ha il server, nella stessa forma di una scelta. */
+export function selectionOf(view: OralSessionView): Selection {
+  return {
+    sources: (view.materials ?? []).map((m) => ({ sourceId: m.sourceId, label: m.label ?? "Fonte non più disponibile",
+      pages: m.pages.map((p) => p.pageNumber) })),
+    pastedText: view.pastedText ?? null,
+  };
+}
+
+/** Frasi di una pagina, tra cui scegliere un punto da aggiungere. */
+export function sentences(text: string): string[] {
+  return text.replace(/\s+/g, " ").split(/(?<=[.!?])(?<!\b\p{L}\.)\s+(?=[\p{Lu}0-9«"])/u)
+    .map((s) => s.trim()).filter((s) => s.length >= 3 && s.length <= 400);
+}
+
 export type UploadState = "waiting" | "uploading" | "sent" | "failed";
 
 export interface Row {

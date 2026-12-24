@@ -15,7 +15,7 @@ import { Announcer } from "./Announcer";
 import { AttemptCard } from "./AttemptCard";
 import { FormularyPanel } from "./FormularyPanel";
 import { LearningPanel } from "./LearningPanel";
-import { OralPanel } from "./oral/OralPanel";
+import { type OralEntry, OralPanel } from "./oral/OralPanel";
 import { leadsToNext } from "./NextStep";
 import { PinGate } from "./PinGate";
 import { PhaseBody, TrainingEnd, TrainingTimer } from "./TrainingSession";
@@ -58,7 +58,8 @@ export interface AiState {
 }
 
 /** Studio (B13, B14, RF07, RF08): un passaggio alla volta, aiuti senza sequenza, pausa e ripresa anche offline. */
-export function StudyScreen({ userId, profileId, hasPin = false, start, onStartUsed, onToday, onSources }: {
+export function StudyScreen({ userId, profileId, hasPin = false, start, repeat = null, onRepeatUsed, onStartUsed, onToday,
+  onSources }: {
   userId: string;
   profileId: string;
   hasPin?: boolean;
@@ -66,6 +67,9 @@ export function StudyScreen({ userId, profileId, hasPin = false, start, onStartU
   onStartUsed: () => void;
   onToday: () => void;
   onSources: () => void;
+  /** CR-004: «Ripeti» da Oggi, legato al blocco del piano. */
+  repeat?: OralEntry | null;
+  onRepeatUsed?: () => void;
 }) {
   const store = offlineStore();
   const [list, setList] = useState<ExerciseSummary[] | null>(null);
@@ -88,6 +92,7 @@ export function StudyScreen({ userId, profileId, hasPin = false, start, onStartU
   const autoStarted = useRef(false);
   const [oralOn, setOralOn] = useState(false); // CR-004: solo se il server dice che la funzione c'è
   const [oral, setOral] = useState(false); // «Ripeti con Passo» al posto del lavoro
+  const [oralEntry, setOralEntry] = useState<OralEntry | null>(null);
 
   const steps = useMemo(() => exercise?.steps.map((s) => s.id) ?? [], [exercise]);
   const local: LocalSession | null = useMemo(() => session && exercise ? fold(steps, session, pending) : null,
@@ -340,7 +345,16 @@ export function StudyScreen({ userId, profileId, hasPin = false, start, onStartU
     setOral(true);
   }
 
+  // Da Oggi si arriva direttamente alla prova, con il blocco già scelto.
+  useEffect(() => {
+    if (!repeat || !oralOn || !checked) return;
+    setOralEntry(repeat);
+    onRepeatUsed?.();
+    openOral();
+  }, [repeat, oralOn, checked]); // eslint-disable-line react-hooks/exhaustive-deps
+
   function closeOral() {
+    setOralEntry(null);
     setOral(false);
     requestAnimationFrame(() => document.getElementById("oral-entry")?.focus());
   }
@@ -371,7 +385,7 @@ export function StudyScreen({ userId, profileId, hasPin = false, start, onStartU
       )}
       {message && <p className="notice" role="alert">{message}</p>}
 
-      {oral && <OralPanel profileId={profileId} onClose={closeOral} />}
+      {oral && <OralPanel profileId={profileId} start={oralEntry} onClose={closeOral} />}
 
       {/* Nascosto e non smontato mentre si ripete: il lavoro aperto resta com'è. */}
       <div hidden={oral}>
