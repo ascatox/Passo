@@ -2,7 +2,7 @@ import { expect, test as base, type APIRequestContext, type Page } from "@playwr
 import { createServer, type Server } from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { login, PASSWORD, resetHousehold, setStt, token } from "./helpers";
+import { login, PASSWORD, resetHousehold, setStt, sttEngine, token } from "./helpers";
 import { check } from "./oral-helpers";
 
 // CR-004 O9 · trascrizione con un modello esterno. Il fornitore è finto e vive in questa prova (porta 8290): il core
@@ -165,7 +165,8 @@ test("Profilo · l'adulto salva, cambia e toglie la chiave", async ({ page }) =>
   await expect(box.getByTestId("stt-current")).toHaveCount(0);
 });
 
-test("Ripeti · senza chiave dice dove accenderla e resta la scrittura a mano", async ({ page }) => {
+test("Ripeti · senza chiave dice dove accenderla e resta la scrittura a mano", async ({ page, request }) => {
+  await sttEngine(request, "OFF"); // il motore locale di una prova precedente può risultare ancora pronto
   await start(page);
   await ready(page);
   await expect(page.getByTestId("oral-turn-on"))
