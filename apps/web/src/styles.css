@@ -724,6 +724,16 @@ main.today .now-subject { overflow-wrap: anywhere; }
 .oral-sentences .check { margin-bottom: 0.4rem; }
 
 /* CR-004 O3: confronto punto per punto, le due frasi affiancate (una sotto l'altra sul telefono). */
+/* CR-004 O5: indizi e modalità. */
+.oral-hints { border-top: 1px solid var(--line-soft); margin-top: 0.75rem; padding-top: 0.75rem; }
+.card > .oral-hints:first-child { border-top: 0; margin-top: 0; padding-top: 0; }
+.oral-hints ul { list-style: none; margin: 0 0 0.5rem; padding: 0; }
+.oral-hint { border-left: 3px solid var(--action-line); padding-left: 0.75rem; margin-bottom: 0.75rem;
+  overflow-wrap: anywhere; }
+.oral-hint p { margin: 0 0 0.25rem; }
+.oral-used { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.25rem; }
+.oral-used legend { padding: 0; float: left; margin-right: 1.25rem; }
+.oral-modes .check { align-items: flex-start; }
 .oral-results { list-style: none; margin: 0.5rem 0; padding: 0; }
 .oral-result { border-top: 1px solid var(--line-soft); padding: 0.75rem 0; overflow-wrap: anywhere; }
 .oral-result h4 { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.6rem; }

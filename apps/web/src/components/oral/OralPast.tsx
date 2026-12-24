@@ -1,5 +1,5 @@
 import type { OralSessionView } from "../../api/types";
-import { history, STATUS_WORD } from "../../lib/oral/review";
+import { helpText, history, STATUS_WORD } from "../../lib/oral/review";
 
 export const day = (iso: string): string =>
   new Date(iso).toLocaleDateString("it-IT", { day: "numeric", month: "long" });
@@ -23,6 +23,7 @@ export function OralPast({ view, busy, onRemove, onBack }: {
           <li key={o.conceptId} className="oral-result" data-testid="oral-outcome">
             <h4>{o.title} <span className="badge">{STATUS_WORD[o.after ?? o.first]}</span></h4>
             {history(o) && <p>{history(o)}</p>}
+            {helpText(o.autonomy) && <p>{helpText(o.autonomy)}</p>}
             {o.contested && <p>Osservazione contestata.</p>}
             <p className="hint">{o.pages.map((p) => `${p.label ?? "Fonte non più disponibile"}, pagina ${
               p.printedNumber ?? p.pageNumber}${p.available || p.sourceId === "pasted" ? "" : " (non più disponibile)"}`)

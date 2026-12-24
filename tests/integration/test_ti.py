@@ -100,8 +100,19 @@ def build_household(stack: Stack, actor: str) -> dict[str, str]:
     assert compared.status_code == 200, compared.text
     assert owner_query(stack.owner_dsn, "SELECT count(*) FROM app.oral_evidence")[0][0] > 0
     evidence_id = compared.json()["comparison"]["results"][0]["id"]
+    # CR-004 O5: una domanda del tutor e un indizio.
+    concept = proposed.json()["grid"]["concepts"][0]["id"]
+    asked = stack.api.post(f"/v1/oral/sessions/{oral_id}/next", headers=h,
+                           json={"requestId": str(uuid.uuid4()), "conceptId": concept})
+    assert asked.status_code == 200, asked.text
+    question_turn = asked.json()["quiz"]["question"]["turnId"]
+    hinted = stack.api.post(f"/v1/oral/turns/{question_turn}/hints", headers=h,
+                            json={"requestId": str(uuid.uuid4()), "conceptId": concept})
+    assert hinted.status_code == 200, hinted.text
+    hint_id = hinted.json()["hints"][0]["id"]
     return {"story_id": story["id"], "concept_id": proposed.json()["grid"]["concepts"][0]["id"],
-            "oral_id": oral_id, "turn_id": turn_id, "evidence_id": evidence_id, "segment_id": written["turns"][0]["segments"][0]["id"],
+            "oral_id": oral_id, "turn_id": turn_id, "evidence_id": evidence_id, "question_turn": question_turn,
+            "hint_id": hint_id, "segment_id": written["turns"][0]["segments"][0]["id"],
             "capture_id": cap["id"], "item_id": "p1", "question_id": "q1",
             "skill_id": "fis-ricavare-accelerazione", "day": "2026-12-17",
             "session_id": session["id"], "summary_id": summary["id"], "upload_id": upload["id"],
@@ -146,7 +157,8 @@ def snapshot(stack: Stack) -> list:
                   (SELECT json_agg(t ORDER BY t.session_id, t.ord) FROM app.oral_source t),
                   (SELECT json_agg(t ORDER BY t.session_id, t.ord) FROM app.oral_concept t),
                   (SELECT json_agg(t ORDER BY t.id) FROM app.oral_evidence t),
-                  (SELECT json_agg(t ORDER BY t.concept_id) FROM app.oral_outcome t)"""
+                  (SELECT json_agg(t ORDER BY t.concept_id) FROM app.oral_outcome t),
+                  (SELECT json_agg(t ORDER BY t.id) FROM app.oral_hint t)"""
     return list(owner_query(stack.owner_dsn, q)[0])
 
 
@@ -217,6 +229,11 @@ CALLS: list[tuple[str, str, dict | None, dict[str, str]]] = [
     ("POST", "/v1/oral/sessions/{oral_id}/grid/concepts",
      {"revision": 1, "sourceId": "{story_id}", "pageNumber": 1, "quote": "secondo triumvirato"}, {}),
     ("POST", "/v1/oral/sessions/{oral_id}/grid/confirm", {"gridRevision": 1}, {}),
+    # CR-004 O5: domande e indizi.
+    ("POST", "/v1/oral/sessions/{oral_id}/next", {"requestId": "{request_id}"}, {}),
+    ("POST", "/v1/oral/turns/{question_turn}/skip", None, {}),
+    ("POST", "/v1/oral/turns/{question_turn}/hints", {"requestId": "{request_id}", "conceptId": "{concept_id}"}, {}),
+    ("PUT", "/v1/oral/turns/{question_turn}/hints/{hint_id}", {"used": "YES"}, {}),
     # CR-004 O4: contestazione.
     ("PUT", "/v1/oral/sessions/{oral_id}/evidence/{evidence_id}/contest", {"contested": True}, {}),
     # CR-004 O3: confronto.

@@ -97,6 +97,8 @@ class ErrorCode(StrEnum):
     ORAL_GRID = "ORAL_GRID"  # 409: i punti non si possono proporre, aggiungere o confermare così
     ORAL_GRID_UNAVAILABLE = "ORAL_GRID_UNAVAILABLE"  # 503: non si riescono a proporre i punti adesso
     STT_TIMEOUT = "STT_TIMEOUT"
+    ORAL_QUESTION = "ORAL_QUESTION"  # 409: la domanda non si può fare o saltare adesso (CR-004 O5)
+    ORAL_HINT = "ORAL_HINT"  # 409: qui non ci sono indizi, o la risposta è già confermata
     ORAL_COMPARE = "ORAL_COMPARE"  # 409: il confronto non si può fare così, o ciò che confrontava è cambiato
     ORAL_COMPARE_UNAVAILABLE = "ORAL_COMPARE_UNAVAILABLE"  # 503: il confronto non riesce adesso
     # Prove

@@ -75,8 +75,11 @@ from passo_contracts.api import (
     OralFinish,
     OralGridConfirm,
     OralGridPropose,
+    OralHintPut,
+    OralHintRequest,
     OralMaterials,
     OralMaterialsPut,
+    OralNext,
     OralSessionCreate,
     OralSessionView,
     OralTextPut,
@@ -141,6 +144,7 @@ from . import (
     internal,
     learning,
     oral,
+    oral_ask,
     oral_compare,
     oral_evidence,
     oral_grid,
@@ -716,7 +720,7 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
         engine = jobs.engine() if settings.oral else None
         with oral_tx(p) as (cur, ctx):
             return oral_json(oral.config(settings, engine, ctx.synthetic, oral_material.ready(cur),
-                                         oral_evidence.ready(cur), oral_review.ready(cur)))
+                                         oral_evidence.ready(cur), oral_review.ready(cur), oral_ask.ready(cur)))
 
     @app.post("/v1/oral/sessions", response_model=OralSessionView, status_code=201, tags=["ripeti"],
               responses=ERRORS)
@@ -849,6 +853,36 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
         with oral_tx(p) as (cur, _):
             oral.remove(cur, session_id, completed_too=True)
         return Response(status_code=204)
+
+    # --- domande e indizi (CR-004 O5): servono la 0023 -----------------------------------
+
+    @app.post("/v1/oral/sessions/{session_id}/next", response_model=OralSessionView, tags=["ripeti"],
+              responses=ERRORS)
+    def next_oral_question(p: Auth, session_id: UUID, body: OralNext) -> JSONResponse:
+        """Una domanda del tutor. Stesso requestId: la stessa domanda."""
+        with oral_tx(p) as (cur, _):
+            oral_ask.require(cur)
+            return oral_json(oral.next_question(cur, settings, session_id, body))
+
+    @app.post("/v1/oral/turns/{turn_id}/skip", response_model=OralSessionView, tags=["ripeti"], responses=ERRORS)
+    def skip_oral_question(p: Auth, turn_id: UUID) -> JSONResponse:
+        with oral_tx(p) as (cur, _):
+            oral_ask.require(cur)
+            return oral_json(oral.skip_question(cur, settings, turn_id))
+
+    @app.post("/v1/oral/turns/{turn_id}/hints", response_model=OralSessionView, tags=["ripeti"], responses=ERRORS)
+    def request_oral_hint(p: Auth, turn_id: UUID, body: OralHintRequest) -> JSONResponse:
+        """Il livello successivo (1-3) per un punto. Stesso requestId: lo stesso indizio."""
+        with oral_tx(p) as (cur, _):
+            oral_ask.require(cur)
+            return oral_json(oral.request_hint(cur, settings, turn_id, body))
+
+    @app.put("/v1/oral/turns/{turn_id}/hints/{hint_id}", response_model=OralSessionView, tags=["ripeti"],
+             responses=ERRORS)
+    def put_oral_hint(p: Auth, turn_id: UUID, hint_id: UUID, body: OralHintPut) -> JSONResponse:
+        with oral_tx(p) as (cur, _):
+            oral_ask.require(cur)
+            return oral_json(oral.put_hint(cur, settings, turn_id, hint_id, body))
 
     # --- materiale e punti attesi (CR-004 O2): servono la 0020 --------------------------
 

@@ -14,7 +14,10 @@ from psycopg.types.json import Jsonb
 
 from passo_contracts.api import (
     OralConfig,
+    OralHintPut,
+    OralHintRequest,
     OralMode,
+    OralNext,
     OralSessionCreate,
     OralSessionView,
     OralTextPut,
@@ -24,7 +27,7 @@ from passo_contracts.api import (
 from passo_contracts.errors import ErrorCode
 from passo_contracts.speech import MAX_AUDIO_BYTES, MAX_SEGMENT_SECONDS, SpeechMode, SpeechResult
 
-from . import oral_evidence, oral_material, oral_review, profiles
+from . import oral_ask, oral_evidence, oral_hint, oral_material, oral_review, profiles
 from .db import Database, HouseholdContext, resolve_membership
 from .domain import oral as rules
 from .errors import ApiError
@@ -54,11 +57,12 @@ def ready(cur: psycopg.Cursor) -> bool:
 
 
 def config(settings: Settings, engine: SpeechMode | None, synthetic: bool, materials: bool = False,
-           compare: bool = False, review: bool = False) -> OralConfig:
+           compare: bool = False, review: bool = False, ask: bool = False) -> OralConfig:
     blocked = not synthetic and not settings.oral_real_voice
     stt = "OFF" if engine is None or blocked else engine.value
+    modes = [OralMode.LISTEN, *([OralMode.COACH, OralMode.ASK] if ask else [])]
     return OralConfig(stt=stt, destination=None if stt == "OFF" else settings.stt_label, real_voice_blocked=blocked,
-                      modes=[OralMode.LISTEN], max_segment_seconds=MAX_SEGMENT_SECONDS,
+                      modes=modes, max_segment_seconds=MAX_SEGMENT_SECONDS,
                       max_segment_bytes=MAX_AUDIO_BYTES, retention_hours=RETENTION_HOURS, keep_days=KEEP_DAYS,
                       materials=materials, compare=compare, review=review)
 
@@ -88,8 +92,8 @@ def _open(cur: psycopg.Cursor, session_id: UUID) -> dict:
     return row
 
 
-def _turn(cur: psycopg.Cursor, turn_id: UUID) -> dict:
-    """Il turno di una prova aperta, con la prova bloccata."""
+def _turn(cur: psycopg.Cursor, turn_id: UUID, *, tutor: bool = False) -> dict:
+    """Il turno di una prova aperta, con la prova bloccata. Le domande del tutor non si scrivono né si confermano."""
     cur.execute("SELECT session_id FROM app.oral_turn WHERE id = %s", (turn_id,))
     row = cur.fetchone()
     if row is None:
@@ -99,6 +103,8 @@ def _turn(cur: psycopg.Cursor, turn_id: UUID) -> dict:
     turn = cur.fetchone()
     if turn is None:
         raise ApiError(404, ErrorCode.NOT_FOUND)
+    if turn["role"] == "TUTOR" and not tutor:
+        raise ApiError(409, ErrorCode.ORAL_QUESTION, "Questa è una domanda, non una tua risposta")
     return turn
 
 
@@ -126,6 +132,7 @@ def view(cur: psycopg.Cursor, settings: Settings, session_id: UUID) -> OralSessi
             cur.execute("SELECT id, concept_id, question->>'text' AS question FROM app.oral_turn "
                         "WHERE session_id = %s", (session_id,))
             points = {r["id"]: r for r in cur.fetchall()}
+        asking = oral_hint.turns(cur, session_id) if oral_hint.ready(cur) else {}
         for t in rows_:
             segments = [{
                 "id": g["id"], "ord": g["ord"], "startedMs": g["started_ms"], "durationMs": g["duration_ms"],
@@ -137,6 +144,8 @@ def view(cur: psycopg.Cursor, settings: Settings, session_id: UUID) -> OralSessi
                 "confirmedRevision": t["confirmed_revision"], "correctsTurnId": t["corrects_turn_id"],
                 "conceptId": points[t["id"]]["concept_id"] if points else None,
                 "question": points[t["id"]]["question"] if points else None,
+                "questionTurnId": asking[str(t["id"])]["question_turn_id"] if asking else None,
+                "skipped": asking[str(t["id"])]["skipped"] if asking else False,
                 "segments": segments}))
     extra = oral_material.view_fields(cur, session_id) if oral_material.ready(cur) else {}
     if oral_evidence.ready(cur):
@@ -147,6 +156,16 @@ def view(cur: psycopg.Cursor, settings: Settings, session_id: UUID) -> OralSessi
             for r in extra["comparison"]["results"]:
                 r["contested"], r["contestNote"] = flags.get(r["id"], (False, None))
             extra["review"] = oral_review.view(cur, session_id)
+        if oral_ask.ready(cur):
+            extra |= oral_ask.view_fields(cur, session_id, s["state"] == "OPEN")
+            if extra["comparison"]:
+                grid_revision = oral_material.meta(cur, session_id)["grid_revision"]
+                helps = oral_hint.by_evidence(cur, session_id,
+                                              oral_evidence.current(cur, session_id, grid_revision))
+                for r in extra["comparison"]["results"]:
+                    r["autonomy"] = helps.get(r["id"]) if r["studentQuotes"] else None
+            if extra.get("review") and s["state"] == "OPEN":
+                extra["review"]["next"] = oral_ask.following(cur, session_id)
         if s["state"] == "COMPLETED":
             extra["outcomes"] = oral_review.outcomes(cur, session_id)
             extra["evidenceKept"] = bool(extra["comparison"])
@@ -238,6 +257,8 @@ def _block_label(cur: psycopg.Cursor, body: OralSessionCreate) -> str | None:
 def create(cur: psycopg.Cursor, settings: Settings, household_id: UUID,
            body: OralSessionCreate) -> tuple[int, OralSessionView]:
     profiles.get(cur, body.profile_id)
+    if body.mode is not OralMode.LISTEN and not oral_ask.ready(cur):
+        raise ApiError(422, ErrorCode.VALIDATION_FAILED, "Questa modalità non è ancora disponibile")
     wanted = (body.profile_id, body.subject, body.topic, body.mode.value, body.plan_id, body.block_seq)
     cur.execute("SELECT 1 FROM app.oral_session WHERE id = %s", (body.id,))
     if cur.fetchone() is None:
@@ -266,16 +287,25 @@ def add_turn(cur: psycopg.Cursor, settings: Settings, household_id: UUID, sessio
     if old:
         if (old["session_id"], old["corrects_turn_id"]) != (session_id, body.corrects_turn_id):
             raise ApiError(409, ErrorCode.IDEMPOTENCY_KEY_REUSED, "ID già usato per un altro turno")
+        if body.question_turn_id is not None and oral_hint.ready(cur):
+            cur.execute("SELECT question_turn_id FROM app.oral_turn WHERE id = %s", (body.id,))
+            if cur.fetchone()["question_turn_id"] != body.question_turn_id:
+                raise ApiError(409, ErrorCode.IDEMPOTENCY_KEY_REUSED, "ID già usato per un altro turno")
         if body.concept_id is not None:
             cur.execute("SELECT concept_id FROM app.oral_turn WHERE id = %s", (body.id,))
             if cur.fetchone()["concept_id"] != body.concept_id:
                 raise ApiError(409, ErrorCode.IDEMPOTENCY_KEY_REUSED, "ID già usato per un altro turno")
         return view(cur, settings, session_id)
-    point = None
-    if body.concept_id is not None:
+    point, concept_id = None, body.concept_id
+    if body.question_turn_id is not None:  # risposta a una domanda: punto e domanda vengono da lì
+        concept_id, point = oral_ask.answer_to(cur, session_id, body.question_turn_id)
+        if body.concept_id not in (None, concept_id):
+            raise ApiError(409, ErrorCode.ORAL_QUESTION, "La risposta è di un'altra domanda")
+    elif body.concept_id is not None:
         oral_review.require(cur)  # prima della 0022 non si ripete un punto
         point = oral_review.turn_question(cur, session_id, body.concept_id)
-    cur.execute("SELECT count(*) AS n, coalesce(max(ord), 0) AS last, bool_or(state = 'OPEN') AS open "
+    cur.execute("SELECT count(*) FILTER (WHERE role = 'STUDENT') AS n, coalesce(max(ord), 0) AS last, "
+                "bool_or(state = 'OPEN') AS open "
                 "FROM app.oral_turn WHERE session_id = %s", (session_id,))
     row = cur.fetchone()
     if row["open"]:
@@ -292,9 +322,11 @@ def add_turn(cur: psycopg.Cursor, settings: Settings, household_id: UUID, sessio
                 (body.id, household_id, session_id, row["last"] + 1, body.corrects_turn_id))
     if not cur.rowcount:  # ID di un'altra famiglia
         raise ApiError(404, ErrorCode.NOT_FOUND)
-    if body.concept_id is not None:
+    if concept_id is not None:
         cur.execute("UPDATE app.oral_turn SET concept_id = %s, question = %s WHERE id = %s",
-                    (body.concept_id, Jsonb(point) if point else None, body.id))
+                    (concept_id, Jsonb(point) if point else None, body.id))
+    if body.question_turn_id is not None:
+        cur.execute("UPDATE app.oral_turn SET question_turn_id = %s WHERE id = %s", (body.question_turn_id, body.id))
     _touch(cur, session_id)
     return view(cur, settings, session_id)
 
@@ -315,8 +347,43 @@ def remove_point_turn(cur: psycopg.Cursor, settings: Settings, turn_id: UUID) ->
     if cur.fetchone()["concept_id"] is None:
         raise ApiError(409, ErrorCode.ORAL_COMPARE, "La risposta principale si scarta con tutta la prova")
     oral_evidence.drop_turn(cur, t["session_id"], turn_id)
+    if oral_hint.ready(cur):  # scartare la risposta a una domanda è come saltarla
+        cur.execute("UPDATE app.oral_turn SET skipped = true WHERE id = "
+                    "(SELECT question_turn_id FROM app.oral_turn WHERE id = %s)", (turn_id,))
     cur.execute("DELETE FROM app.oral_turn WHERE id = %s", (turn_id,))  # i segmenti seguono (cascade)
     _touch(cur, t["session_id"])
+    return view(cur, settings, t["session_id"])
+
+
+# --- domande e indizi (CR-004 O5) -------------------------------------------------------------------------------------
+
+
+def next_question(cur: psycopg.Cursor, settings: Settings, session_id: UUID, body: OralNext) -> OralSessionView:
+    _open(cur, session_id)
+    if oral_ask.next_question(cur, session_id, body):
+        _touch(cur, session_id)
+    return view(cur, settings, session_id)
+
+
+def skip_question(cur: psycopg.Cursor, settings: Settings, turn_id: UUID) -> OralSessionView:
+    t = _turn(cur, turn_id, tutor=True)
+    if oral_ask.skip(cur, t["session_id"], turn_id):
+        _touch(cur, t["session_id"])
+    return view(cur, settings, t["session_id"])
+
+
+def request_hint(cur: psycopg.Cursor, settings: Settings, turn_id: UUID, body: OralHintRequest) -> OralSessionView:
+    t = _turn(cur, turn_id, tutor=True)
+    if oral_ask.request_hint(cur, t["session_id"], turn_id, body):
+        _touch(cur, t["session_id"])
+    return view(cur, settings, t["session_id"])
+
+
+def put_hint(cur: psycopg.Cursor, settings: Settings, turn_id: UUID, hint_id: UUID,
+             body: OralHintPut) -> OralSessionView:
+    t = _turn(cur, turn_id, tutor=True)
+    if oral_ask.put_hint(cur, t["session_id"], turn_id, hint_id, body):
+        _touch(cur, t["session_id"])
     return view(cur, settings, t["session_id"])
 
 

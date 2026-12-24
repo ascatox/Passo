@@ -844,7 +844,7 @@ export interface OralConfig {
   stt: "LOCAL" | "REPLAY" | "OFF";
   destination: string | null;
   realVoiceBlocked: boolean;
-  modes: "LISTEN"[];
+  modes: OralMode[];
   maxSegmentSeconds: number;
   maxSegmentBytes: number;
   retentionHours: number;
@@ -857,6 +857,14 @@ export interface OralConfig {
   review?: boolean;
 }
 
+export type OralMode = "LISTEN" | "COACH" | "ASK";
+export interface OralQuizQuestion { turnId: string; conceptId: string | null; text: string; why: string; canSkip: boolean }
+export interface OralQuiz { question: OralQuizQuestion | null; moveOn: string | null; finished: boolean }
+export interface OralHint {
+  id: string; turnId: string; conceptId: string; level: number; text: string; reveals: "CUE" | "PARTIAL" | "SOLUTION";
+  opened: boolean; used: "YES" | "NO" | null;
+}
+export interface OralHintPoint { conceptId: string; label: string; levels: number }
 export interface OralSpan { from: number; to: number }
 export interface OralPiece { startMs: number; endMs: number; from: number; to: number }
 export type OralSegmentState = "PENDING" | "RUNNING" | "DONE" | "FAILED" | "MANUAL";
@@ -887,6 +895,9 @@ export interface OralTurnView {
   conceptId?: string | null;
   /** La domanda a cui il turno risponde. */
   question?: string | null;
+  /** CR-004 O5: la domanda del tutor a cui risponde; una domanda saltata non è un errore. */
+  questionTurnId?: string | null;
+  skipped?: boolean;
   segments: OralSegmentView[];
 }
 
@@ -895,7 +906,7 @@ export interface OralSessionView {
   profileId: string;
   subject: string;
   topic: string | null;
-  mode: "LISTEN";
+  mode: OralMode;
   state: "OPEN" | "COMPLETED";
   planId: string | null;
   blockSeq: number | null;
@@ -906,6 +917,10 @@ export interface OralSessionView {
   expiresAt: string;
   keepUntil: string | null;
   textKept: boolean;
+  /** CR-004 O5: assenti senza la migrazione 0023. */
+  quiz?: OralQuiz | null;
+  hints?: OralHint[];
+  hintPoints?: OralHintPoint[];
   turns: OralTurnView[];
   /** Assente senza la migrazione 0020. */
   grid?: OralGrid | null;
@@ -925,6 +940,7 @@ export interface OralSessionView {
 
 export interface OralReviewItem {
   conceptId: string; title: string; first: OralStatus; after: OralStatus | null; reason: string;
+  help?: Autonomy | null;
 }
 export interface OralReview {
   headline: string; good: OralReviewItem[]; priorities: OralReviewItem[]; others: OralReviewItem[];
@@ -933,6 +949,7 @@ export interface OralReview {
 }
 export interface OralOutcome {
   conceptId: string; title: string; first: OralStatus; after: OralStatus | null; contested: boolean;
+  autonomy?: Autonomy | null;
   pages: { sourceId: string; label: string | null; pageNumber: number; printedNumber: number | null;
     available: boolean }[];
   createdAt: string;
@@ -947,6 +964,7 @@ export interface OralSourceQuote {
 export interface OralResult {
   id: string; conceptId: string; title: string; status: OralStatus; reason: string; selfCorrected: boolean;
   turnId: string | null; studentQuotes: string[]; sourceQuotes: OralSourceQuote[]; missing: string[];
+  autonomy?: Autonomy | null;
   /** CR-004 O4: risposta data ripetendo solo questo punto; contestazione. */
   followUp?: boolean; contested?: boolean; contestNote?: string | null;
 }

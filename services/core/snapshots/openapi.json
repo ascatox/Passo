@@ -3110,6 +3110,8 @@
           "ORAL_GRID",
           "ORAL_GRID_UNAVAILABLE",
           "STT_TIMEOUT",
+          "ORAL_QUESTION",
+          "ORAL_HINT",
           "ORAL_COMPARE",
           "ORAL_COMPARE_UNAVAILABLE",
           "TRIAL_OPEN_ITEMS",
@@ -4706,6 +4708,155 @@
         "title": "OralGridView",
         "type": "object"
       },
+      "OralHintPoint": {
+        "additionalProperties": false,
+        "description": "Un punto su cui si può chiedere un indizio. L'etichetta non dice la risposta.",
+        "properties": {
+          "conceptId": {
+            "title": "Conceptid",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "levels": {
+            "description": "Quanti indizi ci sono in tutto",
+            "title": "Levels",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "conceptId",
+          "label",
+          "levels"
+        ],
+        "title": "OralHintPoint",
+        "type": "object"
+      },
+      "OralHintPut": {
+        "additionalProperties": false,
+        "properties": {
+          "opened": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "L'indizio è stato mostrato",
+            "title": "Opened"
+          },
+          "used": {
+            "anyOf": [
+              {
+                "enum": [
+                  "YES",
+                  "NO"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Used"
+          }
+        },
+        "title": "OralHintPut",
+        "type": "object"
+      },
+      "OralHintRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "conceptId": {
+            "maxLength": 60,
+            "minLength": 2,
+            "title": "Conceptid",
+            "type": "string"
+          },
+          "requestId": {
+            "format": "uuid",
+            "title": "Requestid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "requestId",
+          "conceptId"
+        ],
+        "title": "OralHintRequest",
+        "type": "object"
+      },
+      "OralHintView": {
+        "additionalProperties": false,
+        "properties": {
+          "conceptId": {
+            "title": "Conceptid",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "level": {
+            "title": "Level",
+            "type": "integer"
+          },
+          "opened": {
+            "title": "Opened",
+            "type": "boolean"
+          },
+          "reveals": {
+            "enum": [
+              "CUE",
+              "PARTIAL",
+              "SOLUTION"
+            ],
+            "title": "Reveals",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "turnId": {
+            "format": "uuid",
+            "title": "Turnid",
+            "type": "string"
+          },
+          "used": {
+            "anyOf": [
+              {
+                "enum": [
+                  "YES",
+                  "NO"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Used"
+          }
+        },
+        "required": [
+          "id",
+          "turnId",
+          "conceptId",
+          "level",
+          "text",
+          "reveals",
+          "opened",
+          "used"
+        ],
+        "title": "OralHintView",
+        "type": "object"
+      },
       "OralMaterialPage": {
         "additionalProperties": false,
         "properties": {
@@ -4874,10 +5025,40 @@
       },
       "OralMode": {
         "enum": [
-          "LISTEN"
+          "LISTEN",
+          "COACH",
+          "ASK"
         ],
         "title": "OralMode",
         "type": "string"
+      },
+      "OralNext": {
+        "additionalProperties": false,
+        "properties": {
+          "conceptId": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Il punto scelto",
+            "title": "Conceptid"
+          },
+          "requestId": {
+            "format": "uuid",
+            "title": "Requestid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "requestId"
+        ],
+        "title": "OralNext",
+        "type": "object"
       },
       "OralNextQuestion": {
         "additionalProperties": false,
@@ -4931,6 +5112,17 @@
               }
             ],
             "title": "After"
+          },
+          "autonomy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Autonomy"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Aiuto avuto nella risposta più recente"
           },
           "conceptId": {
             "title": "Conceptid",
@@ -5060,6 +5252,91 @@
         "title": "OralPiece",
         "type": "object"
       },
+      "OralQuiz": {
+        "additionalProperties": false,
+        "properties": {
+          "finished": {
+            "description": "Non ci sono altre domande da fare adesso",
+            "title": "Finished",
+            "type": "boolean"
+          },
+          "moveOn": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Dopo due tentativi sullo stesso punto: la proposta di passare oltre",
+            "title": "Moveon"
+          },
+          "question": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OralQuizQuestion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "question",
+          "moveOn",
+          "finished"
+        ],
+        "title": "OralQuiz",
+        "type": "object"
+      },
+      "OralQuizQuestion": {
+        "additionalProperties": false,
+        "description": "La domanda in attesa di risposta.",
+        "properties": {
+          "canSkip": {
+            "title": "Canskip",
+            "type": "boolean"
+          },
+          "conceptId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null per la domanda aperta di partenza",
+            "title": "Conceptid"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "turnId": {
+            "description": "Il turno del tutor",
+            "format": "uuid",
+            "title": "Turnid",
+            "type": "string"
+          },
+          "why": {
+            "description": "Perché viene chiesta, a parole",
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "turnId",
+          "conceptId",
+          "text",
+          "why",
+          "canSkip"
+        ],
+        "title": "OralQuizQuestion",
+        "type": "object"
+      },
       "OralRefView": {
         "additionalProperties": false,
         "properties": {
@@ -5124,6 +5401,17 @@
       "OralResult": {
         "additionalProperties": false,
         "properties": {
+          "autonomy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Autonomy"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Con quali indizi (CR-004 O5); null se non si sa"
+          },
           "conceptId": {
             "title": "Conceptid",
             "type": "string"
@@ -5326,6 +5614,17 @@
             ],
             "title": "First",
             "type": "string"
+          },
+          "help": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Autonomy"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Aiuto avuto nella risposta più recente (CR-004 O5)"
           },
           "reason": {
             "title": "Reason",
@@ -5638,6 +5937,22 @@
               }
             ]
           },
+          "hintPoints": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/OralHintPoint"
+            },
+            "title": "Hintpoints",
+            "type": "array"
+          },
+          "hints": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/OralHintView"
+            },
+            "title": "Hints",
+            "type": "array"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -5701,6 +6016,17 @@
             "format": "uuid",
             "title": "Profileid",
             "type": "string"
+          },
+          "quiz": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OralQuiz"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Domande (CR-004 O5, serve la 0023)"
           },
           "review": {
             "anyOf": [
@@ -5956,6 +6282,19 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "questionTurnId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "La domanda del tutor a cui si risponde",
+            "title": "Questionturnid"
           }
         },
         "required": [
@@ -6053,6 +6392,19 @@
             "description": "La domanda a cui il turno risponde",
             "title": "Question"
           },
+          "questionTurnId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Il turno del tutor a cui risponde (CR-004 O5)",
+            "title": "Questionturnid"
+          },
           "revision": {
             "title": "Revision",
             "type": "integer"
@@ -6066,6 +6418,12 @@
             },
             "title": "Segments",
             "type": "array"
+          },
+          "skipped": {
+            "default": false,
+            "description": "Domanda saltata: non è un errore",
+            "title": "Skipped",
+            "type": "boolean"
           },
           "state": {
             "$ref": "#/components/schemas/OralTurnState"
@@ -20518,6 +20876,187 @@
         ]
       }
     },
+    "/v1/oral/sessions/{session_id}/next": {
+      "post": {
+        "description": "Una domanda del tutor. Stesso requestId: la stessa domanda.",
+        "operationId": "next_oral_question_v1_oral_sessions__session_id__next_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OralNext"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OralSessionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict"
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Gone"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Failed"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Content Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unprocessable Content"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Required"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Next Oral Question",
+        "tags": [
+          "ripeti"
+        ]
+      }
+    },
     "/v1/oral/sessions/{session_id}/turns": {
       "post": {
         "operationId": "create_oral_turn_v1_oral_sessions__session_id__turns_post",
@@ -21229,6 +21768,377 @@
         ]
       }
     },
+    "/v1/oral/turns/{turn_id}/hints": {
+      "post": {
+        "description": "Il livello successivo (1-3) per un punto. Stesso requestId: lo stesso indizio.",
+        "operationId": "request_oral_hint_v1_oral_turns__turn_id__hints_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "turn_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Turn Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OralHintRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OralSessionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict"
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Gone"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Failed"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Content Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unprocessable Content"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Required"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Request Oral Hint",
+        "tags": [
+          "ripeti"
+        ]
+      }
+    },
+    "/v1/oral/turns/{turn_id}/hints/{hint_id}": {
+      "put": {
+        "operationId": "put_oral_hint_v1_oral_turns__turn_id__hints__hint_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "turn_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Turn Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "hint_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Hint Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OralHintPut"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OralSessionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict"
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Gone"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Failed"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Content Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unprocessable Content"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Required"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Put Oral Hint",
+        "tags": [
+          "ripeti"
+        ]
+      }
+    },
     "/v1/oral/turns/{turn_id}/segments/{segment_id}": {
       "put": {
         "description": "Byte di un segmento audio (webm, mp4, ogg, wav; massimo 12 MB). L'audio resta in memoria solo finché è\ntrascritto. Stesso ID e stessi byte: nessun secondo lavoro, salvo dopo un errore.",
@@ -21441,6 +22351,176 @@
           }
         },
         "summary": "Put Oral Segment",
+        "tags": [
+          "ripeti"
+        ]
+      }
+    },
+    "/v1/oral/turns/{turn_id}/skip": {
+      "post": {
+        "operationId": "skip_oral_question_v1_oral_turns__turn_id__skip_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "turn_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Turn Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OralSessionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict"
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Gone"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Failed"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Content Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unprocessable Content"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Required"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Skip Oral Question",
         "tags": [
           "ripeti"
         ]
