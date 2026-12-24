@@ -8,6 +8,14 @@ import { type APIRequestContext, expect, type Page } from "@playwright/test";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..", "..", "..");
 const SCENARIO = path.join(ROOT, "var", "fault", "replay-scenario.txt");
+const STT_SCENARIO = path.join(ROOT, "var", "fault", "stt-scenario.json");
+
+/** CR-004: ciò che passo-stt in REPLAY «sente». null toglie il file: il motore risulta non pronto. */
+export function setStt(scenario: object | null): void {
+  mkdirSync(path.dirname(STT_SCENARIO), { recursive: true });
+  if (scenario === null) rmSync(STT_SCENARIO, { force: true });
+  else writeFileSync(STT_SCENARIO, JSON.stringify(scenario));
+}
 
 /** Account di prova creati da make seed in Supabase Auth locale. */
 export const PASSWORD = process.env.PASSO_DEMO_PASSWORD ?? "passo-locale-2026";
