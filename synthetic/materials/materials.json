@@ -37,6 +37,18 @@
       "received_on": "2026-12-18",
       "size": 1291,
       "sha256": "63cf3a88686d701dd820bdfe4abe1e12579e44aab053ba5675b0a96fd1d114f4"
+    },
+    {
+      "id": "mat_aug4",
+      "label": "Scheda sintetica · Dalla Repubblica ad Augusto (pp. 1–4)",
+      "file": "repubblica-augusto.pdf",
+      "mime": "application/pdf",
+      "pages": 4,
+      "printed_from": 1,
+      "subject": "Storia",
+      "received_on": "2026-12-18",
+      "size": 2773,
+      "sha256": "3ebcd490248c76b7e7212d381d9cfa240a0385ac003c34c05dbf17bee5f0cca5"
     }
   ]
 }

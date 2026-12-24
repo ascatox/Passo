@@ -9,6 +9,7 @@ import hmac
 import json
 import logging
 import os
+import time
 from pathlib import Path
 from typing import Annotated
 
@@ -20,14 +21,16 @@ from fastapi.responses import JSONResponse
 
 from passo_contracts.capture import CaptureEnvelope, CaptureRequest
 from passo_contracts.errors import ErrorCode, Problem
-from passo_contracts.extraction import ExtractRequest, ExtractResponse
+from passo_contracts.extraction import ExtractRequest, ExtractResponse, Usage
 from passo_contracts.formulary import FormularyEnvelope, FormularyRequest
 from passo_contracts.hint import HintEnvelope, HintRequest
+from passo_contracts.oral import ConceptsEnvelope, ConceptsRequest, OralMeta, OralMode, validate_concepts
 
 from .anthropic_adapter import AnthropicAdapter, ModelConfig
 from .budget import LedgerUnavailable, PgSpendCap, SpendCap
 from .openrouter_adapter import OpenRouterAdapter
 from .openrouter_adapter import load_config as openrouter_config
+from .oral_concepts import ENGINE_VERSION, extract_concepts
 from .replay import AdapterError, ReplayAdapter, Scenario
 
 log = logging.getLogger("passo.ai")
@@ -38,6 +41,7 @@ STATUS = {
     ErrorCode.BUDGET_EXCEEDED: 429,
     ErrorCode.CASE_INTEGRITY_FAILED: 422,
     ErrorCode.CAPTURE_UNHANDLED: 422,
+    ErrorCode.AI_UNAVAILABLE: 503,
 }
 
 
@@ -125,6 +129,12 @@ def live_adapter(env: dict[str, str] | None = None) -> AnthropicAdapter:
     return AnthropicAdapter(client, config, cap, catalog_sha256(synthetic), capture_enabled=capture)
 
 
+def _rules_meta(started: float) -> OralMeta:
+    return OralMeta(mode=OralMode.RULES, engine_version=ENGINE_VERSION,
+                    latency_ms=int((time.perf_counter() - started) * 1000),
+                    usage=Usage(cost_known=True, cost_eur=0.0))
+
+
 def create_app(adapter: ReplayAdapter | AnthropicAdapter | None = None, service_token: str | None = None) -> FastAPI:
     env = os.environ.get("PASSO_ENV", "local")
     mode = os.environ.get("PASSO_AI_MODE", "REPLAY")
@@ -191,6 +201,15 @@ def create_app(adapter: ReplayAdapter | AnthropicAdapter | None = None, service_
         """Interpretazione di un messaggio (CR-001): operazioni tipizzate, mai scritture. Nei log solo conteggi."""
         res = await adapter.capture(req)
         log.info("acquisizione: %d operazioni proposte", len(res.output.ops))
+        return JSONResponse(res.model_dump(mode="json"))
+
+    @app.post("/internal/v1/oral/concepts", response_model=ConceptsEnvelope, dependencies=[Depends(service)])
+    def oral_concepts(req: ConceptsRequest) -> JSONResponse:
+        """Concetti attesi dalle sole pagine ricevute (CR-004 O2): regole locali, con ogni adattatore."""
+        started = time.perf_counter()
+        output = validate_concepts(extract_concepts(req), req)
+        res = ConceptsEnvelope(output=output, meta=_rules_meta(started))
+        log.info("concetti: %d da %d pagine", len(output.concepts), len(req.pages))
         return JSONResponse(res.model_dump(mode="json"))
 
     @app.get("/internal/v1/stats", dependencies=[Depends(service)])
