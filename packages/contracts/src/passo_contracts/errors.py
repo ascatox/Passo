@@ -82,6 +82,9 @@ class ErrorCode(StrEnum):
     # Competenze e obiettivo (CR-003)
     UNKNOWN_SKILL = "UNKNOWN_SKILL"
     TRAINING_STALE = "TRAINING_STALE"  # CR-003 I10: la proposta di oggi è cambiata
+    # Trascrizione (CR-004 O1)
+    STT_UNAVAILABLE = "STT_UNAVAILABLE"
+    AUDIO_UNREADABLE = "AUDIO_UNREADABLE"
     # Prove
     TRIAL_OPEN_ITEMS = "TRIAL_OPEN_ITEMS"
     TRIAL_CLOSED = "TRIAL_CLOSED"
