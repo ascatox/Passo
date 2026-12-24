@@ -202,6 +202,7 @@ CALLS: list[tuple[str, str, dict | None, dict[str, str]]] = [
     ("POST", "/v1/oral/sessions/{oral_id}/turns", {"id": "{request_id}"}, {}),
     ("PUT", "/v1/oral/turns/{turn_id}/segments/{segment_id}", None, {}),
     ("POST", "/v1/oral/turns/{turn_id}/close", {"segments": 1}, {}),
+    ("DELETE", "/v1/oral/turns/{turn_id}", None, {}),
     ("PUT", "/v1/oral/turns/{turn_id}/text", {"revision": 1, "manual": "x"}, {}),
     ("POST", "/v1/oral/turns/{turn_id}/confirm", {"revision": 1}, {}),
     ("POST", "/v1/oral/sessions/{oral_id}/active", {"seconds": 1}, {}),

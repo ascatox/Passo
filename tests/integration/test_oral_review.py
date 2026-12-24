@@ -1,6 +1,5 @@
 """CR-004 O4 · riscontro e nuova prova (OR10-OR12): priorità, un punto ripetuto, contestazione, esiti conservati."""
 
-
 # ruff: noqa: F811  (le fixture importate hanno il nome del parametro)
 from __future__ import annotations
 
@@ -109,6 +108,16 @@ def test_or11_repeating_one_point_keeps_the_first_answer_and_the_others(cmp: Com
     assert other.status_code == 409
     assert cmp.api.post(f"/v1/oral/sessions/{sid}/turns", headers=cmp.h,
                         json={"id": str(uuid.uuid4()), "conceptId": "inventato"}).status_code == 409
+
+
+def test_discarding_a_point_answer_removes_only_that_turn(cmp: Compare) -> None:
+    sid = compared(cmp, C1)
+    tid = str(uuid.uuid4())
+    cmp.api.post(f"/v1/oral/sessions/{sid}/turns", headers=cmp.h, json={"id": tid, "conceptId": "aug-azio"})
+    main = cmp.get(sid)["turns"][0]["id"]
+    assert cmp.api.delete(f"/v1/oral/turns/{main}", headers=cmp.h).status_code == 409
+    v = cmp.api.delete(f"/v1/oral/turns/{tid}", headers=cmp.h).json()
+    assert [t["id"] for t in v["turns"]] == [main] and v["comparison"]["results"]
 
 
 def test_editing_the_first_answer_asks_for_a_new_comparison(cmp: Compare) -> None:

@@ -803,6 +803,12 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
 
         return oral_json(await run_in_threadpool(accept), 202)
 
+    @app.delete("/v1/oral/turns/{turn_id}", response_model=OralSessionView, tags=["ripeti"], responses=ERRORS)
+    def delete_oral_turn(p: Auth, turn_id: UUID) -> JSONResponse:
+        """Scarta la risposta a una domanda su un punto (CR-004 O4). Il resto della prova resta."""
+        with oral_tx(p) as (cur, _):
+            return oral_json(oral.remove_point_turn(cur, settings, turn_id))
+
     @app.post("/v1/oral/turns/{turn_id}/close", response_model=OralSessionView, tags=["ripeti"], responses=ERRORS)
     def close_oral_turn(p: Auth, turn_id: UUID, body: OralTurnClose) -> JSONResponse:
         with oral_tx(p) as (cur, _):

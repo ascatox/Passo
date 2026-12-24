@@ -1,6 +1,7 @@
 import { type ReactNode, useState } from "react";
 import type { OralConfig, OralSessionView } from "../../api/types";
 import type { BlockRef, Selection } from "../../lib/oral/model";
+import { day } from "./OralPast";
 import type { StartProblem } from "../../lib/oral/recorder";
 
 /** La prova che si sta preparando: gli id nascono sul dispositivo. */
@@ -14,9 +15,15 @@ export interface Draft {
   block: BlockRef | null;
   /** Materiale scelto qui e non ancora salvato; null quando vale quello del server. */
   selection: Selection | null;
+  /** CR-004 O4: risposta a una domanda su un solo punto. */
+  conceptId?: string | null;
+  question?: string | null;
 }
 
-export function OralStart({ subjects, open, compare, onChoose, onResume, onRemove }: {
+export function OralStart({ subjects, open, done = [], compare, onChoose, onResume, onRemove, onPast }: {
+  /** CR-004 O4: prove concluse di cui si è scelto di conservare qualcosa. */
+  done?: OralSessionView[];
+  onPast?: (v: OralSessionView) => void;
   subjects: string[];
   compare?: boolean;
   open: OralSessionView[];
@@ -48,6 +55,20 @@ export function OralStart({ subjects, open, compare, onChoose, onResume, onRemov
             ))}
           </ul>
         </section>
+      )}
+      {done.length > 0 && (
+        <details className="card oral-done-list" data-testid="oral-past-list">
+          <summary>Prove concluse</summary>
+          <ul className="oral-open">
+            {done.map((v) => (
+              <li key={v.id}>
+                <span><strong>{v.subject}</strong>{v.topic ? ` · ${v.topic}` : ""} · {day(v.createdAt)}</span>
+                <button type="button" className="secondary small" onClick={() => onPast?.(v)}
+                  aria-label={`Apri la prova: ${v.subject}, ${day(v.createdAt)}`}>Apri</button>
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
       <form className="card" aria-labelledby="oral-step-title" onSubmit={(e) => {
         e.preventDefault();

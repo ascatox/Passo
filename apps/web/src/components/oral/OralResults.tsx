@@ -33,10 +33,61 @@ export function usePage() {
   return { open, viewer };
 }
 
-function Point({ result, onOpen }: { result: OralResult; onOpen: (q: OralSourceQuote) => void }) {
+/** CR-004 O4: che cosa si può fare su un punto (assente senza la migrazione o a prova chiusa). */
+export interface PointActions {
+  onContest: (result: OralResult, contested: boolean, note: string | null) => void;
+  onRectify: (result: OralResult) => void;
+  onRepeat: (result: OralResult) => void;
+}
+
+function Contest({ result, busy, actions }: { result: OralResult; busy: boolean; actions: PointActions }) {
+  const [asking, setAsking] = useState(false);
+  const [note, setNote] = useState("");
+  if (result.contested) {
+    return (
+      <div className="notice" data-testid="oral-result-contested">
+        <p>Contestata: non conta nel riscontro.{result.contestNote ? ` «${result.contestNote}»` : ""}</p>
+        <div className="actions">
+          {result.turnId && <button type="button" className="secondary small" disabled={busy}
+            onClick={() => actions.onRectify(result)}>Correggi il testo</button>}
+          <button type="button" className="link-button" disabled={busy}
+            aria-label={`Togli la contestazione: ${result.title}`}
+            onClick={() => actions.onContest(result, false, null)}>Togli la contestazione</button>
+        </div>
+      </div>
+    );
+  }
+  if (!asking) {
+    return <button type="button" className="link-button" aria-label={`Contesta questa osservazione: ${result.title}`}
+      onClick={() => setAsking(true)}>Contesta questa osservazione</button>;
+  }
+  return (
+    <div>
+      <div className="field">
+        <label htmlFor={`oral-note-${result.id}`}>Perché? (facoltativo)</label>
+        <input id={`oral-note-${result.id}`} value={note} maxLength={500} autoFocus
+          onChange={(e) => setNote(e.target.value)} />
+      </div>
+      <div className="actions">
+        <button type="button" className="secondary small" disabled={busy}
+          onClick={() => actions.onContest(result, true, note.trim() || null)}>Conferma la contestazione</button>
+        <button type="button" className="link-button" onClick={() => setAsking(false)}>Annulla</button>
+      </div>
+    </div>
+  );
+}
+
+function Point({ result, when, busy, actions, onOpen }: {
+  result: OralResult;
+  when: string | null;
+  busy: boolean;
+  actions?: PointActions;
+  onOpen: (q: OralSourceQuote) => void;
+}) {
   return (
     <li className="oral-result" data-testid="oral-result" data-status={result.status} data-concept={result.conceptId}>
       <h4>{result.title} <span className="badge oral-status">{STATUS_WORD[result.status]}</span></h4>
+      {when && <p className="hint">{when}</p>}
       <p>{reasonText(result)}</p>
       {result.status === "PARTIAL" && result.missing.length > 0 && (
         <p>Da aggiungere: {result.missing.join(", ")}.</p>
@@ -65,19 +116,32 @@ function Point({ result, onOpen }: { result: OralResult; onOpen: (q: OralSourceQ
           </div>
         )}
       </div>
+      {actions && (
+        <div className="actions">
+          {!result.followUp && result.reason !== "SOURCE_CONFLICT" && (
+            <button type="button" className="secondary small" disabled={busy}
+              aria-label={`Ripeti solo questo punto: ${result.title}`}
+              onClick={() => actions.onRepeat(result)}>Ripeti solo questo punto</button>
+          )}
+          <Contest result={result} busy={busy} actions={actions} />
+        </div>
+      )}
     </li>
   );
 }
 
 /** Il confronto punto per punto: esito a parole e le due frasi affiancate. */
-export function OralResults({ comparison, busy, onChoose, onAgain, onBack }: {
+export function OralResults({ comparison, busy, actions, backLabel = "Torna al testo", onChoose, onAgain, onBack }: {
   comparison: OralComparison;
   busy: boolean;
+  actions?: PointActions;
+  backLabel?: string;
   onChoose: (conceptId: string) => void;
   onAgain: () => void;
   onBack: () => void;
 }) {
   const { open, viewer } = usePage();
+  const repeated = new Set(comparison.results.filter((r) => r.followUp).map((r) => r.conceptId));
   return (
     <div className="card" data-testid="oral-results">
       <h3 id="oral-step-title" tabIndex={-1}>Il confronto</h3>
@@ -105,11 +169,14 @@ export function OralResults({ comparison, busy, onChoose, onAgain, onBack }: {
         </fieldset>
       ))}
       <ul className="oral-results">
-        {comparison.results.map((r) => <Point key={r.id} result={r} onOpen={(q) => void open(q)} />)}
+        {comparison.results.map((r) => (
+          <Point key={r.id} result={r} busy={busy} actions={actions} onOpen={(q) => void open(q)}
+            when={repeated.has(r.conceptId) ? (r.followUp ? "Dopo" : "Prima volta") : null} />
+        ))}
       </ul>
       {viewer}
       <div className="actions">
-        <button type="button" className="secondary" onClick={onBack}>Torna al testo</button>
+        <button type="button" className="secondary" onClick={onBack}>{backLabel}</button>
       </div>
     </div>
   );

@@ -307,6 +307,19 @@ def _changed(cur: psycopg.Cursor, turn: dict) -> None:
     _touch(cur, turn["session_id"])
 
 
+def remove_point_turn(cur: psycopg.Cursor, settings: Settings, turn_id: UUID) -> OralSessionView:
+    """«Scarta» la risposta a una domanda: se ne va solo quel turno, con ciò che aveva prodotto."""
+    oral_review.require(cur)
+    t = _turn(cur, turn_id)
+    cur.execute("SELECT concept_id FROM app.oral_turn WHERE id = %s", (turn_id,))
+    if cur.fetchone()["concept_id"] is None:
+        raise ApiError(409, ErrorCode.ORAL_COMPARE, "La risposta principale si scarta con tutta la prova")
+    oral_evidence.drop_turn(cur, t["session_id"], turn_id)
+    cur.execute("DELETE FROM app.oral_turn WHERE id = %s", (turn_id,))  # i segmenti seguono (cascade)
+    _touch(cur, t["session_id"])
+    return view(cur, settings, t["session_id"])
+
+
 def close_turn(cur: psycopg.Cursor, settings: Settings, turn_id: UUID, segments: int) -> OralSessionView:
     """«Ho finito»: l'unico modo di concludere un turno."""
     t = _turn(cur, turn_id)

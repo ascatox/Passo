@@ -34,8 +34,13 @@ export const oralApi = {
   compare: (id: string, body: { requestId: string; gridRevision: number;
     turns: { turnId: string; revision: number }[]; choices?: string[] }) =>
     api<OralSessionView>(`${S}/${id}/compare`, { method: "POST", body }),
-  addTurn: (sessionId: string, id: string, correctsTurnId: string | null) =>
-    api<unknown>(`${S}/${sessionId}/turns`, { method: "POST", body: { id, correctsTurnId } }),
+  addTurn: (sessionId: string, id: string, correctsTurnId: string | null, conceptId: string | null = null) =>
+    api<unknown>(`${S}/${sessionId}/turns`, { method: "POST", body: { id, correctsTurnId, conceptId } }),
+  removeTurn: (turnId: string) => api<OralSessionView>(`${T}/${turnId}`, { method: "DELETE" }),
+  contest: (sessionId: string, evidenceId: string, contested: boolean, note: string | null) =>
+    api<OralSessionView>(`${S}/${sessionId}/evidence/${evidenceId}/contest`,
+      { method: "PUT", body: { contested, note } }),
+  all: (profileId: string) => api<OralSessionView[]>(`/v1/profiles/${profileId}/oral`),
   putSegment: (turnId: string, s: LocalSegment) =>
     api<OralSessionView>(`${T}/${turnId}/segments/${s.id}?ord=${s.ord}&startedMs=${s.startedMs}&durationMs=${s.durationMs}`,
       { method: "PUT", raw: s.blob }),
@@ -46,8 +51,8 @@ export const oralApi = {
     api<unknown>(`${T}/${turnId}/confirm`, { method: "POST", body: { revision } }),
   active: (sessionId: string, seconds: number) =>
     api<unknown>(`${S}/${sessionId}/active`, { method: "POST", body: { seconds } }),
-  finish: (sessionId: string, keepText: boolean) =>
-    api<unknown>(`${S}/${sessionId}/finish`, { method: "POST", body: { keepText } }),
+  finish: (sessionId: string, keepText: boolean, keepResults: string[] = []) =>
+    api<unknown>(`${S}/${sessionId}/finish`, { method: "POST", body: { keepText, keepResults } }),
   discard: (sessionId: string) => api<void>(`${S}/${sessionId}/discard`, { method: "POST" }),
   remove: (sessionId: string) => api<void>(`${S}/${sessionId}`, { method: "DELETE" }),
 };

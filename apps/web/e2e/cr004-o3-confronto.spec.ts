@@ -70,6 +70,8 @@ async function confirmPoints(page: Page): Promise<void> {
 
 async function compare(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Confronta con il materiale" }).click();
+  // Con la O4 arriva prima il riscontro breve: il confronto punto per punto si apre da lì.
+  await page.getByRole("button", { name: "Vedi il confronto" }).click();
   await expect(page.getByRole("heading", { name: "Il confronto" })).toBeFocused();
 }
 
