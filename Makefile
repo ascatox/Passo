@@ -12,7 +12,7 @@ CASE ?= *
 ATTEMPT ?= *
 
 .PHONY: help up down migrate seed check test test-unit e2e eval eval-live contracts reset-trials demo-fault demo-fault-clear \
-        voce voce-misura \
+        eval-oral voce voce-misura \
         logs ps ipad ipad-offline db-up clean c1 staging-migrate staging-seed staging-smoke
 
 help: ## Elenca i comandi
@@ -78,6 +78,9 @@ eval: ## Valutazione su 20 casi e indizi con il replay (B23): verifica l'harness
 
 eval-live: ## Solo dopo D2: chiamate reali con tetto: make eval-live MODEL=claude-haiku-5-5 [PROVIDER=openrouter]
 	uv run python -m passo_eval --adapter live $(if $(MODEL),--model $(MODEL)) $(if $(PROVIDER),--provider $(PROVIDER))
+
+eval-oral: ## CR-004: casi e tempi del confronto orale (regole locali, nessuna spesa). Report in var/eval
+	uv run python -m passo_eval.oral $(ARGS)
 
 eval-capture: ## CR-002: frasi nuove sull'interpretazione del testo in replay (devono restare non gestite), nessuna spesa
 	uv run python -m passo_eval.capture

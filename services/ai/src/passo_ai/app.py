@@ -24,13 +24,23 @@ from passo_contracts.errors import ErrorCode, Problem
 from passo_contracts.extraction import ExtractRequest, ExtractResponse, Usage
 from passo_contracts.formulary import FormularyEnvelope, FormularyRequest
 from passo_contracts.hint import HintEnvelope, HintRequest
-from passo_contracts.oral import ConceptsEnvelope, ConceptsRequest, OralMeta, OralMode, validate_concepts
+from passo_contracts.oral import (
+    CompareEnvelope,
+    CompareRequest,
+    ConceptsEnvelope,
+    ConceptsRequest,
+    OralMeta,
+    OralMode,
+    validate_compare,
+    validate_concepts,
+)
 
 from .anthropic_adapter import AnthropicAdapter, ModelConfig
 from .budget import LedgerUnavailable, PgSpendCap, SpendCap
 from .openrouter_adapter import OpenRouterAdapter
 from .openrouter_adapter import load_config as openrouter_config
 from .oral_concepts import ENGINE_VERSION, extract_concepts
+from .oral_rules import compare
 from .replay import AdapterError, ReplayAdapter, Scenario
 
 log = logging.getLogger("passo.ai")
@@ -210,6 +220,15 @@ def create_app(adapter: ReplayAdapter | AnthropicAdapter | None = None, service_
         output = validate_concepts(extract_concepts(req), req)
         res = ConceptsEnvelope(output=output, meta=_rules_meta(started))
         log.info("concetti: %d da %d pagine", len(output.concepts), len(req.pages))
+        return JSONResponse(res.model_dump(mode="json"))
+
+    @app.post("/internal/v1/oral/compare", response_model=CompareEnvelope, dependencies=[Depends(service)])
+    def oral_compare(req: CompareRequest) -> JSONResponse:
+        """Confronto tra testo confermato e griglia (CR-004 O3). Nei log solo conteggi, mai il testo."""
+        started = time.perf_counter()
+        output = validate_compare(compare(req), req)
+        res = CompareEnvelope(output=output, meta=_rules_meta(started))
+        log.info("confronto: %d concetti, %d turni", len(req.concepts), len(req.turns))
         return JSONResponse(res.model_dump(mode="json"))
 
     @app.get("/internal/v1/stats", dependencies=[Depends(service)])
