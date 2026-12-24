@@ -31,6 +31,7 @@ from .settings import Settings
 log = logging.getLogger("passo.core.oral")
 
 HEALTH_TTL_S = 10.0
+HEALTH_RETRY_S = 1.0  # un «non pronto» si ricontrolla presto: «Riprova» deve funzionare appena il motore torna
 
 
 @dataclass
@@ -63,7 +64,7 @@ class Transcriber:
         if not self.settings.stt_url:
             return None
         now = time.monotonic()
-        if self._health and now - self._health[0] < HEALTH_TTL_S:
+        if self._health and now - self._health[0] < (HEALTH_TTL_S if self._health[1] else HEALTH_RETRY_S):
             return self._health[1]
         mode: SpeechMode | None = None
         try:

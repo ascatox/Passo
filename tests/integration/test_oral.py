@@ -139,7 +139,7 @@ def test_or01_two_segments_review_and_confirm(oral: Oral) -> None:
     config = oral.api.get("/v1/oral/config", headers=oral.h).json()
     assert config == {"stt": "REPLAY", "destination": "questo computer", "realVoiceBlocked": False,
                       "modes": ["LISTEN"], "maxSegmentSeconds": 600, "maxSegmentBytes": 12582912,
-                      "retentionHours": 24, "keepDays": 30}
+                      "retentionHours": 24, "keepDays": 30, "materials": True}
     assert oral.api.get("/v1/features").json()["oral"] is True
     sid = oral.session()
     tid = oral.turn(sid)
@@ -531,7 +531,8 @@ def test_migration_0019_and_rollback(old_stack: Stack) -> None:  # noqa: F811
     assert api.get("/v1/me", headers=h).status_code == 200
     before = rows(dsn)
     alembic(dsn, "upgrade", "head")
-    assert rows(dsn) == before
+    after = rows(dsn)  # le tabelle delle migrazioni successive nascono vuote
+    assert {k: after[k] for k in before} == before and not any(after[k] for k in after.keys() - before.keys())
     assert api.get("/v1/features").json()["oral"] is True
     assert api.post("/v1/oral/sessions", headers=h, json=body).status_code == 201
     alembic(dsn, "downgrade", "0018_training")

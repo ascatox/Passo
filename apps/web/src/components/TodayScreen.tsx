@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../api/client";
 import type {
-  Agenda, AvailabilityView, PlanBlock, PlanCandidate, PlanDay, PlanItemInput, PlanPreview, PlanView, SessionView,
+  Agenda, AvailabilityView, Commitment, Features, PlanBlock, PlanCandidate, PlanDay, PlanItemInput, PlanPreview, PlanView, SessionView,
   TrainingOffer,
 } from "../api/types";
 import { newKey } from "../lib/ids";
@@ -15,6 +15,7 @@ import {
   toDraft,
 } from "../lib/planDraft";
 import { Announcer } from "./Announcer";
+import type { OralEntry } from "./oral/OralPanel";
 import type { StartContext } from "./StudyScreen";
 import { TrainingCard } from "./TrainingCard";
 
@@ -89,12 +90,23 @@ function Residual({ plan }: { plan: PlanView }) {
   );
 }
 
+/** CR-004: «Ripeti» ha senso per studio, verifiche e interrogazioni, o se c'è già un materiale collegato. */
+function repeatEntry(plan: PlanView, block: PlanBlock, commitments: Map<string, Commitment>): OralEntry | null {
+  const c = block.commitmentId ? commitments.get(block.commitmentId) : undefined;
+  if (!c || !c.subject || block.type !== "WORK") return null;
+  if (!(c.kind === "EXAM" || c.kind === "STUDY" || c.variant === "ORAL" || c.sourceId)) return null;
+  return { planId: plan.id, blockSeq: block.seq, subject: c.subject, topic: c.topic || c.title || null,
+    label: block.label ?? c.title };
+}
+
 const sessionName = (s: SessionView) => s.training?.skill.title ?? s.blockLabel ?? "Un esercizio";
 const list = (xs: string[]) => [...new Set(xs)].join(", ");
 
 /** In cima a Oggi: una sola cosa da fare adesso (RF06) e quanto della giornata è già fatto. */
 function TodayOverview({ plan, studyBlock, resume, otherSession, busy, when, later, from, onStart, onResumeOther,
-  onRecover, onLater }: {
+  onRecover, onLater, onRepeat }: {
+  /** CR-004: azione secondaria del blocco, mai al posto di «Inizia». */
+  onRepeat: (() => void) | null;
   from: string;
   plan: PlanView;
   studyBlock: PlanBlock | null;
@@ -126,6 +138,11 @@ function TodayOverview({ plan, studyBlock, resume, otherSession, busy, when, lat
         <button type="button" className="now-start" disabled={busy} onClick={() => onStart(studyBlock)}>
           {resume ? "Riprendi" : "Inizia"}<span className="sr-only"> {studyBlock.label}</span>
         </button>
+        {onRepeat && (
+          <button type="button" className="link-button on-hero now-repeat" disabled={busy} onClick={onRepeat}>
+            Ripeti<span className="sr-only"> ad alta voce: {studyBlock.label}</span>
+          </button>
+        )}
       </section>
     );
   } else if (otherSession) {
@@ -312,7 +329,8 @@ function PlanCard({ preview, problem, busy, setupOpen, onAccept, onEdit, onSetup
 }
 
 /** Oggi (B12, RF04–RF06): proposta, riordino, conferma esplicita, «Ho finito» e ripianificazione. */
-export function TodayScreen({ userId, profileId, alias, onStudy, onAdd, onAgenda }: {
+export function TodayScreen({ userId, profileId, alias, onStudy, onRepeat, onAdd, onAgenda }: {
+  onRepeat?: (entry: OralEntry) => void;
   userId: string;
   onAgenda: () => void;
   profileId: string;
@@ -333,6 +351,8 @@ export function TodayScreen({ userId, profileId, alias, onStudy, onAdd, onAgenda
   const [replanAt, setReplanAt] = useState(() => nowHHMM());
   const [openSession, setOpenSession] = useState<SessionView | null>(null);
   const [drafts, setDrafts] = useState(0);
+  const [commitments, setCommitments] = useState(() => new Map<string, Commitment>());
+  const [oralOn, setOralOn] = useState(false); // CR-004: solo se il server dice che la funzione c'è
   const [training, setTraining] = useState<TrainingOffer | null>(null); // CR-003 I10
   const [later, setLater] = useState<string[]>(() => {
     try { return JSON.parse(sessionStorage.getItem(LATER_KEY) ?? "[]") as string[]; } catch { return []; }
@@ -369,7 +389,10 @@ export function TodayScreen({ userId, profileId, alias, onStudy, onAdd, onAgenda
       setFailed(false);
       setOpenSession(open[0] ?? null);
       setTraining(offer);
-      if (agenda) setDrafts(agenda.toClarify.length + agenda.toConfirm.length);
+      if (agenda) {
+        setDrafts(agenda.toClarify.length + agenda.toConfirm.length);
+        setCommitments(new Map((agenda.items ?? []).map((i) => [i.commitment.id, i.commitment])));
+      }
       const known = new Map<string, PlanItemInput>(
         [...(d.active?.items ?? []), ...(d.proposal?.items ?? [])].map((i) => [i.commitmentId, i]));
       const fallback = (c: PlanCandidate) => defaultChoice(c, known.get(c.commitmentId));
@@ -396,6 +419,10 @@ export function TodayScreen({ userId, profileId, alias, onStudy, onAdd, onAgenda
       }
     }
   }, [userId, profileId, day]);
+
+  useEffect(() => {
+    api<Features>("/v1/features").then((f) => setOralOn(!!f.oral)).catch(() => setOralOn(false));
+  }, []);
 
   useEffect(() => {
     setData(null);
@@ -624,6 +651,12 @@ export function TodayScreen({ userId, profileId, alias, onStudy, onAdd, onAgenda
   const orderIds = proposal && proposal.kind === "DAY"
     ? itemOrder(proposal.blocks, proposal.items.map((i) => i.commitmentId)) : [];
 
+  /** L'azione «Ripeti» di un blocco, se la funzione c'è e il blocco è di oggi. Il piano non cambia. */
+  const repeatOf = (b: PlanBlock | null): (() => void) | null => {
+    const entry = oralOn && onRepeat && active && isToday && b ? repeatEntry(active, b, commitments) : null;
+    return entry ? () => onRepeat!(entry) : null;
+  };
+
   return (
     <main className="today" aria-labelledby="page-title">
       <div className="page-head">
@@ -677,7 +710,7 @@ export function TodayScreen({ userId, profileId, alias, onStudy, onAdd, onAgenda
 
       {active && !proposal && <TodayOverview plan={active} studyBlock={studyBlock} resume={resumeHere} busy={busy}
         otherSession={openSession && !resumeHere ? openSession : null} when={forDay} later={later.includes(active.id)} from={replanAt}
-        onResumeOther={() => onStudy(null)} onRecover={() => void recover()}
+        onResumeOther={() => onStudy(null)} onRepeat={repeatOf(studyBlock)} onRecover={() => void recover()}
         onLater={() => {
           const next = [...later, active.id];
           setLater(next);
@@ -777,6 +810,11 @@ export function TodayScreen({ userId, profileId, alias, onStudy, onAdd, onAgenda
               {doneSeq !== b.seq && b.state === "PENDING" && (
                 <button type="button" className="link-button" disabled={busy} onClick={() => void skip(active, b)}>
                   Salta<span className="sr-only"> {b.label}</span>
+                </button>
+              )}
+              {doneSeq !== b.seq && b.seq !== studyBlock?.seq && repeatOf(b) && (
+                <button type="button" className="link-button" disabled={busy} onClick={repeatOf(b)!}>
+                  Ripeti<span className="sr-only"> ad alta voce: {b.label}</span>
                 </button>
               )}
               </>

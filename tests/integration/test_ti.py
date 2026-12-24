@@ -79,7 +79,17 @@ def build_household(stack: Stack, actor: str) -> dict[str, str]:
     stack.api.post(f"/v1/oral/sessions/{oral_id}/turns", headers=h, json={"id": turn_id})
     written = stack.api.put(f"/v1/oral/turns/{turn_id}/text", headers=h,
                             json={"revision": 1, "manual": f"Augusto {CANARY}"}).json()
-    return {"oral_id": oral_id, "turn_id": turn_id, "segment_id": written["turns"][0]["segments"][0]["id"],
+    # CR-004 O2: materiale scelto e griglia dei punti della stessa prova.
+    story = stack.upload(h, "repubblica-augusto.pdf")
+    revision = stack.api.get(f"/v1/oral/sessions/{oral_id}", headers=h).json()["revision"]
+    chosen = stack.api.put(f"/v1/oral/sessions/{oral_id}/materials", headers=h,
+                           json={"revision": revision, "sources": [{"sourceId": story["id"], "pages": [1]}]})
+    assert chosen.status_code == 200, chosen.text
+    proposed = stack.api.post(f"/v1/oral/sessions/{oral_id}/concepts", headers=h,
+                              json={"requestId": str(uuid.uuid4())})
+    assert proposed.status_code == 200, proposed.text
+    return {"story_id": story["id"], "concept_id": proposed.json()["grid"]["concepts"][0]["id"],
+            "oral_id": oral_id, "turn_id": turn_id, "segment_id": written["turns"][0]["segments"][0]["id"],
             "capture_id": cap["id"], "item_id": "p1", "question_id": "q1",
             "skill_id": "fis-ricavare-accelerazione", "day": "2026-12-17",
             "session_id": session["id"], "summary_id": summary["id"], "upload_id": upload["id"],
@@ -120,7 +130,9 @@ def snapshot(stack: Stack) -> list:
                   (SELECT json_agg(t ORDER BY t.id) FROM app.attempt t),
                   (SELECT json_agg(t ORDER BY t.id) FROM app.oral_session t),
                   (SELECT json_agg(t ORDER BY t.id) FROM app.oral_turn t),
-                  (SELECT json_agg(t ORDER BY t.id) FROM app.oral_segment t)"""
+                  (SELECT json_agg(t ORDER BY t.id) FROM app.oral_segment t),
+                  (SELECT json_agg(t ORDER BY t.session_id, t.ord) FROM app.oral_source t),
+                  (SELECT json_agg(t ORDER BY t.session_id, t.ord) FROM app.oral_concept t)"""
     return list(owner_query(stack.owner_dsn, q)[0])
 
 
@@ -182,6 +194,14 @@ CALLS: list[tuple[str, str, dict | None, dict[str, str]]] = [
     ("POST", "/v1/oral/sessions/{oral_id}/finish", {"keepText": False}, {}),
     ("POST", "/v1/oral/sessions/{oral_id}/discard", None, {}),
     ("DELETE", "/v1/oral/sessions/{oral_id}", None, {}),
+    # CR-004 O2: materiale e punti attesi.
+    ("PUT", "/v1/oral/sessions/{oral_id}/materials",
+     {"revision": 3, "sources": [{"sourceId": "{story_id}", "pages": [2]}]}, {}),
+    ("POST", "/v1/oral/sessions/{oral_id}/concepts", {"requestId": "{request_id}"}, {}),
+    ("PATCH", "/v1/oral/sessions/{oral_id}/concepts/{concept_id}", {"revision": 1, "excluded": True}, {}),
+    ("POST", "/v1/oral/sessions/{oral_id}/grid/concepts",
+     {"revision": 1, "sourceId": "{story_id}", "pageNumber": 1, "quote": "secondo triumvirato"}, {}),
+    ("POST", "/v1/oral/sessions/{oral_id}/grid/confirm", {"gridRevision": 1}, {}),
     ("GET", "/v1/profiles/{profile_id}/sessions", None, {}),
     ("GET", "/v1/sessions/{session_id}", None, {}),
     ("POST", "/v1/sessions/{session_id}/events",

@@ -1264,6 +1264,7 @@ class DeletionImpact(ApiModel):
     summaries_removed: int
     sessions_unlinked: int
     formulary_entries_removed: int = 0
+    oral_quotes_removed: int = Field(default=0, description="Punti di «Ripeti con Passo» che citavano questa fonte")
 
 
 # --- Documenti veri con consenso (Fase 7b, decisione D6) ------------------------------
@@ -1695,6 +1696,7 @@ class OralConfig(ApiModel):
     max_segment_bytes: int
     retention_hours: int
     keep_days: int
+    materials: bool = Field(default=False, description="Materiale e punti attesi (CR-004 O2, serve la 0020)")
 
 
 class OralSessionCreate(ApiModel):
@@ -1754,6 +1756,98 @@ class OralTurnView(ApiModel):
     segments: list[OralSegmentView]
 
 
+class OralMaterialPage(ApiModel):
+    page_number: int
+    printed_number: int | None
+    has_text: bool = Field(description="Falso per una foto: non si può confrontare senza testo")
+
+
+class OralMaterialSource(ApiModel):
+    source_id: UUID
+    label: str
+    subject: str | None
+    pages: list[OralMaterialPage]
+    same_subject: bool
+
+
+class OralSuggestion(ApiModel):
+    source_id: UUID
+    pages: list[int]
+    reason: Literal["PLAN_SESSION", "SAME_SUBJECT_LAST_USED", "COMMITMENT_PAGES"]
+
+
+class OralMaterials(ApiModel):
+    suggested: list[OralSuggestion]
+    sources: list[OralMaterialSource]
+
+
+class OralMaterialSelection(ApiModel):
+    source_id: UUID
+    pages: Annotated[list[Annotated[int, Field(ge=1, le=20)]], Field(min_length=1, max_length=20)]
+
+
+class OralMaterialsPut(ApiModel):
+    sources: Annotated[list[OralMaterialSelection], Field(max_length=5)] = []
+    pasted_text: Annotated[str, Field(max_length=8000)] | None = None
+    revision: Annotated[int, Field(ge=1, description="Revisione della prova")]
+
+
+class OralChosenSource(ApiModel):
+    source_id: UUID
+    label: str | None
+    pages: list[OralMaterialPage]
+    available: bool = Field(description="Falso se la fonte è stata eliminata o è cambiata")
+
+
+class OralRefView(ApiModel):
+    source_id: str = Field(description="ID della fonte, oppure «pasted» per gli appunti incollati")
+    label: str | None
+    page_number: int
+    printed_number: int | None
+    quote: str | None
+    available: bool
+
+
+class OralConceptView(ApiModel):
+    id: str
+    title: str
+    idea: str
+    excluded: bool
+    edited: bool
+    origin: Literal["CURATED", "RULES", "STUDENT", "MODEL"]
+    refs: list[OralRefView]
+
+
+class OralGridView(ApiModel):
+    state: Literal["NONE", "DRAFT", "CONFIRMED", "STALE"]
+    revision: int
+    reconfirm: bool = Field(description="Era confermata ed è cambiata: serve confermare di nuovo il perimetro")
+    concepts: list[OralConceptView]
+
+
+class OralGridPropose(ApiModel):
+    request_id: UUID
+
+
+class OralConceptPatch(ApiModel):
+    revision: Annotated[int, Field(ge=1, description="Revisione della griglia")]
+    excluded: bool | None = None
+    title: Annotated[str, Field(min_length=1, max_length=120, pattern=r"\S")] | None = None
+    idea: Annotated[str, Field(min_length=1, max_length=400, pattern=r"\S")] | None = None
+
+
+class OralConceptAdd(ApiModel):
+    revision: Annotated[int, Field(ge=0, description="Revisione della griglia")]
+    source_id: Annotated[str, Field(max_length=40)]
+    page_number: Annotated[int, Field(ge=1, le=20)]
+    quote: Annotated[str, Field(min_length=3, max_length=400)]
+    title: Annotated[str, Field(max_length=120)] | None = None
+
+
+class OralGridConfirm(ApiModel):
+    grid_revision: Annotated[int, Field(ge=1)]
+
+
 class OralSessionView(ApiModel):
     id: UUID
     profile_id: UUID
@@ -1771,6 +1865,11 @@ class OralSessionView(ApiModel):
     keep_until: datetime | None
     text_kept: bool
     turns: list[OralTurnView]
+    grid: OralGridView | None = None
+    materials: list[OralChosenSource] = []
+    pasted_text: str | None = None
+    compare_ready: bool = False
+    compare_blocked: Literal["NO_SOURCE", "NO_TEXT", "GRID_NOT_CONFIRMED", "GRID_STALE"] | None = None
 
 
 class OralTurnCreate(ApiModel):

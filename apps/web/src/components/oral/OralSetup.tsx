@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import type { OralConfig, OralSessionView } from "../../api/types";
+import type { BlockRef, Selection } from "../../lib/oral/model";
 import type { StartProblem } from "../../lib/oral/recorder";
 
 /** La prova che si sta preparando: gli id nascono sul dispositivo. */
@@ -9,6 +10,10 @@ export interface Draft {
   subject: string;
   topic: string | null;
   correctsTurnId: string | null;
+  /** Blocco del piano da cui si è partiti, se c'è. */
+  block: BlockRef | null;
+  /** Materiale scelto qui e non ancora salvato; null quando vale quello del server. */
+  selection: Selection | null;
 }
 
 export function OralStart({ subjects, open, onChoose, onResume, onRemove }: {
@@ -79,9 +84,11 @@ export function OralStart({ subjects, open, onChoose, onResume, onRemove }: {
 }
 
 /** Stato «Pronto»: cosa succede all'audio e al testo, prima di accendere il microfono. */
-export function OralReady({ config, correcting, onStart, onWrite, onBack }: {
+export function OralReady({ config, correcting, material, onStart, onWrite, onBack }: {
   config: OralConfig;
   correcting: boolean;
+  /** CR-004 O2: che cosa si confronterà. Assente senza la migrazione. */
+  material?: ReactNode;
   onStart: () => void;
   onWrite: () => void;
   onBack: () => void;
@@ -92,6 +99,7 @@ export function OralReady({ config, correcting, onStart, onWrite, onBack }: {
       <h3 id="oral-step-title" tabIndex={-1}>{correcting ? "Pronto a correggere la risposta" : "Pronto?"}</h3>
       <p>Il microfono è spento. Si accende quando premi «Inizia a ripetere». Puoi fermarti a pensare quanto vuoi: finisce
         solo quando premi «Ho finito».</p>
+      {material}
       <dl className="oral-facts">
         <dt>Dove si trascrive</dt>
         <dd data-testid="oral-destination">{!off ? <>Su {config.destination ?? "questo computer"}. L'audio parte solo

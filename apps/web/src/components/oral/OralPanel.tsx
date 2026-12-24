@@ -5,19 +5,25 @@ import { newKey } from "../../lib/ids";
 import { oralApi } from "../../lib/oral/api";
 import { setLeaveGuard } from "../../lib/oral/guard";
 import {
-  changes, currentTurn, type Edits, lastStudentTurn, type LocalSegment, recordedSegments, rows, transcribing,
-  type UploadState,
+  type BlockRef, changes, currentTurn, type Edits, lastStudentTurn, type LocalSegment, NO_MATERIAL, recordedSegments,
+  rows, type Selection, selectionOf, transcribing, type UploadState,
 } from "../../lib/oral/model";
 import {
   browserDeps, type Interruption, Recorder, type RecorderState, type StartProblem,
 } from "../../lib/oral/recorder";
 import { Announcer } from "../Announcer";
+import { DonePoints, ReadyMaterial } from "./OralCompare";
 import { OralDone } from "./OralDone";
+import { OralGrid } from "./OralGrid";
+import { OralMaterialStep, suggestion } from "./OralMaterial";
 import { OralRecord } from "./OralRecord";
 import { OralReview } from "./OralReview";
 import { type Draft, OralManual, OralReady, OralStart } from "./OralSetup";
 
-type Step = "home" | "ready" | "record" | "manual" | "turn" | "done";
+type Step = "home" | "ready" | "record" | "manual" | "turn" | "done" | "material" | "grid";
+
+/** Ingresso da Oggi: il blocco del piano, con materia e argomento già scelti. */
+export interface OralEntry extends BlockRef { subject: string; topic: string | null; label: string }
 
 const POLL_MS = 1000;
 const codeOf = (err: unknown): string => (err instanceof ApiError ? String(err.problem.code) : "");
@@ -26,7 +32,11 @@ const codeOf = (err: unknown): string => (err instanceof ApiError ? String(err.p
  * «Ripeti con Passo», ascolto libero (CR-004 O1). L'audio resta nello stato di questo componente e parte solo con
  * «Ho finito»; testo e correzioni non vanno mai nella memoria permanente del dispositivo.
  */
-export function OralPanel({ profileId, onClose }: { profileId: string; onClose: () => void }) {
+export function OralPanel({ profileId, start: entry = null, onClose }: {
+  profileId: string;
+  start?: OralEntry | null;
+  onClose: () => void;
+}) {
   const [config, setConfig] = useState<OralConfig | null>(null);
   const [open, setOpen] = useState<OralSessionView[]>([]);
   const [subjects, setSubjects] = useState<string[]>([]);
@@ -54,6 +64,9 @@ export function OralPanel({ profileId, onClose }: { profileId: string; onClose: 
   const viewRef = useRef<OralSessionView | null>(null);
   const alive = useRef(true);
   const creating = useRef<Promise<unknown> | null>(null); // la prova esiste (o sta nascendo) sul server
+  const returnTo = useRef<Step>("ready"); // da dove si sono aperti materiale e punti
+  const gridFrom = useRef<Step>("ready");
+  const entered = useRef(false);
 
   const turn = currentTurn(view, draft?.turnId ?? null);
 
@@ -177,16 +190,35 @@ export function OralPanel({ profileId, onClose }: { profileId: string; onClose: 
     wasWaiting.current = waiting;
   }, [waiting]);
 
-  /** Crea sul server la prova e il turno, se non ci sono già. Gli id vengono da qui: ripetere non duplica. */
-  const ensureTurn = useCallback(async () => {
+  /** La prova sul server, con il materiale scelto. Gli id vengono da qui: ripetere non duplica. */
+  const ensureSession = useCallback(async () => {
     const d = draftRef.current!;
-    const known = currentTurn(viewRef.current, d.turnId);
-    if (known) return known;
     if (viewRef.current?.id !== d.sessionId) {
-      const created = oralApi.create({ id: d.sessionId, profileId, subject: d.subject, topic: d.topic });
+      const created = oralApi.create({ id: d.sessionId, profileId, subject: d.subject, topic: d.topic }, d.block);
       creating.current = created;
       await created;
+      keepView(await oralApi.get(d.sessionId));
     }
+    const chosen = draftRef.current?.selection;
+    if (chosen && chosen !== NO_MATERIAL) {
+      keepView(await oralApi.putMaterials(d.sessionId, viewRef.current!.revision, chosen));
+      if (draftRef.current?.sessionId === d.sessionId) keepDraft({ ...draftRef.current, selection: null });
+    }
+  }, [profileId, keepView, keepDraft]);
+
+  /** Crea sul server il turno, se non c'è già. */
+  const ensureTurn = useCallback(async () => {
+    const known = currentTurn(viewRef.current, draftRef.current!.turnId);
+    if (known) return known;
+    try {
+      await ensureSession();
+    } catch (err) {
+      // Un materiale che non si salva non deve fermare la risposta: si sceglie di nuovo dopo.
+      if (!(err instanceof ApiError) || viewRef.current?.id !== draftRef.current!.sessionId) throw err;
+      setMessage("Non sono riuscito a salvare il materiale scelto: sceglilo di nuovo dopo aver confermato.");
+      keepDraft({ ...draftRef.current!, selection: null });
+    }
+    const d = draftRef.current!;
     let v = await oralApi.get(d.sessionId);
     if (!currentTurn(v, d.turnId)) {
       await oralApi.addTurn(d.sessionId, d.turnId, d.correctsTurnId);
@@ -194,7 +226,7 @@ export function OralPanel({ profileId, onClose }: { profileId: string; onClose: 
     }
     keepView(v);
     return currentTurn(v, d.turnId)!;
-  }, [profileId, keepView]);
+  }, [ensureSession, keepView, keepDraft]);
 
   const fail = useCallback((err: unknown, fallback: string) => {
     if (codeOf(err) === "ORAL_DISCARDED" || codeOf(err) === "ORAL_EXPIRED") {
@@ -416,17 +448,74 @@ export function OralPanel({ profileId, onClose }: { profileId: string; onClose: 
     }
   }
 
-  function choose(subject: string, topic: string | null) {
-    keepDraft({ sessionId: newKey(), turnId: newKey(), subject, topic, correctsTurnId: null });
+  function choose(subject: string, topic: string | null, block: BlockRef | null = null) {
+    const sessionId = newKey();
+    keepDraft({ sessionId, turnId: newKey(), subject, topic, correctsTurnId: null, block, selection: NO_MATERIAL });
     setMessage(null);
     reopenConfig();
     setStep("ready");
+    if (!config?.materials) return;
+    // Un legame affidabile si propone da solo; tutto il resto lo sceglie lo studente.
+    void oralApi.materials(profileId, subject, block).then((found) => {
+      const ready = suggestion(found);
+      const d = draftRef.current;
+      if (alive.current && ready && d?.sessionId === sessionId && d.selection === NO_MATERIAL) {
+        keepDraft({ ...d, selection: ready });
+      }
+    }).catch(() => undefined);
+  }
+
+  // Da Oggi: materia e argomento sono già scelti.
+  useEffect(() => {
+    if (!config || !entry || entered.current) return;
+    entered.current = true;
+    choose(entry.subject, entry.topic, { planId: entry.planId, blockSeq: entry.blockSeq });
+  }, [config, entry]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function chooseMaterial(from: Step) {
+    returnTo.current = from;
+    setMessage(null);
+    setStep("material");
+  }
+
+  async function picked(selection: Selection) {
+    const d = draftRef.current!;
+    keepDraft({ ...d, selection });
+    // Se la prova è già sul server si salva subito; altrimenti parte insieme alla prima risposta.
+    if (viewRef.current?.id === d.sessionId) {
+      setBusy(true);
+      try {
+        await ensureSession();
+      } catch (err) {
+        fail(err, "Non sono riuscito a salvare il materiale. Riprova.");
+        setBusy(false);
+        return;
+      }
+      setBusy(false);
+    }
+    setStep(returnTo.current);
+  }
+
+  async function openPoints(from: Step) {
+    gridFrom.current = from;
+    setBusy(true);
+    setMessage(null);
+    try {
+      await ensureSession();
+      keepView(await oralApi.get(draftRef.current!.sessionId));
+      setStep("grid");
+    } catch (err) {
+      fail(err, "Non riesco ad aprire i punti. Riprova.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   /** Riprende una prova salvata sul server: solo testo, l'audio di prima non esiste più. */
   function resume(v: OralSessionView) {
     const t = lastStudentTurn(v);
-    keepDraft({ sessionId: v.id, turnId: t?.id ?? newKey(), subject: v.subject, topic: v.topic, correctsTurnId: null });
+    keepDraft({ sessionId: v.id, turnId: t?.id ?? newKey(), subject: v.subject, topic: v.topic, correctsTurnId: null,
+      block: v.planId && v.blockSeq ? { planId: v.planId, blockSeq: v.blockSeq } : null, selection: null });
     keepView(v);
     setStep(!t ? "ready" : t.state === "CONFIRMED" ? "done" : "turn");
   }
@@ -453,7 +542,7 @@ export function OralPanel({ profileId, onClose }: { profileId: string; onClose: 
         <h2 id="oral-title" tabIndex={-1}>Ripeti con Passo</h2>
         <button type="button" className="link-button" onClick={requestClose}>Torna a Studio</button>
       </div>
-      {about && <p className="hint" data-testid="oral-about">{about}</p>}
+      {about && <p className="hint" data-testid="oral-about">{about}{entry && draft?.block && ` · blocco «${entry.label}» del piano`}</p>}
       {config?.stt === "REPLAY" && <p className="badge oral-replay" data-testid="oral-replay">Trascrizione di prova</p>}
       {message && <p className="notice" role="alert">{message}</p>}
 
@@ -490,9 +579,13 @@ export function OralPanel({ profileId, onClose }: { profileId: string; onClose: 
       )}
       {config && step === "ready" && (
         <OralReady config={config} correcting={!!draft?.correctsTurnId} onStart={start}
+          material={config.materials && draft && !draft.correctsTurnId ? <ReadyMaterial busy={busy}
+            selection={draft.selection ?? (view ? selectionOf(view) : NO_MATERIAL)}
+            onChange={() => chooseMaterial("ready")} onPoints={() => void openPoints("ready")} /> : undefined}
           onWrite={() => { setProblem("CHOSEN"); setStep("manual"); }}
           onBack={() => {
-            if (!view) return reset();
+            // Una prova senza risposte (solo materiale) non ha nulla da mostrare come «confermato».
+            if (!view || !lastStudentTurn(view)) return reset();
             keepDraft({ ...draft!, turnId: draft!.correctsTurnId ?? draft!.turnId, correctsTurnId: null });
             setStep("done");
           }} />
@@ -514,8 +607,20 @@ export function OralPanel({ profileId, onClose }: { profileId: string; onClose: 
           onSave={() => void save()} onDropEdits={() => { setEdits({}); setManual(""); setConflict(false); }}
           onConfirm={() => void confirm()} onRetry={(id) => void send(id)} onDiscard={() => void discard()} />
       )}
+      {step === "material" && draft && (
+        <OralMaterialStep profileId={profileId} subject={draft.subject} block={draft.block} busy={busy} auto={false}
+          current={draft.selection ?? (view ? selectionOf(view) : NO_MATERIAL)} onPick={(s) => void picked(s)}
+          onBack={() => setStep(returnTo.current === "grid" && !view?.grid ? "done" : returnTo.current)} />
+      )}
+      {step === "grid" && view?.grid && (
+        <OralGrid view={view} onView={keepView} onAnnounce={setAnnounce} onMaterial={() => chooseMaterial("grid")}
+          onBack={() => setStep(gridFrom.current)} />
+      )}
       {config && step === "done" && view && (
         <OralDone view={view} keepDays={config.keepDays} busy={busy}
+          points={config.materials && view.grid ? <DonePoints view={view} busy={busy}
+            onMaterial={() => { gridFrom.current = "done"; chooseMaterial("grid"); }}
+            onPoints={() => void openPoints("done")} /> : undefined}
           onEdit={(turnId) => { keepDraft({ ...draftRef.current!, turnId }); setStep("turn"); }}
           onCorrect={correctAnswer} onEnd={(keep, again) => void end(keep, again)} />
       )}

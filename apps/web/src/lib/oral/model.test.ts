@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { OralSegmentView, OralTurnView } from "../../api/types";
 import { fragments, names, dates, negations } from "./highlight";
-import { changes, confirmBlock, type LocalSegment, rows, startOf, turnText, uncertainOf } from "./model";
+import { changes, confirmBlock, type LocalSegment, rows, startOf, turnText, uncertainOf, sentences } from "./model";
 
 const words = (text: string, spans: { from: number; to: number }[]) => spans.map((s) => text.slice(s.from, s.to));
 
@@ -61,5 +61,15 @@ describe("segmenti e correzioni", () => {
     expect(confirmBlock(turn([seg({ text: "" })]), {}, "")).toBe("EMPTY");
     expect(confirmBlock(null, {}, "")).toBe("EMPTY");
     expect(confirmBlock(null, {}, "a mano")).toBeNull();
+  });
+});
+
+describe("sentences", () => {
+  it("tiene il titolo da parte e non spezza «a.C.» o «d.C.»", () => {
+    const page = "Dalla Repubblica ad Augusto\nNel 43 a.C. Ottaviano, Antonio e Lepido formarono il secondo\n"
+      + "triumvirato. Augusto morì nel 14 d.C. e gli succedette Tiberio.";
+    expect(sentences(page)).toEqual(["Dalla Repubblica ad Augusto",
+      "Nel 43 a.C. Ottaviano, Antonio e Lepido formarono il secondo triumvirato.",
+      "Augusto morì nel 14 d.C. e gli succedette Tiberio."]);
   });
 });

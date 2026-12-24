@@ -32,7 +32,7 @@ from passo_contracts.api import (
 )
 from passo_contracts.errors import ErrorCode
 
-from . import catalog, documents, signing
+from . import catalog, documents, oral_material, signing
 from .blobs import BlobStore
 from .db import Database
 from .errors import ApiError
@@ -442,7 +442,8 @@ def delete(cur: psycopg.Cursor, household_id: UUID, source_id: UUID, *, dry_run:
                             drafts_removed=len(drafts), commitments_kept=len(commitments),
                             imports_cancelled=len(active_jobs), hints_removed=len(hints), notes_removed=len(notes),
                             summaries_removed=len(summaries), sessions_unlinked=len(sessions),
-                            formulary_entries_removed=len(formulas))
+                            formulary_entries_removed=len(formulas),
+                            oral_quotes_removed=oral_material.forget_source(cur, source_id, dry_run=True))
     if dry_run:
         return impact
 
@@ -472,6 +473,7 @@ def delete(cur: psycopg.Cursor, household_id: UUID, source_id: UUID, *, dry_run:
                     "AND payload->>'noteId' = ANY(%s)", (session_id, ids))
     cur.execute("DELETE FROM app.summary WHERE id = ANY(%s)", (summaries,))
     cur.execute("DELETE FROM app.session_source WHERE source_id = %s", (source_id,))
+    oral_material.forget_source(cur, source_id, dry_run=False)
     cur.execute("DELETE FROM search.chunk WHERE source_id = %s", (source_id,))
     cur.execute("DELETE FROM ingest.source_page WHERE source_id = %s", (source_id,))
     for session_id in sorted(set(touched) | set(sessions) | set(_ids(

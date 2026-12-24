@@ -66,9 +66,15 @@ from passo_contracts.api import (
     MaterialItem,
     Me,
     OralActive,
+    OralConceptAdd,
+    OralConceptPatch,
     OralConfig,
     OralConfirm,
     OralFinish,
+    OralGridConfirm,
+    OralGridPropose,
+    OralMaterials,
+    OralMaterialsPut,
     OralSessionCreate,
     OralSessionView,
     OralTextPut,
@@ -133,6 +139,8 @@ from . import (
     internal,
     learning,
     oral,
+    oral_grid,
+    oral_material,
     oral_stt,
     pins,
     planning,
@@ -700,8 +708,8 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
     @app.get("/v1/oral/config", response_model=OralConfig, tags=["ripeti"], responses=ERRORS)
     def oral_config(p: Auth) -> JSONResponse:
         engine = jobs.engine() if settings.oral else None
-        with oral_tx(p) as (_, ctx):
-            return oral_json(oral.config(settings, engine, ctx.synthetic))
+        with oral_tx(p) as (cur, ctx):
+            return oral_json(oral.config(settings, engine, ctx.synthetic, oral_material.ready(cur)))
 
     @app.post("/v1/oral/sessions", response_model=OralSessionView, status_code=201, tags=["ripeti"],
               responses=ERRORS)
@@ -828,6 +836,58 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
         with oral_tx(p) as (cur, _):
             oral.remove(cur, session_id, completed_too=True)
         return Response(status_code=204)
+
+    # --- materiale e punti attesi (CR-004 O2): servono la 0020 --------------------------
+
+    @app.get("/v1/oral/materials", response_model=OralMaterials, tags=["ripeti"], responses=ERRORS)
+    def oral_materials(p: Auth, profile_id: Annotated[UUID, Query(alias="profileId")],
+                       subject: Annotated[str, Query(min_length=1, max_length=80)],
+                       plan_id: Annotated[UUID | None, Query(alias="planId")] = None,
+                       block_seq: Annotated[int | None, Query(alias="blockSeq", ge=1)] = None) -> JSONResponse:
+        with oral_tx(p) as (cur, _):
+            oral_grid.require(cur)
+            return oral_json(oral_grid.materials(cur, profile_id, subject, plan_id, block_seq))
+
+    @app.put("/v1/oral/sessions/{session_id}/materials", response_model=OralSessionView, tags=["ripeti"],
+             responses=ERRORS)
+    def put_oral_materials(p: Auth, session_id: UUID, body: OralMaterialsPut) -> JSONResponse:
+        with oral_tx(p) as (cur, ctx):
+            oral_grid.require(cur)
+            return oral_json(oral_grid.put_materials(cur, settings, ctx.household_id, session_id, body))
+
+    @app.post("/v1/oral/sessions/{session_id}/concepts", response_model=OralSessionView, tags=["ripeti"],
+              responses=ERRORS)
+    def propose_oral_concepts(p: Auth, session_id: UUID, body: OralGridPropose) -> JSONResponse:
+        with oral_tx(p) as (cur, _):
+            oral_grid.require(cur)
+            pending = oral_grid.prepare(cur, session_id, body.request_id)
+            if pending is None:
+                return oral_json(oral.view(cur, settings, session_id))
+        envelope = oral_grid.ask(settings, ai, pending)  # fuori transazione
+        with oral_tx(p) as (cur, ctx):  # accesso ricontrollato
+            oral_grid.require(cur)
+            return oral_json(oral_grid.store(cur, settings, ctx.household_id, session_id, pending, envelope))
+
+    @app.post("/v1/oral/sessions/{session_id}/grid/concepts", response_model=OralSessionView, status_code=201,
+              tags=["ripeti"], responses=ERRORS)
+    def add_oral_concept(p: Auth, session_id: UUID, body: OralConceptAdd) -> JSONResponse:
+        with oral_tx(p) as (cur, ctx):
+            oral_grid.require(cur)
+            return oral_json(oral_grid.add(cur, settings, ctx.household_id, session_id, body), 201)
+
+    @app.patch("/v1/oral/sessions/{session_id}/concepts/{concept_id}", response_model=OralSessionView,
+               tags=["ripeti"], responses=ERRORS)
+    def patch_oral_concept(p: Auth, session_id: UUID, concept_id: str, body: OralConceptPatch) -> JSONResponse:
+        with oral_tx(p) as (cur, _):
+            oral_grid.require(cur)
+            return oral_json(oral_grid.patch(cur, settings, session_id, concept_id, body))
+
+    @app.post("/v1/oral/sessions/{session_id}/grid/confirm", response_model=OralSessionView, tags=["ripeti"],
+              responses=ERRORS)
+    def confirm_oral_grid(p: Auth, session_id: UUID, body: OralGridConfirm) -> JSONResponse:
+        with oral_tx(p) as (cur, _):
+            oral_grid.require(cur)
+            return oral_json(oral_grid.confirm(cur, settings, session_id, body.grid_revision))
 
     # --- attività inserite a mano (CR-002 I3.2) ------------------------------------
 

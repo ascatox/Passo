@@ -24,7 +24,7 @@ from passo_contracts.api import (
 from passo_contracts.errors import ErrorCode
 from passo_contracts.speech import MAX_AUDIO_BYTES, MAX_SEGMENT_SECONDS, SpeechMode, SpeechResult
 
-from . import profiles
+from . import oral_material, profiles
 from .db import Database, HouseholdContext, resolve_membership
 from .domain import oral as rules
 from .errors import ApiError
@@ -37,6 +37,12 @@ MAX_TURNS = 50
 MAX_SEGMENTS = 100
 MANUAL_ORD = 1000
 ACTIVE = f"now() + interval '{RETENTION_HOURS} hours'"
+# Le colonne per nome: le migrazioni successive ne aggiungono, e il codice deve andare anche senza.
+SESSION_COLUMNS = ("id, profile_id, subject, topic, mode, state, plan_id, block_seq, block_label, active_seconds, "
+                   "revision, created_at, expires_at, keep_until")
+TURN_COLUMNS = "id, session_id, ord, role, state, revision, confirmed_revision, corrects_turn_id, expected_segments"
+SEGMENT_COLUMNS = ("id, ord, started_ms, duration_ms, sha256, state, error_code, text, uncertain, pieces, unresolved, "
+                   "edited")
 
 
 def ready(cur: psycopg.Cursor) -> bool:
@@ -47,12 +53,13 @@ def ready(cur: psycopg.Cursor) -> bool:
     return row is not None and bool(row["ready"])
 
 
-def config(settings: Settings, engine: SpeechMode | None, synthetic: bool) -> OralConfig:
+def config(settings: Settings, engine: SpeechMode | None, synthetic: bool, materials: bool = False) -> OralConfig:
     blocked = not synthetic and not settings.oral_real_voice
     stt = "OFF" if engine is None or blocked else engine.value
     return OralConfig(stt=stt, destination=None if stt == "OFF" else settings.stt_label, real_voice_blocked=blocked,
                       modes=[OralMode.LISTEN], max_segment_seconds=MAX_SEGMENT_SECONDS,
-                      max_segment_bytes=MAX_AUDIO_BYTES, retention_hours=RETENTION_HOURS, keep_days=KEEP_DAYS)
+                      max_segment_bytes=MAX_AUDIO_BYTES, retention_hours=RETENTION_HOURS, keep_days=KEEP_DAYS,
+                      materials=materials)
 
 
 # --- lettura ---------------------------------------------------------------------------------------------------------
@@ -60,8 +67,9 @@ def config(settings: Settings, engine: SpeechMode | None, synthetic: bool) -> Or
 
 def _session(cur: psycopg.Cursor, session_id: UUID, *, lock: bool = True) -> dict:
     """La riga della prova della famiglia corrente. 404 se non c'è; 410 se scartata o scaduta."""
-    cur.execute("SELECT *, (state = 'OPEN' AND expires_at <= now()) AS due, (keep_until <= now()) AS text_due "
-                "FROM app.oral_session WHERE id = %s" + (" FOR UPDATE" if lock else ""), (session_id,))
+    cur.execute(f"SELECT {SESSION_COLUMNS}, (state = 'OPEN' AND expires_at <= now()) AS due, "  # noqa: S608
+                "(keep_until <= now()) AS text_due FROM app.oral_session WHERE id = %s"
+                + (" FOR UPDATE" if lock else ""), (session_id,))
     row = cur.fetchone()
     if row is None:
         raise ApiError(404, ErrorCode.NOT_FOUND)
@@ -86,7 +94,7 @@ def _turn(cur: psycopg.Cursor, turn_id: UUID) -> dict:
     if row is None:
         raise ApiError(404, ErrorCode.NOT_FOUND)
     _open(cur, row["session_id"])
-    cur.execute("SELECT * FROM app.oral_turn WHERE id = %s", (turn_id,))
+    cur.execute(f"SELECT {TURN_COLUMNS} FROM app.oral_turn WHERE id = %s", (turn_id,))  # noqa: S608
     turn = cur.fetchone()
     if turn is None:
         raise ApiError(404, ErrorCode.NOT_FOUND)
@@ -94,8 +102,8 @@ def _turn(cur: psycopg.Cursor, turn_id: UUID) -> dict:
 
 
 def _segments(cur: psycopg.Cursor, settings: Settings, turn_id: UUID) -> list[dict]:
-    cur.execute("SELECT *, extract(epoch FROM now() - attempt_at)::float AS age FROM app.oral_segment "
-                "WHERE turn_id = %s ORDER BY ord", (turn_id,))
+    cur.execute(f"SELECT {SEGMENT_COLUMNS}, extract(epoch FROM now() - attempt_at)::float AS age "  # noqa: S608
+                "FROM app.oral_segment WHERE turn_id = %s ORDER BY ord", (turn_id,))
     out = cur.fetchall()
     for s in out:
         state = rules.effective_state(s["state"], s["age"], settings.oral_stt_limit_s)
@@ -110,7 +118,7 @@ def view(cur: psycopg.Cursor, settings: Settings, session_id: UUID) -> OralSessi
     kept = s["state"] == "COMPLETED" and s["keep_until"] is not None and not s["text_due"]
     turns = []
     if s["state"] == "OPEN" or kept:
-        cur.execute("SELECT * FROM app.oral_turn WHERE session_id = %s ORDER BY ord", (session_id,))
+        cur.execute(f"SELECT {TURN_COLUMNS} FROM app.oral_turn WHERE session_id = %s ORDER BY ord", (session_id,))  # noqa: S608
         for t in cur.fetchall():
             segments = [{
                 "id": g["id"], "ord": g["ord"], "startedMs": g["started_ms"], "durationMs": g["duration_ms"],
@@ -121,7 +129,9 @@ def view(cur: psycopg.Cursor, settings: Settings, session_id: UUID) -> OralSessi
                 "id": t["id"], "ord": t["ord"], "role": t["role"], "state": t["state"], "revision": t["revision"],
                 "confirmedRevision": t["confirmed_revision"], "correctsTurnId": t["corrects_turn_id"],
                 "segments": segments}))
+    extra = oral_material.view_fields(cur, session_id) if oral_material.ready(cur) else {}
     return OralSessionView(
+        **extra,
         id=s["id"], profile_id=s["profile_id"], subject=s["subject"], topic=s["topic"], mode=s["mode"],
         state=s["state"], plan_id=s["plan_id"], block_seq=s["block_seq"], block_label=s["block_label"],
         active_seconds=s["active_seconds"], revision=s["revision"], created_at=s["created_at"],
@@ -140,10 +150,14 @@ def list_for(cur: psycopg.Cursor, settings: Settings, profile_id: UUID, open_onl
 
 def _drop_content(cur: psycopg.Cursor, session_id: UUID) -> None:
     cur.execute("DELETE FROM app.oral_turn WHERE session_id = %s", (session_id,))  # i segmenti seguono (cascade)
+    if oral_material.ready(cur):
+        oral_material.drop_texts(cur, session_id)
 
 
 def _tombstone(cur: psycopg.Cursor, session_id: UUID, state: str) -> None:
     _drop_content(cur, session_id)
+    if oral_material.ready(cur):
+        oral_material.drop_all(cur, session_id)
     cur.execute("UPDATE app.oral_session SET state = %s, subject = '', topic = NULL, plan_id = NULL, "
                 "block_seq = NULL, block_label = NULL, active_seconds = 0, keep_until = NULL, "
                 "revision = revision + 1, expires_at = now() WHERE id = %s", (state, session_id))

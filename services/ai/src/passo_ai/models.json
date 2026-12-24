@@ -1,12 +1,14 @@
 {
-  "note": "Configurazione versionata operazione -> modello (proposta v0.2 §4.2). Cambiare modello qui non tocca core né worker. Prezzi in USD per milione di token dal listino Anthropic (tabella dell'SDK al 3/11/2026): da ricontrollare sulla pagina ufficiale prima di attivare LIVE. Cambio H6. fallbacks=default: se il modello declina per i filtri di sicurezza, l'API ripete la richiesta su un modello di riserva scelto da Anthropic; il costo si calcola sul modello che ha risposto. Solo i modelli in server_side_fallback_models accettano il parametro (Haiku 5.5 no): per gli altri, con --model, fallbacks si toglie. Prezzi ricontrollati il 18/12/2026 (Haiku 5.5: fino a 100K token d'ingresso; oltre 0,50/2,50). capture (CR-001): testo libero dello studente, al fornitore solo con PASSO_AI_CAPTURE_LIVE=1 (autorizzazione separata).",
+  "note": "Configurazione versionata operazione -> modello (proposta v0.2 §4.2). Cambiare modello qui non tocca core né worker. Prezzi in USD per milione di token dal listino Anthropic (tabella dell'SDK al 3/11/2026): da ricontrollare sulla pagina ufficiale prima di attivare LIVE. Cambio H6. fallbacks=default: se il modello declina per i filtri di sicurezza, l'API ripete la richiesta su un modello di riserva scelto da Anthropic; il costo si calcola sul modello che ha risposto. Solo i modelli in server_side_fallback_models accettano il parametro (Haiku 5.5 no): per gli altri, con --model, fallbacks si toglie. Prezzi ricontrollati il 18/12/2026 (Haiku 5.5: fino a 100K token d'ingresso; oltre 0,50/2,50). capture (CR-001): testo libero dello studente, al fornitore solo con PASSO_AI_CAPTURE_LIVE=1 (autorizzazione separata). oral_* (CR-004): concetti dalle pagine del materiale sintetico e confronto col testo confermato, al fornitore solo con PASSO_AI_ORAL_LIVE=1.",
   "usd_to_eur": 0.95,
   "server_side_fallback_models": ["claude-sonnet-5-5", "claude-opus-5-5"],
   "operations": {
     "extract": {"model": "claude-sonnet-5-5", "max_tokens": 8000, "timeout_s": 60, "effort": "medium", "fallbacks": "default"},
     "hint": {"model": "claude-sonnet-5-5", "max_tokens": 1500, "timeout_s": 8, "effort": "low", "fallbacks": "default"},
     "formulary": {"model": "claude-sonnet-5-5", "max_tokens": 3000, "timeout_s": 25, "effort": "low", "fallbacks": "default"},
-    "capture": {"model": "claude-sonnet-5-5", "max_tokens": 3000, "timeout_s": 20, "effort": "low", "fallbacks": "default"}
+    "capture": {"model": "claude-sonnet-5-5", "max_tokens": 3000, "timeout_s": 20, "effort": "low", "fallbacks": "default"},
+    "oral_concepts": {"model": "claude-sonnet-5-5", "max_tokens": 8000, "timeout_s": 45, "effort": "low", "fallbacks": "default"},
+    "oral_compare": {"model": "claude-sonnet-5-5", "max_tokens": 8000, "timeout_s": 45, "effort": "low", "fallbacks": "default"}
   },
   "prices_usd_per_mtok": {
     "claude-sonnet-5-5": {"input": 2.0, "output": 10.0},
@@ -19,7 +21,9 @@
       "extract": {"model": "anthropic/claude-sonnet-5.5", "max_tokens": 8000, "timeout_s": 60, "effort": "medium"},
       "hint": {"model": "anthropic/claude-sonnet-5.5", "max_tokens": 1500, "timeout_s": 8, "effort": "low"},
       "formulary": {"model": "anthropic/claude-sonnet-5.5", "max_tokens": 3000, "timeout_s": 25, "effort": "low"},
-      "capture": {"model": "anthropic/claude-sonnet-5.5", "max_tokens": 3000, "timeout_s": 20, "effort": "low"}
+      "capture": {"model": "anthropic/claude-sonnet-5.5", "max_tokens": 3000, "timeout_s": 20, "effort": "low"},
+      "oral_concepts": {"model": "anthropic/claude-sonnet-5.5", "max_tokens": 8000, "timeout_s": 45, "effort": "low"},
+      "oral_compare": {"model": "anthropic/claude-sonnet-5.5", "max_tokens": 8000, "timeout_s": 45, "effort": "low"}
     }
   }
 }

@@ -183,6 +183,7 @@ export function SourcesScreen({ synthetic = true }: { synthetic?: boolean }) {
             {impact.summariesRemoved > 0 && <li>{impact.summariesRemoved === 1 ? "1 riepilogo" : `${impact.summariesRemoved} riepiloghi`} che contengono quelle note</li>}
             {impact.draftsRemoved > 0 && <li>{impact.draftsRemoved === 1 ? "1 bozza" : `${impact.draftsRemoved} bozze`} non confermate</li>}
             {impact.importsCancelled > 0 && <li>{impact.importsCancelled === 1 ? "1 import in corso" : `${impact.importsCancelled} import in corso`}</li>}
+            {!!impact.oralQuotesRemoved && <li>{impact.oralQuotesRemoved === 1 ? "1 passo citato" : `${impact.oralQuotesRemoved} passi citati`} in «Ripeti con Passo»</li>}
           </ul>
           {impact.commitmentsKept > 0 && <p>Restano {impact.commitmentsKept === 1 ? "1 impegno già confermato" : `${impact.commitmentsKept} impegni già confermati`},
             con la nota «fonte eliminata».</p>}

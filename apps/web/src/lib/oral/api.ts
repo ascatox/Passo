@@ -1,7 +1,7 @@
 /** Chiamate di «Ripeti con Passo». L'audio parte solo da putSegment, solo dopo «Ho finito». */
 import { api } from "../../api/client";
-import type { OralConfig, OralSessionView } from "../../api/types";
-import type { LocalSegment } from "./model";
+import type { OralConfig, OralMaterials, OralSessionView } from "../../api/types";
+import type { BlockRef, LocalSegment, Selection } from "./model";
 
 const S = "/v1/oral/sessions";
 const T = "/v1/oral/turns";
@@ -10,8 +10,27 @@ export const oralApi = {
   config: () => api<OralConfig>("/v1/oral/config"),
   open: (profileId: string) => api<OralSessionView[]>(`/v1/profiles/${profileId}/oral?open=true`),
   get: (id: string) => api<OralSessionView>(`${S}/${id}`),
-  create: (body: { id: string; profileId: string; subject: string; topic: string | null }) =>
-    api<OralSessionView>(S, { method: "POST", body: { ...body, mode: "LISTEN", planId: null, blockSeq: null } }),
+  create: (body: { id: string; profileId: string; subject: string; topic: string | null }, block: BlockRef | null) =>
+    api<OralSessionView>(S, { method: "POST",
+      body: { ...body, mode: "LISTEN", planId: block?.planId ?? null, blockSeq: block?.blockSeq ?? null } }),
+  materials: (profileId: string, subject: string, block: BlockRef | null) => {
+    const q = new URLSearchParams({ profileId, subject });
+    if (block) { q.set("planId", block.planId); q.set("blockSeq", String(block.blockSeq)); }
+    return api<OralMaterials>(`/v1/oral/materials?${q.toString()}`);
+  },
+  putMaterials: (id: string, revision: number, selection: Selection) =>
+    api<OralSessionView>(`${S}/${id}/materials`, { method: "PUT", body: {
+      revision, pastedText: selection.pastedText,
+      sources: selection.sources.map(({ sourceId, pages }) => ({ sourceId, pages })) } }),
+  propose: (id: string, requestId: string) =>
+    api<OralSessionView>(`${S}/${id}/concepts`, { method: "POST", body: { requestId } }),
+  patchConcept: (id: string, conceptId: string,
+    body: { revision: number; excluded?: boolean; title?: string; idea?: string }) =>
+    api<OralSessionView>(`${S}/${id}/concepts/${conceptId}`, { method: "PATCH", body }),
+  addConcept: (id: string, body: { revision: number; sourceId: string; pageNumber: number; quote: string;
+    title: string | null }) => api<OralSessionView>(`${S}/${id}/grid/concepts`, { method: "POST", body }),
+  confirmGrid: (id: string, gridRevision: number) =>
+    api<OralSessionView>(`${S}/${id}/grid/confirm`, { method: "POST", body: { gridRevision } }),
   addTurn: (sessionId: string, id: string, correctsTurnId: string | null) =>
     api<unknown>(`${S}/${sessionId}/turns`, { method: "POST", body: { id, correctsTurnId } }),
   putSegment: (turnId: string, s: LocalSegment) =>
