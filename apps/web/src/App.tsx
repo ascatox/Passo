@@ -135,7 +135,12 @@ export function App() {
       history.replaceState(null, "", window.location.pathname + window.location.search);
     }
     const back = opener.current;
-    requestAnimationFrame(() => (back && document.contains(back) ? back : document.getElementById("page-title"))?.focus());
+    requestAnimationFrame(() => {
+      // Chi nel frattempo ha già messo il fuoco altrove (Tab o un altro pulsante) non se lo vede togliere.
+      const now = document.activeElement;
+      if (now && now !== document.body && now !== back) return;
+      (back && document.contains(back) ? back : document.getElementById("page-title"))?.focus();
+    });
   }, []);
 
   const profile = me?.profiles[0];
