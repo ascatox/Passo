@@ -99,8 +99,9 @@ def build_household(stack: Stack, actor: str) -> dict[str, str]:
         "turns": [{"turnId": turn_id, "revision": turn["revision"]}]})
     assert compared.status_code == 200, compared.text
     assert owner_query(stack.owner_dsn, "SELECT count(*) FROM app.oral_evidence")[0][0] > 0
+    evidence_id = compared.json()["comparison"]["results"][0]["id"]
     return {"story_id": story["id"], "concept_id": proposed.json()["grid"]["concepts"][0]["id"],
-            "oral_id": oral_id, "turn_id": turn_id, "segment_id": written["turns"][0]["segments"][0]["id"],
+            "oral_id": oral_id, "turn_id": turn_id, "evidence_id": evidence_id, "segment_id": written["turns"][0]["segments"][0]["id"],
             "capture_id": cap["id"], "item_id": "p1", "question_id": "q1",
             "skill_id": "fis-ricavare-accelerazione", "day": "2026-12-17",
             "session_id": session["id"], "summary_id": summary["id"], "upload_id": upload["id"],
@@ -144,7 +145,8 @@ def snapshot(stack: Stack) -> list:
                   (SELECT json_agg(t ORDER BY t.id) FROM app.oral_segment t),
                   (SELECT json_agg(t ORDER BY t.session_id, t.ord) FROM app.oral_source t),
                   (SELECT json_agg(t ORDER BY t.session_id, t.ord) FROM app.oral_concept t),
-                  (SELECT json_agg(t ORDER BY t.id) FROM app.oral_evidence t)"""
+                  (SELECT json_agg(t ORDER BY t.id) FROM app.oral_evidence t),
+                  (SELECT json_agg(t ORDER BY t.concept_id) FROM app.oral_outcome t)"""
     return list(owner_query(stack.owner_dsn, q)[0])
 
 
@@ -214,6 +216,8 @@ CALLS: list[tuple[str, str, dict | None, dict[str, str]]] = [
     ("POST", "/v1/oral/sessions/{oral_id}/grid/concepts",
      {"revision": 1, "sourceId": "{story_id}", "pageNumber": 1, "quote": "secondo triumvirato"}, {}),
     ("POST", "/v1/oral/sessions/{oral_id}/grid/confirm", {"gridRevision": 1}, {}),
+    # CR-004 O4: contestazione.
+    ("PUT", "/v1/oral/sessions/{oral_id}/evidence/{evidence_id}/contest", {"contested": True}, {}),
     # CR-004 O3: confronto.
     ("POST", "/v1/oral/sessions/{oral_id}/compare",
      {"requestId": "{request_id}", "gridRevision": 1, "turns": [{"turnId": "{turn_id}", "revision": 1}]}, {}),

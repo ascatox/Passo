@@ -62,7 +62,7 @@ class Compare(Grid):
         v = self.get(sid)
         body = {"requestId": request_id or str(uuid.uuid4()), "gridRevision": v["grid"]["revision"],
                 "turns": [{"turnId": t["id"], "revision": t["revision"]} for t in v["turns"]
-                          if t["state"] == "CONFIRMED"], **extra}
+                          if t["state"] == "CONFIRMED" and not t.get("conceptId")], **extra}
         return self.api.post(f"/v1/oral/sessions/{sid}/compare", headers=self.h, json=body)
 
     def prepared(self, text: str | None = None, pasted: str | None = None) -> str:

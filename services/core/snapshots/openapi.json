@@ -4445,6 +4445,12 @@
             "title": "Retentionhours",
             "type": "integer"
           },
+          "review": {
+            "default": false,
+            "description": "Riscontro, nuova prova ed esiti conservati (CR-004 O4, 0022)",
+            "title": "Review",
+            "type": "boolean"
+          },
           "stt": {
             "enum": [
               "LOCAL",
@@ -4580,9 +4586,46 @@
         "title": "OralConflictOption",
         "type": "object"
       },
+      "OralContest": {
+        "additionalProperties": false,
+        "properties": {
+          "contested": {
+            "title": "Contested",
+            "type": "boolean"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "required": [
+          "contested"
+        ],
+        "title": "OralContest",
+        "type": "object"
+      },
       "OralFinish": {
         "additionalProperties": false,
         "properties": {
+          "keepResults": {
+            "default": [],
+            "description": "Punti di cui conservare l'esito (CR-004 O4). Vuoto: nessuno",
+            "items": {
+              "maxLength": 60,
+              "type": "string"
+            },
+            "maxItems": 14,
+            "title": "Keepresults",
+            "type": "array"
+          },
           "keepText": {
             "title": "Keeptext",
             "type": "boolean"
@@ -4836,6 +4879,155 @@
         "title": "OralMode",
         "type": "string"
       },
+      "OralNextQuestion": {
+        "additionalProperties": false,
+        "properties": {
+          "conceptId": {
+            "title": "Conceptid",
+            "type": "string"
+          },
+          "questionText": {
+            "title": "Questiontext",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "EXPOSED",
+              "PARTIAL",
+              "CONTRAST",
+              "NOT_MENTIONED",
+              "TO_VERIFY"
+            ],
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "conceptId",
+          "questionText",
+          "reason"
+        ],
+        "title": "OralNextQuestion",
+        "type": "object"
+      },
+      "OralOutcome": {
+        "additionalProperties": false,
+        "description": "Ciò che resta di una prova conclusa: senza frasi dello studente né della fonte.",
+        "properties": {
+          "after": {
+            "anyOf": [
+              {
+                "enum": [
+                  "EXPOSED",
+                  "PARTIAL",
+                  "CONTRAST",
+                  "NOT_MENTIONED",
+                  "TO_VERIFY"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After"
+          },
+          "conceptId": {
+            "title": "Conceptid",
+            "type": "string"
+          },
+          "contested": {
+            "title": "Contested",
+            "type": "boolean"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
+          },
+          "first": {
+            "enum": [
+              "EXPOSED",
+              "PARTIAL",
+              "CONTRAST",
+              "NOT_MENTIONED",
+              "TO_VERIFY"
+            ],
+            "title": "First",
+            "type": "string"
+          },
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/OralOutcomePage"
+            },
+            "title": "Pages",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "conceptId",
+          "title",
+          "first",
+          "after",
+          "contested",
+          "pages",
+          "createdAt"
+        ],
+        "title": "OralOutcome",
+        "type": "object"
+      },
+      "OralOutcomePage": {
+        "additionalProperties": false,
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "pageNumber": {
+            "title": "Pagenumber",
+            "type": "integer"
+          },
+          "printedNumber": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Printednumber"
+          },
+          "sourceId": {
+            "title": "Sourceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sourceId",
+          "label",
+          "pageNumber",
+          "printedNumber",
+          "available"
+        ],
+        "title": "OralOutcomePage",
+        "type": "object"
+      },
       "OralPiece": {
         "additionalProperties": false,
         "description": "Allineamento testo-audio della trascrizione originale, per riascoltare un punto.",
@@ -4936,6 +5128,28 @@
             "title": "Conceptid",
             "type": "string"
           },
+          "contestNote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contestnote"
+          },
+          "contested": {
+            "default": false,
+            "title": "Contested",
+            "type": "boolean"
+          },
+          "followUp": {
+            "default": false,
+            "description": "Risposta data ripetendo solo questo punto (CR-004 O4)",
+            "title": "Followup",
+            "type": "boolean"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -5013,6 +5227,123 @@
           "missing"
         ],
         "title": "OralResult",
+        "type": "object"
+      },
+      "OralReview": {
+        "additionalProperties": false,
+        "description": "Il riscontro breve. Nessun voto, numero o percentuale.",
+        "properties": {
+          "contested": {
+            "items": {
+              "$ref": "#/components/schemas/OralReviewItem"
+            },
+            "title": "Contested",
+            "type": "array"
+          },
+          "good": {
+            "items": {
+              "$ref": "#/components/schemas/OralReviewItem"
+            },
+            "maxItems": 3,
+            "title": "Good",
+            "type": "array"
+          },
+          "headline": {
+            "title": "Headline",
+            "type": "string"
+          },
+          "next": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OralNextQuestion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "others": {
+            "items": {
+              "$ref": "#/components/schemas/OralReviewItem"
+            },
+            "title": "Others",
+            "type": "array"
+          },
+          "priorities": {
+            "items": {
+              "$ref": "#/components/schemas/OralReviewItem"
+            },
+            "maxItems": 2,
+            "title": "Priorities",
+            "type": "array"
+          }
+        },
+        "required": [
+          "headline",
+          "good",
+          "priorities",
+          "others",
+          "contested",
+          "next"
+        ],
+        "title": "OralReview",
+        "type": "object"
+      },
+      "OralReviewItem": {
+        "additionalProperties": false,
+        "properties": {
+          "after": {
+            "anyOf": [
+              {
+                "enum": [
+                  "EXPOSED",
+                  "PARTIAL",
+                  "CONTRAST",
+                  "NOT_MENTIONED",
+                  "TO_VERIFY"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Esito dopo aver ripetuto il punto",
+            "title": "After"
+          },
+          "conceptId": {
+            "title": "Conceptid",
+            "type": "string"
+          },
+          "first": {
+            "description": "Esito di ciò che era stato detto all'inizio",
+            "enum": [
+              "EXPOSED",
+              "PARTIAL",
+              "CONTRAST",
+              "NOT_MENTIONED",
+              "TO_VERIFY"
+            ],
+            "title": "First",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "conceptId",
+          "title",
+          "first",
+          "after",
+          "reason"
+        ],
+        "title": "OralReviewItem",
         "type": "object"
       },
       "OralRole": {
@@ -5286,6 +5617,12 @@
             "title": "Createdat",
             "type": "string"
           },
+          "evidenceKept": {
+            "default": true,
+            "description": "Falso se gli esiti conservati non hanno più le frasi",
+            "title": "Evidencekept",
+            "type": "boolean"
+          },
           "expiresAt": {
             "format": "date-time",
             "title": "Expiresat",
@@ -5329,6 +5666,14 @@
           "mode": {
             "$ref": "#/components/schemas/OralMode"
           },
+          "outcomes": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/OralOutcome"
+            },
+            "title": "Outcomes",
+            "type": "array"
+          },
           "pastedText": {
             "anyOf": [
               {
@@ -5356,6 +5701,16 @@
             "format": "uuid",
             "title": "Profileid",
             "type": "string"
+          },
+          "review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OralReview"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "revision": {
             "title": "Revision",
@@ -5572,6 +5927,19 @@
       "OralTurnCreate": {
         "additionalProperties": false,
         "properties": {
+          "conceptId": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Ripeti solo un punto",
+            "title": "Conceptid"
+          },
           "correctsTurnId": {
             "anyOf": [
               {
@@ -5672,6 +6040,18 @@
           "ord": {
             "title": "Ord",
             "type": "integer"
+          },
+          "question": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "La domanda a cui il turno risponde",
+            "title": "Question"
           },
           "revision": {
             "title": "Revision",
@@ -19222,6 +19602,197 @@
           }
         },
         "summary": "Discard Oral",
+        "tags": [
+          "ripeti"
+        ]
+      }
+    },
+    "/v1/oral/sessions/{session_id}/evidence/{evidence_id}/contest": {
+      "put": {
+        "description": "Contesta (o no) un'osservazione: resta visibile, ma non pesa sul riscontro.",
+        "operationId": "contest_oral_v1_oral_sessions__session_id__evidence__evidence_id__contest_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "evidence_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Evidence Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OralContest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OralSessionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict"
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Gone"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Failed"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Content Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unprocessable Content"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Required"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Contest Oral",
         "tags": [
           "ripeti"
         ]

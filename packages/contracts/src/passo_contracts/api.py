@@ -1698,6 +1698,7 @@ class OralConfig(ApiModel):
     keep_days: int
     materials: bool = Field(default=False, description="Materiale e punti attesi (CR-004 O2, serve la 0020)")
     compare: bool = Field(default=False, description="Confronto con il materiale (CR-004 O3, serve la 0021)")
+    review: bool = Field(default=False, description="Riscontro, nuova prova ed esiti conservati (CR-004 O4, 0022)")
 
 
 class OralSessionCreate(ApiModel):
@@ -1755,6 +1756,7 @@ class OralTurnView(ApiModel):
     confirmed_revision: int | None
     corrects_turn_id: UUID | None
     concept_id: str | None = Field(default=None, description="Turno su un solo punto (CR-004 O3)")
+    question: str | None = Field(default=None, description="La domanda a cui il turno risponde")
     segments: list[OralSegmentView]
 
 
@@ -1882,6 +1884,9 @@ class OralResult(ApiModel):
     student_quotes: list[str]
     source_quotes: list[OralSourceQuote]
     missing: list[str] = Field(description="Etichette di ciò che manca, se il materiale le ha")
+    follow_up: bool = Field(default=False, description="Risposta data ripetendo solo questo punto (CR-004 O4)")
+    contested: bool = False
+    contest_note: str | None = None
 
 
 class OralConflictOption(ApiModel):
@@ -1909,6 +1914,59 @@ class OralComparison(ApiModel):
     conflicts: list[OralConflict]
 
 
+OralStatusCode = Literal["EXPOSED", "PARTIAL", "CONTRAST", "NOT_MENTIONED", "TO_VERIFY"]
+
+
+class OralReviewItem(ApiModel):
+    concept_id: str
+    title: str
+    first: OralStatusCode = Field(description="Esito di ciò che era stato detto all'inizio")
+    after: OralStatusCode | None = Field(description="Esito dopo aver ripetuto il punto")
+    reason: str
+
+
+class OralNextQuestion(ApiModel):
+    concept_id: str
+    question_text: str
+    reason: OralStatusCode
+
+
+class OralReview(ApiModel):
+    """Il riscontro breve. Nessun voto, numero o percentuale."""
+
+    headline: str
+    good: list[OralReviewItem] = Field(max_length=3)
+    priorities: list[OralReviewItem] = Field(max_length=2)
+    others: list[OralReviewItem]
+    contested: list[OralReviewItem]
+    next: OralNextQuestion | None
+
+
+class OralOutcomePage(ApiModel):
+    source_id: str
+    label: str | None
+    page_number: int
+    printed_number: int | None
+    available: bool
+
+
+class OralOutcome(ApiModel):
+    """Ciò che resta di una prova conclusa: senza frasi dello studente né della fonte."""
+
+    concept_id: str
+    title: str
+    first: OralStatusCode
+    after: OralStatusCode | None
+    contested: bool
+    pages: list[OralOutcomePage]
+    created_at: datetime
+
+
+class OralContest(ApiModel):
+    contested: bool
+    note: Annotated[str, Field(max_length=500)] | None = None
+
+
 class OralSessionView(ApiModel):
     id: UUID
     profile_id: UUID
@@ -1932,11 +1990,15 @@ class OralSessionView(ApiModel):
     compare_ready: bool = False
     compare_blocked: Literal["NO_SOURCE", "NO_TEXT", "GRID_NOT_CONFIRMED", "GRID_STALE"] | None = None
     comparison: OralComparison | None = None
+    review: OralReview | None = None
+    outcomes: list[OralOutcome] = []
+    evidence_kept: bool = Field(default=True, description="Falso se gli esiti conservati non hanno più le frasi")
 
 
 class OralTurnCreate(ApiModel):
     id: UUID
     corrects_turn_id: UUID | None = None
+    concept_id: Annotated[str, Field(max_length=60)] | None = Field(default=None, description="Ripeti solo un punto")
 
 
 class OralTurnClose(ApiModel):
@@ -1965,3 +2027,5 @@ class OralActive(ApiModel):
 
 class OralFinish(ApiModel):
     keep_text: bool
+    keep_results: Annotated[list[Annotated[str, Field(max_length=60)]], Field(max_length=14)] = Field(
+        default=[], description="Punti di cui conservare l'esito (CR-004 O4). Vuoto: nessuno")
