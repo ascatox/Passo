@@ -13,6 +13,7 @@ services:
       dockerfile: docker/python.Dockerfile
       args: { PACKAGE: passo-stt }
     image: passo/stt-replay:local
+    command: ["python", "-m", "passo_stt"]
     environment:
       PASSO_STT_MODE: REPLAY
       PASSO_STT_SCENARIO: /var/passo-fault/stt-scenario.json
