@@ -92,6 +92,7 @@ export function StudyScreen({ userId, profileId, hasPin = false, start, repeat =
   const autoStarted = useRef(false);
   const [oralOn, setOralOn] = useState(false); // CR-004: solo se il server dice che la funzione c'è
   const [oral, setOral] = useState(false); // «Ripeti con Passo» al posto del lavoro
+  const backToEntry = useRef(false);
   const [oralEntry, setOralEntry] = useState<OralEntry | null>(null);
 
   const steps = useMemo(() => exercise?.steps.map((s) => s.id) ?? [], [exercise]);
@@ -356,8 +357,17 @@ export function StudyScreen({ userId, profileId, hasPin = false, start, repeat =
   function closeOral() {
     setOralEntry(null);
     setOral(false);
-    requestAnimationFrame(() => document.getElementById("oral-entry")?.focus());
+    backToEntry.current = true;
   }
+
+  // Il fuoco torna al pulsante quando il pulsante c'è davvero: prima React deve averlo ridisegnato.
+  useEffect(() => {
+    if (oral || !backToEntry.current) return;
+    const button = document.getElementById("oral-entry");
+    if (!button) return;
+    backToEntry.current = false;
+    button.focus();
+  });
 
   // Senza una sessione aperta sta in alto, dove si trova; con una sessione aperta in fondo, per non coprirla.
   const entry = oralOn && checked && !learning && (

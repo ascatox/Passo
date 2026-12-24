@@ -139,7 +139,9 @@ test("OR09 · «Asio» corretto in «Azio»; il confronto del testo vecchio non 
     await request.post(`/v1/oral/turns/${turn.id}/confirm`, { headers: h, data: { revision: turn.revision + 1 } });
     await route.continue();
   }, { times: 1 });
+  const answered = page.waitForResponse("**/compare"); // la risposta arriva dopo tre scritture fatte dal test
   await page.getByRole("button", { name: "Confronta con il materiale" }).click();
+  expect((await answered).status()).toBe(412); // la revisione mandata è vecchia
   await expect(page.getByRole("alert")).toContainText("Il testo è cambiato");
   await expect(page.getByTestId("oral-results")).toHaveCount(0);
   await expect(page.getByTestId("oral-turn")).toContainText("ad Azio");
