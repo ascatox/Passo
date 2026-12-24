@@ -74,8 +74,10 @@ def _why(history: Sequence[Attempt]) -> str:
         return "L'hai spiegato da solo: lo riprendiamo più avanti."
     if last.autonomy == "GUIDED":
         return "Avevi visto la soluzione: riprovalo con una domanda diversa."
-    if last.autonomy in ("WITH_HINT", "UNKNOWN"):
+    if last.autonomy == "WITH_HINT":
         return "Ti era servito un indizio."
+    if last.autonomy == "UNKNOWN" and last.latest == "EXPOSED":  # aperto, senza dire se è servito
+        return "Avevi aperto un indizio: riprovalo senza."
     if last.latest == "PARTIAL":
         return "Mancava una parte."
     if last.latest == "CONTRAST":

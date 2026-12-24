@@ -64,3 +64,8 @@ def test_progress_only_when_comparable_and_documented() -> None:
 
 def test_no_skill_is_invented() -> None:
     assert skill_for("aug-filippi") is None
+
+
+def test_aperto_senza_dire_se_e_servito_non_diventa_un_aiuto_usato() -> None:
+    p = propose([attempt(autonomy="UNKNOWN")], None, date(2026, 12, 26))
+    assert p is not None and p.why == "Avevi aperto un indizio: riprovalo senza."
