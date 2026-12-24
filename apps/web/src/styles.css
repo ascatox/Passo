@@ -719,7 +719,8 @@ main.today .now-subject { overflow-wrap: anywhere; }
 .oral-add { margin: 0.5rem 0 0.75rem; }
 .now-card .now-repeat { align-self: flex-start; min-height: 44px; }
 .oral-add [data-testid="oral-add"] { margin-top: 0.75rem; }
-.oral-add [data-testid="oral-add"] select { max-width: 100%; }
+/* WebKit: senza overflow il testo lungo della scelta allarga la pagina del telefono. */
+.oral-add [data-testid="oral-add"] select { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .oral-sentences .check { margin-bottom: 0.4rem; }
 
 /* CR-004 O3: confronto punto per punto, le due frasi affiancate (una sotto l'altra sul telefono). */
