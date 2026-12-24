@@ -76,6 +76,21 @@ class Settings:
     # Vuota: nessuno può creare famiglie (restano solo quelle di prova del seed).
     household_invites_raw: str = field(default_factory=lambda: os.environ.get("PASSO_HOUSEHOLD_INVITES", ""))
 
+    # CR-004 · «Ripeti con Passo». Funzione: «1» accesa, «0» spenta, vuota = solo in locale e nei test. Senza
+    # PASSO_STT_URL restano riascolto e testo a mano. La voce delle famiglie vere si trascrive solo con
+    # PASSO_ORAL_REAL_VOICE=1.
+    oral_flag: str = field(default_factory=lambda: os.environ.get("PASSO_ORAL", ""))
+    stt_url: str = field(default_factory=lambda: os.environ.get("PASSO_STT_URL", ""))
+    stt_label: str = field(default_factory=lambda: os.environ.get("PASSO_STT_LABEL", "questo computer"))
+    oral_real_voice: bool = field(default_factory=lambda: os.environ.get("PASSO_ORAL_REAL_VOICE", "") == "1")
+    stt_timeout_s: float = field(default_factory=lambda: float(os.environ.get("PASSO_STT_TIMEOUT_S", "600")))
+    oral_stt_limit_s: float = field(default_factory=lambda: float(os.environ.get("PASSO_ORAL_STT_LIMIT_S", "900")))
+    oral_max_jobs: int = field(default_factory=lambda: int(os.environ.get("PASSO_ORAL_MAX_JOBS", "8")))
+
+    @property
+    def oral(self) -> bool:
+        return self.oral_flag == "1" if self.oral_flag else self.is_local
+
     @property
     def household_invites(self) -> frozenset[str]:
         return frozenset(e.strip().lower() for e in self.household_invites_raw.split(",") if e.strip())

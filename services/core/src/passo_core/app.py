@@ -1,10 +1,11 @@
 """passo-core: API pubblica /v1 (porta pubblica) e API interna per il worker (porta separata)."""
 
 
+import hashlib
 import logging
 import time
 from collections.abc import Awaitable, Callable
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, contextmanager
 from datetime import date
 from datetime import time as day_time
 from typing import Annotated, Literal
@@ -13,6 +14,7 @@ from uuid import UUID
 import httpx
 from fastapi import Body, Depends, FastAPI, Header, Query, Request, Response
 from fastapi.responses import JSONResponse, PlainTextResponse
+from starlette.concurrency import run_in_threadpool
 
 from passo_contracts.api import (
     ActivityCreate,
@@ -63,6 +65,15 @@ from passo_contracts.api import (
     LearningView,
     MaterialItem,
     Me,
+    OralActive,
+    OralConfig,
+    OralConfirm,
+    OralFinish,
+    OralSessionCreate,
+    OralSessionView,
+    OralTextPut,
+    OralTurnClose,
+    OralTurnCreate,
     PageLink,
     PinChange,
     PinReset,
@@ -103,6 +114,7 @@ from passo_contracts.api import (
     UploadTicket,
 )
 from passo_contracts.errors import ErrorCode, Problem
+from passo_contracts.speech import MAX_AUDIO_BYTES, base_media_type
 
 from . import (
     activities,
@@ -120,6 +132,8 @@ from . import (
     imports,
     internal,
     learning,
+    oral,
+    oral_stt,
     pins,
     planning,
     profiles,
@@ -163,12 +177,14 @@ def _access_log(app: FastAPI, name: str) -> None:
         return response
 
 
-def _lifespan(settings: Settings, db: Database | None, owns_db: bool):
+def _lifespan(settings: Settings, db: Database | None, owns_db: bool, jobs: oral_stt.Transcriber | None = None):
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         if owns_db and db is not None:
             db.open()
         yield
+        if jobs is not None:
+            jobs.close()  # prima del database: un lavoro in corso non scrive più
         if owns_db and db is not None:
             db.close()
 
@@ -176,7 +192,8 @@ def _lifespan(settings: Settings, db: Database | None, owns_db: bool):
 
 
 def create_public_app(settings: Settings | None = None, db: Database | None = None, *,
-                      ai: httpx.Client | None = None, hint_hooks: hints.HintHooks | None = None) -> FastAPI:
+                      ai: httpx.Client | None = None, hint_hooks: hints.HintHooks | None = None,
+                      stt: httpx.Client | None = None) -> FastAPI:
     settings = settings or Settings()
     settings.validate()
     owns = db is None
@@ -184,11 +201,15 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
     blobs = blob_store(settings)
     ai = ai or httpx.Client(base_url=settings.ai_url)
     hint_hooks = hint_hooks or hints.HintHooks()
-    app = FastAPI(title="Passo core", version="0.5.0", lifespan=_lifespan(settings, db, owns),
+    stt = stt or httpx.Client(base_url=settings.stt_url or "http://127.0.0.1:8200")
+    jobs = oral_stt.Transcriber(settings, stt,
+                                lambda job, result, error: oral.store_result(db, settings, job, result, error))
+    app = FastAPI(title="Passo core", version="0.5.0", lifespan=_lifespan(settings, db, owns, jobs),
                   description="API pubblica di Passo (Fase 5). Errori application/problem+json con code stabile.")
     app.state.settings = settings
     app.state.db = db
     app.state.blobs = blobs
+    app.state.oral_jobs = jobs
     install(app)
     _access_log(app, "core")
 
@@ -391,8 +412,6 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
             data += chunk
             if len(data) > settings.max_upload_bytes:
                 raise ApiError(413, ErrorCode.TOO_LARGE, "Il file supera 10 MB")
-        from starlette.concurrency import run_in_threadpool
-
         await run_in_threadpool(sources.receive, db, settings, blobs, token, bytes(data))
         return Response(status_code=204)
 
@@ -664,11 +683,164 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
         with db.household_tx(p) as (cur, _):
             return _json([c.model_dump(mode="json", by_alias=True) for c in agenda.list_commitments(cur)])
 
+    # --- «Ripeti con Passo» (CR-004 O1) ----------------------------------------------
+    # Funzione spenta o migrazione mancante: 404 ovunque. Le risposte contengono testi dello studente: non si
+    # salvano in ingest.idempotency, a rendere ripetibili gli invii bastano gli ID scelti dal client.
+
+    @contextmanager
+    def oral_tx(p: Principal):
+        with db.household_tx(p) as (cur, ctx):
+            if not (settings.oral and oral.ready(cur)):
+                raise ApiError(404, ErrorCode.NOT_FOUND)
+            yield cur, ctx
+
+    def oral_json(view, status: int = 200) -> JSONResponse:
+        return _json(view, status, {"Cache-Control": "private, no-store"})
+
+    @app.get("/v1/oral/config", response_model=OralConfig, tags=["ripeti"], responses=ERRORS)
+    def oral_config(p: Auth) -> JSONResponse:
+        engine = jobs.engine() if settings.oral else None
+        with oral_tx(p) as (_, ctx):
+            return oral_json(oral.config(settings, engine, ctx.synthetic))
+
+    @app.post("/v1/oral/sessions", response_model=OralSessionView, status_code=201, tags=["ripeti"],
+              responses=ERRORS)
+    def create_oral(p: Auth, body: OralSessionCreate) -> JSONResponse:
+        """Nuova prova. Non cambia il piano né l'impegno. Stesso ID e stesso corpo: 200 con la stessa prova."""
+        with oral_tx(p) as (cur, ctx):
+            status, v = oral.create(cur, settings, ctx.household_id, body)
+        return oral_json(v, status)
+
+    @app.get("/v1/oral/sessions/{session_id}", response_model=OralSessionView, tags=["ripeti"], responses=ERRORS)
+    def get_oral(p: Auth, session_id: UUID) -> JSONResponse:
+        with oral_tx(p) as (cur, _):
+            oral.expire(cur, session_id)  # resta anche se poi si risponde 410
+        with oral_tx(p) as (cur, _):
+            return oral_json(oral.view(cur, settings, session_id))
+
+    @app.get("/v1/profiles/{profile_id}/oral", response_model=list[OralSessionView], tags=["ripeti"],
+             responses=ERRORS)
+    def list_oral(p: Auth, profile_id: UUID, open_only: Annotated[bool, Query(alias="open")] = False) -> JSONResponse:
+        with oral_tx(p) as (cur, _):
+            items = oral.list_for(cur, settings, profile_id, open_only)
+        return oral_json([v.model_dump(mode="json", by_alias=True) for v in items])
+
+    @app.post("/v1/oral/sessions/{session_id}/turns", response_model=OralSessionView, status_code=201,
+              tags=["ripeti"], responses=ERRORS)
+    def create_oral_turn(p: Auth, session_id: UUID, body: OralTurnCreate) -> JSONResponse:
+        with oral_tx(p) as (cur, ctx):
+            v = oral.add_turn(cur, settings, ctx.household_id, session_id, body)
+        return oral_json(v, 201)
+
+    @app.put("/v1/oral/turns/{turn_id}/segments/{segment_id}", response_model=OralSessionView, status_code=202,
+             tags=["ripeti"], responses=ERRORS)
+    async def put_oral_segment(p: Auth, turn_id: UUID, segment_id: UUID, request: Request,
+                               ord_: Annotated[int, Query(alias="ord", ge=0, lt=oral.MAX_SEGMENTS)] = 0,
+                               started_ms: Annotated[int, Query(alias="startedMs", ge=0, le=86_400_000)] = 0,
+                               duration_ms: Annotated[int, Query(alias="durationMs", ge=0, le=605_000)] = 0,
+                               ) -> JSONResponse:
+        """Byte di un segmento audio (webm, mp4, ogg, wav; massimo 12 MB). L'audio resta in memoria solo finché è
+        trascritto. Stesso ID e stessi byte: nessun secondo lavoro, salvo dopo un errore."""
+
+        def check() -> None:
+            with oral_tx(p) as (cur, _):
+                oral.check_turn(cur, turn_id)
+
+        await run_in_threadpool(check)  # turno di un'altra famiglia o prova chiusa: nessun byte letto
+        content_type = request.headers.get("content-type", "")
+        if base_media_type(content_type) is None:
+            raise ApiError(415, ErrorCode.UNSUPPORTED_TYPE, "Formato audio non supportato")
+        declared = request.headers.get("content-length")
+        if declared and declared.isdigit() and int(declared) > MAX_AUDIO_BYTES:
+            raise ApiError(413, ErrorCode.TOO_LARGE, "Il segmento supera 12 MB")
+        data = bytearray()
+        async for chunk in request.stream():
+            data += chunk
+            if len(data) > MAX_AUDIO_BYTES:
+                raise ApiError(413, ErrorCode.TOO_LARGE, "Il segmento supera 12 MB")
+        if not data:
+            raise ApiError(422, ErrorCode.VALIDATION_FAILED, "Segmento vuoto")
+        audio = bytes(data)
+        del data
+
+        def accept() -> OralSessionView:
+            engine = jobs.engine()
+            reserved: list[bool] = []
+
+            def reserve() -> bool:
+                reserved.append(jobs.reserve())
+                return reserved[-1]
+
+            try:
+                with oral_tx(p) as (cur, ctx):
+                    sid, token = oral.start_segment(
+                        cur, settings, ctx, turn_id, segment_id, ord_=ord_, started_ms=started_ms,
+                        duration_ms=duration_ms, mime=base_media_type(content_type),
+                        sha256=hashlib.sha256(audio).hexdigest(), engine=engine, reserve=reserve)
+            except BaseException:
+                if True in reserved:
+                    jobs.release()
+                raise
+            if token is not None:  # dopo il commit: il thread trova la riga
+                jobs.submit(oral_stt.Job(p.user_id, ctx.household_id, segment_id, token, ord_, content_type, audio))
+            with oral_tx(p) as (cur, _):
+                return oral.view(cur, settings, sid)
+
+        return oral_json(await run_in_threadpool(accept), 202)
+
+    @app.post("/v1/oral/turns/{turn_id}/close", response_model=OralSessionView, tags=["ripeti"], responses=ERRORS)
+    def close_oral_turn(p: Auth, turn_id: UUID, body: OralTurnClose) -> JSONResponse:
+        with oral_tx(p) as (cur, _):
+            return oral_json(oral.close_turn(cur, settings, turn_id, body.segments))
+
+    @app.put("/v1/oral/turns/{turn_id}/text", response_model=OralSessionView, tags=["ripeti"], responses=ERRORS)
+    def put_oral_text(p: Auth, turn_id: UUID, body: OralTextPut) -> JSONResponse:
+        with oral_tx(p) as (cur, ctx):
+            return oral_json(oral.put_text(cur, settings, ctx.household_id, turn_id, body))
+
+    @app.post("/v1/oral/turns/{turn_id}/confirm", response_model=OralSessionView, tags=["ripeti"], responses=ERRORS)
+    def confirm_oral_turn(p: Auth, turn_id: UUID, body: OralConfirm) -> JSONResponse:
+        with oral_tx(p) as (cur, _):
+            return oral_json(oral.confirm(cur, settings, turn_id, body.revision))
+
+    @app.post("/v1/oral/sessions/{session_id}/active", response_model=OralSessionView, tags=["ripeti"],
+              responses=ERRORS)
+    def oral_active(p: Auth, session_id: UUID, body: OralActive) -> JSONResponse:
+        with oral_tx(p) as (cur, _):
+            return oral_json(oral.active(cur, settings, session_id, body.seconds))
+
+    @app.post("/v1/oral/sessions/{session_id}/finish", response_model=OralSessionView, tags=["ripeti"],
+              responses=ERRORS)
+    def finish_oral(p: Auth, session_id: UUID, body: OralFinish) -> JSONResponse:
+        with oral_tx(p) as (cur, _):
+            return oral_json(oral.finish(cur, settings, session_id, body.keep_text))
+
+    @app.post("/v1/oral/sessions/{session_id}/discard", status_code=204, tags=["ripeti"], responses=ERRORS,
+              response_class=Response)
+    def discard_oral(p: Auth, session_id: UUID) -> Response:
+        with oral_tx(p) as (cur, _):
+            oral.remove(cur, session_id, completed_too=False)
+        return Response(status_code=204)
+
+    @app.delete("/v1/oral/sessions/{session_id}", status_code=204, tags=["ripeti"], responses=ERRORS,
+                response_class=Response)
+    def delete_oral(p: Auth, session_id: UUID) -> Response:
+        with oral_tx(p) as (cur, _):
+            oral.remove(cur, session_id, completed_too=True)
+        return Response(status_code=204)
+
     # --- attività inserite a mano (CR-002 I3.2) ------------------------------------
 
     @app.get("/v1/features", response_model=Features, tags=["agenda"])
     def features() -> JSONResponse:
-        return _json(Features(demo=settings.demo, capture=capture.capture_mode(settings, ai)))
+        on = False
+        if settings.oral:
+            try:
+                with db.tx() as cur:
+                    on = oral.ready(cur)
+            except ApiError:  # database fermo: il resto delle informazioni si mostra comunque
+                on = False
+        return _json(Features(demo=settings.demo, capture=capture.capture_mode(settings, ai), oral=on))
 
     @app.post("/v1/commitments", response_model=Commitment, status_code=201, tags=["agenda"], responses=ERRORS)
     def create_activity(p: Auth, body: ActivityCreate, key: IdemKey = None) -> JSONResponse:
@@ -1076,6 +1248,9 @@ def create_internal_app(settings: Settings | None = None, db: Database | None = 
     @app.post("/internal/v1/sweep", dependencies=[Service])
     def sweep() -> JSONResponse:
         """Sweeper (§3.5), chiamato dal worker: prenotazioni scadute, oggetti rimasti, job su fonti eliminate."""
-        return JSONResponse(sources.sweep(db, settings, blob_store(settings), recompute=study.recompute))
+        out = sources.sweep(db, settings, blob_store(settings), recompute=study.recompute)
+        if expired := oral.sweep(db):
+            out["oralExpired"] = expired
+        return JSONResponse(out)
 
     return app
