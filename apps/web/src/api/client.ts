@@ -13,6 +13,8 @@ export class ApiError extends Error {
 export interface RequestOptions {
   method?: string;
   body?: unknown;
+  /** Byte da inviare così come sono (audio di «Ripeti con Passo»), con il loro tipo. */
+  raw?: Blob;
   idempotencyKey?: string;
   ifMatch?: number;
   signal?: AbortSignal;
@@ -24,12 +26,13 @@ export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T
   const token = await accessToken();
   if (token) headers.Authorization = `Bearer ${token}`;
   if (opts.body !== undefined) headers["Content-Type"] = "application/json";
+  else if (opts.raw) headers["Content-Type"] = opts.raw.type;
   if (opts.idempotencyKey) headers["Idempotency-Key"] = opts.idempotencyKey;
   if (opts.ifMatch !== undefined) headers["If-Match"] = `"${opts.ifMatch}"`;
   const res = await fetch(path, {
     method: opts.method ?? "GET",
     headers,
-    body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
+    body: opts.body === undefined ? opts.raw : JSON.stringify(opts.body),
     signal: opts.signal,
     keepalive: opts.keepalive,
   });

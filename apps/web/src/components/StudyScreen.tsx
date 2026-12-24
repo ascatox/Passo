@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError } from "../api/client";
 import type {
-  Exercise, ExerciseSummary, HelpKind, HelpResponse, MissingItem, NoteKind, PageLink, SessionEventIn, SessionView,
+  Exercise, ExerciseSummary, Features, HelpKind, HelpResponse, MissingItem, NoteKind, PageLink, SessionEventIn, SessionView,
   SourceView, SummaryAudience, SummaryItem, SummaryView, TrainingView,
 } from "../api/types";
 import { newKey } from "../lib/ids";
@@ -15,6 +15,7 @@ import { Announcer } from "./Announcer";
 import { AttemptCard } from "./AttemptCard";
 import { FormularyPanel } from "./FormularyPanel";
 import { LearningPanel } from "./LearningPanel";
+import { OralPanel } from "./oral/OralPanel";
 import { leadsToNext } from "./NextStep";
 import { PinGate } from "./PinGate";
 import { PhaseBody, TrainingEnd, TrainingTimer } from "./TrainingSession";
@@ -85,6 +86,8 @@ export function StudyScreen({ userId, profileId, hasPin = false, start, onStartU
   const [guided, setGuided] = useState(false); // I4: elenco degli esercizi guidati al posto del libro
   const [learning, setLearning] = useState(false); // CR-003 I7: «Cosa sto imparando» al posto del lavoro
   const autoStarted = useRef(false);
+  const [oralOn, setOralOn] = useState(false); // CR-004: solo se il server dice che la funzione c'è
+  const [oral, setOral] = useState(false); // «Ripeti con Passo» al posto del lavoro
 
   const steps = useMemo(() => exercise?.steps.map((s) => s.id) ?? [], [exercise]);
   const local: LocalSession | null = useMemo(() => session && exercise ? fold(steps, session, pending) : null,
@@ -326,6 +329,34 @@ export function StudyScreen({ userId, profileId, hasPin = false, start, onStartU
     focusNext.current = "page-title";
   }
 
+  useEffect(() => {
+    if (offline) return;
+    api<Features>("/v1/features").then((f) => setOralOn(!!f.oral)).catch(() => setOralOn(false));
+  }, [offline]);
+
+  function openOral() {
+    // Chi ripete ad alta voce non sta facendo l'esercizio: la sessione aperta va in pausa, e resta lì.
+    if (local?.state === "ACTIVE") void act({ type: "PAUSE", reason: "USER" }, "Esercizio in pausa.");
+    setOral(true);
+  }
+
+  function closeOral() {
+    setOral(false);
+    requestAnimationFrame(() => document.getElementById("oral-entry")?.focus());
+  }
+
+  // Senza una sessione aperta sta in alto, dove si trova; con una sessione aperta in fondo, per non coprirla.
+  const entry = oralOn && checked && !learning && (
+    <section className="card oral-entry" aria-labelledby="oral-entry-title">
+      <div>
+        <h2 id="oral-entry-title">Ripeti con Passo</h2>
+        <p className="hint">Racconta un argomento ad alta voce, poi rileggi il testo.
+          {local?.state === "ACTIVE" && " L'esercizio aperto va in pausa."}</p>
+      </div>
+      <button type="button" className="secondary" id="oral-entry" onClick={openOral}>Apri «Ripeti con Passo»</button>
+    </section>
+  );
+
   const pendingCount = pending.length;
 
   return (
@@ -340,12 +371,17 @@ export function StudyScreen({ userId, profileId, hasPin = false, start, onStartU
       )}
       {message && <p className="notice" role="alert">{message}</p>}
 
+      {oral && <OralPanel profileId={profileId} onClose={closeOral} />}
+
+      {/* Nascosto e non smontato mentre si ripete: il lavoro aperto resta com'è. */}
+      <div hidden={oral}>
       <LearningPanel profileId={profileId} open={learning} ready={checked && !busy}
         current={local && local.state !== "COMPLETED" && exercise ? { exerciseId: exercise.id, title: exercise.title } : null}
         onOpen={setLearning} onAnnounce={setAnnounce} onStart={(ex) => void begin(ex, true)} />
 
       {/* Nascosto e non smontato: una nota o una domanda a metà non si perde guardando le competenze. */}
       <div hidden={learning}>
+      {!session && !start && entry}
       {start && !session && !message && <p className="hint" role="status">Apro il lavoro del blocco «{start.label}»…</p>}
       {((!session && !start) || guided || (!session && !!message)) && (
         <section aria-labelledby="choose-title">
@@ -451,6 +487,9 @@ export function StudyScreen({ userId, profileId, hasPin = false, start, onStartU
           )}
         </>
       )}
+      </div>
+
+      {!!session && entry}
       </div>
     </main>
   );

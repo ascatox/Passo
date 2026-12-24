@@ -212,6 +212,8 @@ export interface Features {
   demo: boolean;
   /** Interpretazione del testo: fornitore reale, replay della demo o spenta (solo inserimento manuale). */
   capture: "LIVE" | "REPLAY" | "OFF";
+  /** CR-004: «Ripeti con Passo». Assente o false: l'ingresso non compare. */
+  oral?: boolean;
 }
 
 export interface Preparation {
@@ -833,4 +835,65 @@ export interface CaptureView {
   outcome: CaptureOutcome | null;
   appliedAt: string | null;
   updatedAt: string;
+}
+
+// --- CR-004 O1 · «Ripeti con Passo» (/v1/oral*) --------------------------------------------------
+
+export interface OralConfig {
+  stt: "LOCAL" | "REPLAY" | "OFF";
+  destination: string | null;
+  realVoiceBlocked: boolean;
+  modes: "LISTEN"[];
+  maxSegmentSeconds: number;
+  maxSegmentBytes: number;
+  retentionHours: number;
+  keepDays: number;
+}
+
+export interface OralSpan { from: number; to: number }
+export interface OralPiece { startMs: number; endMs: number; from: number; to: number }
+export type OralSegmentState = "PENDING" | "RUNNING" | "DONE" | "FAILED" | "MANUAL";
+
+export interface OralSegmentView {
+  id: string;
+  ord: number;
+  startedMs: number;
+  durationMs: number;
+  state: OralSegmentState;
+  errorCode: string | null;
+  text: string | null;
+  uncertain: OralSpan[];
+  unresolved: boolean;
+  edited: boolean;
+  pieces: OralPiece[];
+}
+
+export interface OralTurnView {
+  id: string;
+  ord: number;
+  role: "STUDENT" | "TUTOR";
+  state: "OPEN" | "CLOSED" | "CONFIRMED";
+  revision: number;
+  confirmedRevision: number | null;
+  correctsTurnId: string | null;
+  segments: OralSegmentView[];
+}
+
+export interface OralSessionView {
+  id: string;
+  profileId: string;
+  subject: string;
+  topic: string | null;
+  mode: "LISTEN";
+  state: "OPEN" | "COMPLETED";
+  planId: string | null;
+  blockSeq: number | null;
+  blockLabel: string | null;
+  activeSeconds: number;
+  revision: number;
+  createdAt: string;
+  expiresAt: string;
+  keepUntil: string | null;
+  textKept: boolean;
+  turns: OralTurnView[];
 }

@@ -12,6 +12,7 @@ import { ProfileScreen } from "./components/ProfileScreen";
 import { SourcesScreen } from "./components/SourcesScreen";
 import { prefetchContent, type StartContext, StudyScreen } from "./components/StudyScreen";
 import { TodayScreen } from "./components/TodayScreen";
+import { mayLeave, screenCovered } from "./lib/oral/guard";
 import { isWaking, waitUntilReady } from "./lib/wake";
 
 const VIEW_KEY = "passo.view";
@@ -36,7 +37,9 @@ export function App() {
 
   useEffect(() => {
     const onHash = () => {
-      if (/^#(importa|import|aggiungi)$/.test(window.location.hash)) setAdding(true);
+      if (!/^#(importa|import|aggiungi)$/.test(window.location.hash)) return;
+      screenCovered();
+      setAdding(true);
     };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
@@ -101,6 +104,12 @@ export function App() {
   }, [session?.userId]);
 
   function go(v: View) {
+    // CR-004: con una prova orale a metà prima si chiede (e il microfono si ferma).
+    if (v !== view && !mayLeave(() => move(v))) return;
+    move(v);
+  }
+
+  function move(v: View) {
     setView(v);
     sessionStorage.setItem(VIEW_KEY, v);
     // Il titolo della nuova schermata prende il focus solo se nel frattempo non si è spostato altrove
@@ -113,6 +122,7 @@ export function App() {
   }
 
   function openAdd(from?: HTMLElement | null) {
+    screenCovered(); // un pannello sopra Studio: niente registrazione nascosta
     opener.current = from ?? (document.activeElement as HTMLElement | null);
     setAdding(true);
   }
