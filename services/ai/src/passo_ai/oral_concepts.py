@@ -242,6 +242,12 @@ def _from_rules(pages: list[PageInput], limit: int) -> list[Concept]:
     return [c for _, _, c in sorted(chosen, key=lambda x: (x[0], x[1]))]
 
 
+def curated_covers(request: ConceptsRequest, *, curated: Path | None = None) -> bool:
+    """Tutte le pagine ricevute sono del materiale con la griglia curata."""
+    loaded = load_curated(curated or _synthetic_dir() / "oral" / "augusto.concepts.json")
+    return loaded is not None and all(p.source_sha == loaded[0] for p in request.pages)
+
+
 def extract_concepts(request: ConceptsRequest, *, curated: Path | None = None) -> ConceptsOutput:
     path = curated or _synthetic_dir() / "oral" / "augusto.concepts.json"
     pages = sorted(request.pages, key=lambda p: (p.source_id, p.page_index))

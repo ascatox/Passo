@@ -61,8 +61,16 @@ from passo_contracts.hint import (
     HintRequest,
     validate_hint,
 )
+from passo_contracts.oral import (
+    CompareEnvelope,
+    CompareRequest,
+    ConceptsEnvelope,
+    ConceptsRequest,
+    OralMeta,
+    OralMode,
+)
 
-from . import prompts
+from . import oral_live, prompts
 from .budget import BudgetExceeded, LedgerUnavailable, Price, SpendCap, estimate_input_tokens
 from .replay import AdapterError
 
@@ -178,7 +186,8 @@ class AnthropicAdapter:
     mode = ExtractMode.LIVE
 
     def __init__(self, client: anthropic.AsyncAnthropic, config: ModelConfig, cap: SpendCap,
-                 allowed_sha256: set[str], *, capture_enabled: bool = False) -> None:
+                 allowed_sha256: set[str], *, capture_enabled: bool = False,
+                 oral_sha256: set[str] | None = None) -> None:
         if not allowed_sha256:
             raise ValueError("catalogo vuoto: nessun file ammesso")
         self.client = client
@@ -190,6 +199,10 @@ class AnthropicAdapter:
         self.hint_calls = 0
         self.formulary_calls = 0
         self.capture_calls = 0
+        self.oral_calls = 0
+        # CR-004: pagine e testo detto vanno al fornitore solo con PASSO_AI_ORAL_LIVE=1, e solo per i materiali
+        # sintetici di cui si conosce lo sha (oral_sha256). None = spento.
+        self.oral_sources = None if oral_sha256 is None else frozenset(oral_sha256)
         # CR-001: il testo libero dello studente va al fornitore solo se autorizzato a parte (PASSO_AI_CAPTURE_LIVE=1)
         self.capture_enabled = capture_enabled
         # CR-002: stessa richiesta (stesso testo, contesto e istante) entro 10 minuti = stessa risposta, senza una
@@ -199,10 +212,16 @@ class AnthropicAdapter:
         self._extract_schema = _extraction_schema()
         self._hint_schema = _schema(HintOutput)
         self._formulary_schema = _schema(FormularyOutput)
+        self._oral_concepts_schema = _schema(oral_live.ModelConcepts)
+        self._oral_compare_schema = _schema(oral_live.ModelCompare)
 
     @property
     def capture_mode(self) -> str:
         return "LIVE" if self.capture_enabled and "capture" in self.config.operations else "OFF"
+
+    @property
+    def oral_enabled(self) -> bool:
+        return self.oral_sources is not None and {"oral_concepts", "oral_compare"} <= set(self.config.operations)
 
     # --- costo -----------------------------------------------------------------------------------------
     def _worst_case_eur(self, op: Operation, input_tokens: int) -> float:
@@ -426,3 +445,48 @@ class AnthropicAdapter:
             self._capture_cache[key] = (time.monotonic(), envelope)
             while len(self._capture_cache) > CAPTURE_CACHE_MAX:
                 self._capture_cache.popitem(last=False)
+
+    # --- Ripeti con Passo (CR-004) ------------------------------------------------------------------------
+    async def _oral_call(self, name: str, system: str, body: str, schema: dict, shas: set[str]):
+        with self._lock:
+            self.oral_calls += 1
+        if not self.oral_enabled:
+            raise AdapterError(ErrorCode.AI_UNAVAILABLE)
+        if not shas <= self.oral_sources:
+            raise AdapterError(ErrorCode.CASE_INTEGRITY_FAILED)  # prima di qualsiasi chiamata
+        op = self.config.operations[name]
+        est = estimate_input_tokens(text_chars=len(system) + len(body))
+        try:
+            return await self._call(op, system, [{"type": "text", "text": body}], schema, est)
+        except AdapterError as exc:
+            if exc.code is ErrorCode.TIMEOUT:  # fornitore irraggiungibile o lento: si dice, non si ripiega
+                raise AdapterError(ErrorCode.AI_UNAVAILABLE) from None
+            raise
+
+    def _oral_meta(self, usage: Usage, latency_ms: int, model: str, prompt: str) -> OralMeta:
+        return OralMeta(mode=OralMode.LIVE, engine_version=oral_live.ENGINE_VERSION, latency_ms=latency_ms,
+                        usage=usage, model=model, prompt_version=prompt)
+
+    async def oral_concepts(self, req: ConceptsRequest) -> ConceptsEnvelope:
+        payload, usage, latency_ms, model = await self._oral_call(
+            "oral_concepts", prompts.ORAL_CONCEPTS_SYSTEM, oral_live.concepts_body(req), self._oral_concepts_schema,
+            {p.source_sha for p in req.pages})
+        try:
+            output = oral_live.concepts_from_model(payload, req)
+        except ValueError as exc:
+            log.warning("concetti dal modello non validi: %s", type(exc).__name__)
+            raise AdapterError(ErrorCode.INVALID_RESPONSE) from None
+        return ConceptsEnvelope(output=output,
+                                meta=self._oral_meta(usage, latency_ms, model, prompts.ORAL_CONCEPTS_VERSION))
+
+    async def oral_compare(self, req: CompareRequest) -> CompareEnvelope:
+        payload, usage, latency_ms, model = await self._oral_call(
+            "oral_compare", prompts.ORAL_COMPARE_SYSTEM, oral_live.compare_body(req), self._oral_compare_schema,
+            {r.source_sha for c in req.concepts for r in c.refs})
+        try:
+            output = oral_live.compare_from_model(payload, req)
+        except ValueError as exc:
+            log.warning("confronto del modello non valido: %s", type(exc).__name__)
+            raise AdapterError(ErrorCode.INVALID_RESPONSE) from None
+        return CompareEnvelope(output=output,
+                               meta=self._oral_meta(usage, latency_ms, model, prompts.ORAL_COMPARE_VERSION))

@@ -88,9 +88,9 @@ class OpenRouterAdapter(AnthropicAdapter):
     """Eredita prenotazione, controllo del catalogo, prompt e validazione; sostituisce solo la chiamata."""
 
     def __init__(self, client: httpx.AsyncClient, config: ModelConfig, cap: SpendCap, allowed_sha256: set[str], *,
-                 capture_enabled: bool = False) -> None:
+                 capture_enabled: bool = False, oral_sha256: set[str] | None = None) -> None:
         super().__init__(client, config, cap, allowed_sha256,  # type: ignore[arg-type]
-                         capture_enabled=capture_enabled)
+                         capture_enabled=capture_enabled, oral_sha256=oral_sha256)
 
     def _worst_case_eur(self, op: Operation, input_tokens: int, pdf_pages: int = 0) -> float:
         base = super()._worst_case_eur(op, input_tokens)
