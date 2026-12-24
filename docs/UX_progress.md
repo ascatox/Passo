@@ -20,6 +20,7 @@ iterazione aggiunge qui prove, limiti e la prossima.
 | Prova con uno studente (CR-003) | da fare, prima di I11 | — |
 | I11–I15 · Tutor adattivo (CR-003) | da fare, solo se la prova lo giustifica | — |
 | O1 · Ripeti con Passo: ascolto e trascrizione (CR-004) | consegnata (24/12), prova su iPad aperta | sezione O1 qui sotto e [Rapporto_CR-004_O1.md](Rapporto_CR-004_O1.md) |
+| O2 · Materiale e punti attesi (CR-004) | consegnata (24/12), prova su iPad aperta | sezione O2 qui sotto e [Rapporto_CR-004_O2.md](Rapporto_CR-004_O2.md) |
 
 ## CR-001 · prima consegna (21/12/2026)
 
@@ -528,3 +529,39 @@ blocco schermo, chiamate, lettore di schermo: **non provati**. La voce provata �
 `passo-stt` per gli e2e in CI non è stata costruita qui: la prima prova è la CI.
 
 Prossimo passo: prova su iPad vero, poi **O2** (materiale e concetti attesi).
+
+## O2 · Materiale e punti attesi (CR-004, 24/12/2026)
+
+Dettagli, scelte e limiti nel [rapporto](Rapporto_CR-004_O2.md).
+
+**Cosa cambia.**
+- Da Oggi, sul blocco di studio o verifica, c'è «Ripeti» come azione secondaria. Porta in Studio con materia,
+  argomento, blocco e materiale proposto. Il piano non cambia.
+- Da Studio si sceglie che cosa confrontare: pagine di un materiale della materia, appunti incollati o solo riascolto.
+- Da 3 a 7 punti attesi, ciascuno con la frase e la pagina della fonte: si escludono, si correggono, se ne aggiungono
+  da una frase della pagina e si confermano. Mentre si parla restano chiusi.
+- Il confronto non c'è ancora: arriva con la O3.
+
+**File.** `services/core/src/passo_core/oral_grid.py`, `oral_material.py`, `oral.py`, `sources.py`;
+`services/ai/src/passo_ai/oral_*.py`; `packages/contracts` (`oral.py`, modelli `/v1/oral*`);
+`apps/web/src/components/oral/`, `TodayScreen.tsx`, `StudyScreen.tsx`, `App.tsx`; materiale sintetico
+`synthetic/materials/repubblica-augusto.*` e `synthetic/oral/augusto.concepts.json`.
+
+**Migrazione.** `0020_oral_concepts`, da eseguire insieme alle altre della CR-004. Senza, resta la O1 com'è.
+
+**Prove** (Chromium, stack locale, dati sintetici, motore a regole, nessun servizio a pagamento).
+
+| Prova | Come | Esito | Evidenza |
+|---|---|---|---|
+| OR04 due pagine su quattro | ogni punto cita pagina 1 o 2; al motore vanno solo quelle; niente dalle altre due | superato | `test_oral_materials.py`, `cr004-o2-materiale.spec.ts` |
+| OR05 senza fonte leggibile | riascolto, frase della CR, nessun giudizio; foto senza testo e appunti incollati | superato | stessi file |
+| OR06 punto escluso e fonte cambiata | nuova conferma del perimetro; versione diversa o fonte eliminata: passi non più disponibili | superato per il perimetro (l'analisi da invalidare nasce in O3) | stessi file |
+| Robustezza | revisione superata, doppio invio, fonte eliminata o prova scartata durante la proposta, risposta con frase inventata, isolamento, log | superato | `test_oral_materials.py`, `test_ti.py` |
+| Unità e integrazione | pytest completo: 750 superati, 7 falliti per tabelle, campo e materiale nuovi, 1 saltato; aggiornate quelle prove, i nove file toccati 111 superati. vitest 95 | verdi dopo la correzione (suite completa non ripetuta) | locale |
+| Regressione | Playwright Chromium: O2 9/9; le altre specifiche 103 superati e 3 saltati (motore vero, due offline) | verdi | locale |
+
+**Limiti.** Safari su iPad e app dalla schermata Home non provati. WebKit non eseguito in locale. Il motore a regole è
+pensato per testi di storia: su testi di altre materie può non trovare punti. L'adattatore `LIVE` è spento e non
+provato con un fornitore.
+
+**Prossimo passo.** O3, confronto semantico (OR07–OR09) sopra la griglia confermata.
