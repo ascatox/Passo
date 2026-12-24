@@ -10,6 +10,7 @@ dependencies = [
   "passo-worker",
   "passo-db",
   "passo-eval",
+  "passo-stt",
 ]
 
 [dependency-groups]
@@ -24,7 +25,7 @@ dev = [
 package = false
 
 [tool.uv.workspace]
-members = ["packages/contracts", "services/core", "services/ai", "services/worker", "db", "eval"]
+members = ["packages/contracts", "services/core", "services/ai", "services/worker", "services/stt", "db", "eval"]
 
 [tool.uv.sources]
 passo-contracts = { workspace = true }
@@ -33,9 +34,10 @@ passo-ai = { workspace = true }
 passo-worker = { workspace = true }
 passo-db = { workspace = true }
 passo-eval = { workspace = true }
+passo-stt = { workspace = true }
 
 [tool.pytest.ini_options]
-testpaths = ["packages/contracts/tests", "services/ai/tests", "services/core/tests", "services/worker/tests", "eval/tests", "tests/integration"]
+testpaths = ["packages/contracts/tests", "services/ai/tests", "services/core/tests", "services/worker/tests", "services/stt/tests", "eval/tests", "tests/integration"]
 markers = ["db: richiede PostgreSQL con le migrazioni (PASSO_TEST_DATABASE_URL)"]
 addopts = "-q"
 filterwarnings = ["ignore::DeprecationWarning:fastapi.testclient", "ignore:Using `httpx`"]
@@ -56,4 +58,4 @@ ignore = ["S101", "S311", "B008"]
 "eval/src/passo_eval/report.py" = ["E501"]  # righe di tabelle Markdown
 
 [tool.ruff.lint.isort]
-known-first-party = ["passo_contracts", "passo_core", "passo_ai", "passo_worker", "passo_db", "passo_eval"]
+known-first-party = ["passo_contracts", "passo_core", "passo_ai", "passo_worker", "passo_db", "passo_eval", "passo_stt"]

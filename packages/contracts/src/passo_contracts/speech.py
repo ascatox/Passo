@@ -19,7 +19,7 @@ from .errors import StrictModel
 
 SPEECH_SCHEMA_VERSION = "speech-1"
 TRANSCRIBE_PATH = "/internal/v1/transcribe"
-SERVICE_TOKEN_HEADER = "X-Passo-Service-Token"
+SERVICE_TOKEN_HEADER = "X-Passo-Service-Token"  # noqa: S105 nome dell'intestazione, non un segreto
 SEGMENT_ORD_HEADER = "X-Passo-Segment-Ord"
 MAX_AUDIO_BYTES = 12 * 1024 * 1024
 MAX_SEGMENT_SECONDS = 600
