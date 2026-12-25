@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError } from "../../api/client";
-import type { Commitment, OralConfig, OralHint, OralSessionView } from "../../api/types";
+import type {
+  Commitment, OralConfig, OralHint, OralMemoryView, OralSessionView, OralShare,
+} from "../../api/types";
 import { newKey } from "../../lib/ids";
 import { oralApi } from "../../lib/oral/api";
 import { setLeaveGuard } from "../../lib/oral/guard";
@@ -13,12 +15,15 @@ import {
   browserDeps, type Interruption, Recorder, type RecorderState, type StartProblem,
 } from "../../lib/oral/recorder";
 import { browserVoiceDeps, readAloud, Voice } from "../../lib/oral/voice";
+import { isUnlocked } from "../../lib/pinLock";
 import { Announcer } from "../Announcer";
+import { PinGate } from "../PinGate";
 import { type HintActions, HintBox, ModeChooser, OralQuestion } from "./OralAsk";
 import { DonePoints, ReadyMaterial } from "./OralCompare";
 import { OralDone } from "./OralDone";
 import { OralGrid } from "./OralGrid";
 import { type MapKind, OralMap } from "./OralMap";
+import { MemoryHome, MemoryNotes, QuickDone } from "./OralMemory";
 import { OralMaterialStep, suggestion } from "./OralMaterial";
 import { OralClose } from "./OralClose";
 import { OralFeedback } from "./OralFeedback";
@@ -29,7 +34,7 @@ import { OralReview } from "./OralReview";
 import { type Draft, OralManual, OralReady, OralStart } from "./OralSetup";
 import { SpeakControls, useVoice, VoiceContext } from "./OralVoice";
 
-type Step = "home" | "ready" | "record" | "manual" | "turn" | "done" | "material" | "grid" | "results" | "feedback" | "question" | "close" | "past" | "map";
+type Step = "home" | "ready" | "record" | "manual" | "turn" | "done" | "material" | "grid" | "results" | "feedback" | "question" | "close" | "past" | "map" | "locked" | "quickdone";
 
 /** Ingresso da Oggi: il blocco del piano, con materia e argomento già scelti. */
 export interface OralEntry extends BlockRef { subject: string; topic: string | null; label: string }
@@ -41,8 +46,10 @@ const codeOf = (err: unknown): string => (err instanceof ApiError ? String(err.p
  * «Ripeti con Passo»: ascolto libero, aiuto su richiesta e interrogazione (CR-004 O1-O5). L'audio resta nello stato di questo componente e parte solo con
  * «Ho finito»; testo e correzioni non vanno mai nella memoria permanente del dispositivo.
  */
-export function OralPanel({ profileId, start: entry = null, onClose }: {
+export function OralPanel({ profileId, hasPin = false, start: entry = null, onClose }: {
   profileId: string;
+  /** CR-004 O8: con il PIN, le prove salvate e le risposte si aprono solo dopo averlo scritto. */
+  hasPin?: boolean;
   start?: OralEntry | null;
   onClose: () => void;
 }) {
@@ -52,6 +59,8 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
   const [past, setPast] = useState<OralSessionView | null>(null);
   const [mapFrom, setMapFrom] = useState<{ kind: MapKind; back: Step }>({ kind: "review", back: "feedback" });
   const [mapAllowed, setMapAllowed] = useState(false); // CR-004 O7: preferenza del profilo
+  const [memory, setMemory] = useState<OralMemoryView | null>(null); // CR-004 O8
+  const [shares, setShares] = useState<OralShare[]>([]);
   const [subjects, setSubjects] = useState<string[]>([]);
   const [step, setStep] = useState<Step>("home");
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -130,6 +139,13 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
     setStep("home");
   }, [releaseAudio, keepDraft]);
 
+  const loadMemory = useCallback(() => Promise.all([oralApi.memory(profileId), oralApi.shares(profileId)])
+    .then(([m, s]) => {
+      if (!alive.current) return;
+      setMemory(m);
+      setShares(s);
+    }).catch(() => undefined), [profileId]);
+
   const loadHome = useCallback(async () => {
     try {
       const [c, o] = await Promise.all([oralApi.config(), oralApi.open(profileId)]);
@@ -140,6 +156,7 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
         void oralApi.settings(profileId).then((s) => alive.current && setMapAllowed(s.mapAllowed))
           .catch(() => undefined);
       }
+      if (c.memory) void loadMemory();
       if (c.review) {
         const all = await oralApi.all(profileId);
         if (!alive.current) return;
@@ -151,7 +168,7 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
     }
     const all = await api<Commitment[]>("/v1/commitments").catch(() => []);
     if (alive.current) setSubjects([...new Set(all.map((c) => c.subject).filter(Boolean))].sort().slice(0, 8));
-  }, [profileId]);
+  }, [profileId, loadMemory]);
 
   useEffect(() => {
     alive.current = true;
@@ -490,7 +507,7 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
         setMessage("Non ho potuto eliminare la risposta sul server: riprova."));
       keepDraft({ ...d, conceptId: null, question: null, questionTurnId: null });
       await refresh().catch(() => undefined);
-      setStep("feedback");
+      setStep(d.mode === "QUICK" ? "quickdone" : "feedback");
       setAnnounce("Risposta scartata.");
       return;
     }
@@ -579,11 +596,13 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
       keepView(v);
       if (showQuestion(v)) return;
       keepDraft({ ...draftRef.current!, conceptId: null, question: null, questionTurnId: null });
+      if (v.mode === "QUICK") return setStep("quickdone");
       setMessage(v.quiz?.moveOn ?? "Per ora non ho altre domande.");
       setStep(v.review ? "feedback" : "done");
     } catch (err) {
       await refresh().catch(() => undefined);
-      setStep(!viewRef.current?.turns.length ? "ready" : viewRef.current.review ? "feedback" : "done");
+      setStep(viewRef.current?.mode === "QUICK" ? "quickdone"
+        : !viewRef.current?.turns.length ? "ready" : viewRef.current.review ? "feedback" : "done");
       fail(err, err instanceof ApiError && err.problem.title !== codeOf(err) ? err.problem.title
         : "Non riesco a preparare la domanda. Riprova.");
     } finally {
@@ -606,7 +625,7 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
       keepView(await oralApi.skip(d.questionTurnId));
       keepDraft({ ...draftRef.current!, conceptId: null, question: null, questionTurnId: null });
       setAnnounce("Domanda saltata. Non è un errore.");
-      if (d.mode === "ASK") await askNext();
+      if (d.mode === "ASK" || d.mode === "QUICK") await askNext();
       else setStep("feedback");
     } catch (err) {
       fail(err, "Non sono riuscito a saltarla. Riprova.");
@@ -745,7 +764,7 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
       keepView(next);
       if (draftRef.current) keepDraft({ ...draftRef.current, conceptId: null, question: null, questionTurnId: null });
       const settled = !next.comparison?.conflicts.some((c) => !c.chosen);
-      if (settled && draftRef.current?.mode === "ASK" && next.quiz) {
+      if (settled && (draftRef.current?.mode === "ASK" || draftRef.current?.mode === "QUICK") && next.quiz) {
         await askNext();
         return;
       }
@@ -795,6 +814,30 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
     }
   }
 
+  /** CR-004 O8: «Ripasso veloce». Una prova nuova sui punti da rivedere, poi subito la prima domanda. */
+  async function startQuick() {
+    const sessionId = newKey();
+    retry.current = {};
+    keepDraft({ sessionId, turnId: newKey(), subject: memory?.quickSubject ?? "", topic: null, correctsTurnId: null,
+      block: null, selection: null, mode: "QUICK" });
+    setBusy(true);
+    setMessage(null);
+    reopenConfig();
+    try {
+      const created = oralApi.quick(sessionId, profileId);
+      creating.current = created;
+      keepView(await created);
+      await askNext();
+    } catch (err) {
+      reset();
+      fail(err, err instanceof ApiError && err.problem.title !== codeOf(err) ? err.problem.title
+        : "Non riesco a preparare il ripasso. Riprova.");
+      await loadHome();
+    } finally {
+      setBusy(false);
+    }
+  }
+
   /** Riprende una prova salvata sul server: solo testo, l'audio di prima non esiste più. */
   function resume(v: OralSessionView) {
     const t = lastStudentTurn(v);
@@ -805,7 +848,13 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
       conceptId: pending?.conceptId ?? null, question: pending?.question
         ?? v.turns.find((x) => x.id === pending?.questionTurnId)?.question ?? null });
     keepView(v);
-    if (!pending && v.mode === "ASK" && showQuestion(v)) return;
+    if (!pending && (v.mode === "ASK" || v.mode === "QUICK") && showQuestion(v)) return;
+    if (!pending && v.mode === "QUICK") {
+      // Rimasto a metà: si va avanti dalla domanda successiva.
+      if (v.grid?.state === "CONFIRMED") return void askNext();
+      return void oralApi.quick(v.id, profileId).then((ready) => { keepView(ready); return askNext(); })
+        .catch((err) => fail(err, "Non riesco a riprendere il ripasso. Riprova."));
+    }
     setStep(!t ? "ready" : pending ? "turn" : v.review ? "feedback" : "done");
   }
 
@@ -886,11 +935,19 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
         void loadHome();
       }}>Riprova</button>}
 
+      {config?.memory && step === "home" && (
+        <MemoryHome memory={memory} shares={shares} busy={busy} onQuick={() => void startQuick()}
+          onChange={() => void loadMemory()} />
+      )}
       {config && step === "home" && (
         <OralStart subjects={subjects} open={open} done={done} compare={config.compare} onPast={(v) => {
           setPast(v);
           setStep("past");
-        }} onChoose={choose} onResume={resume} onRemove={(v) => {
+        }} onChoose={choose} onResume={(v) => {
+          if (!hasPin || isUnlocked(profileId) || !v.turns.length) return resume(v);
+          setPast(v);
+          setStep("locked");
+        }} onRemove={(v) => {
           void oralApi.discard(v.id).catch(() => setMessage("Non sono riuscito a eliminarla. Riprova.")).then(loadHome);
         }} />
       )}
@@ -973,8 +1030,9 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
         <OralQuestion speakId={askedId} question={draft.question} busy={busy} onSpeak={start}
           why={view?.quiz?.question?.why} moveOn={view?.quiz?.moveOn} help={help}
           onWrite={() => { setProblem("CHOSEN"); setStep("manual"); }}
-          skipLabel={draft.conceptId && mode === "ASK" ? "Salta" : draft.conceptId ? "Non adesso" : "Indietro"}
-          onSkip={() => void skip()} onStop={view?.review ? () => setStep("feedback") : undefined} />
+          skipLabel={draft.conceptId && (mode === "ASK" || mode === "QUICK") ? "Salta" : draft.conceptId ? "Non adesso" : "Indietro"}
+          onSkip={() => void skip()}
+          onStop={mode === "QUICK" ? () => setStep("quickdone") : view?.review ? () => setStep("feedback") : undefined} />
       )}
       {config && step === "close" && view && (
         <OralClose view={view} keepDays={config.keepDays} busy={busy} onBack={() => setStep("feedback")}
@@ -982,9 +1040,29 @@ export function OralPanel({ profileId, start: entry = null, onClose }: {
           onNothing={() => void forget(view.id, true)} />
       )}
       {step === "past" && past && (
-        <OralPast view={past} busy={busy} onBack={() => { setPast(null); setStep("home"); }}
-          onRemove={() => void forget(past.id, false)} />
+        <PinGate profileId={profileId} hasPin={hasPin} what="Le prove salvate">
+          <OralPast view={past} busy={busy} onBack={() => { setPast(null); setStep("home"); void loadHome(); }}
+            memory={config?.memory ? { toReview: !!memory?.points.some((p) => p.sessionId === past.id) } : undefined}
+            onRemove={() => void forget(past.id, false)} />
+        </PinGate>
       )}
+      {step === "locked" && past && (
+        <div className="card">
+          <h3 id="oral-step-title" tabIndex={-1}>Prova a metà</h3>
+          <PinGate profileId={profileId} hasPin={hasPin} what="Le tue risposte">
+            <button type="button" className="primary" onClick={() => { setPast(null); resume(past); }}>
+              Continua la prova</button>
+          </PinGate>
+          <button type="button" className="link-button" onClick={() => { setPast(null); setStep("home"); }}>
+            Torna indietro</button>
+        </div>
+      )}
+      {step === "quickdone" && view && (
+        <QuickDone view={view} busy={busy} onSave={(concepts) => void end(false, true, concepts)}
+          onNothing={() => void forget(view.id, false)} />
+      )}
+      {step === "question" && <MemoryNotes notes={view?.memoryNotes} />}
+      {step === "feedback" && <MemoryNotes notes={view?.memoryNotes} />}
       {step === "map" && view && (
         <OralMap view={view} kind={mapFrom.kind} onBack={() => setStep(mapFrom.back)}
           onRepeat={mapFrom.kind === "review" && config?.review && view.state === "OPEN" ? (id, title) =>

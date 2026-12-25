@@ -99,6 +99,7 @@ class ErrorCode(StrEnum):
     STT_TIMEOUT = "STT_TIMEOUT"
     ORAL_QUESTION = "ORAL_QUESTION"  # 409: la domanda non si può fare o saltare adesso (CR-004 O5)
     ORAL_HINT = "ORAL_HINT"  # 409: qui non ci sono indizi, o la risposta è già confermata
+    ORAL_SHARE_GONE = "ORAL_SHARE_GONE"  # 410: condivisione revocata o scaduta (CR-004 O8)
     ORAL_COMPARE = "ORAL_COMPARE"  # 409: il confronto non si può fare così, o ciò che confrontava è cambiato
     ORAL_COMPARE_UNAVAILABLE = "ORAL_COMPARE_UNAVAILABLE"  # 503: il confronto non riesce adesso
     # Prove

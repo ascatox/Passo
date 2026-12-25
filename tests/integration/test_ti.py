@@ -112,7 +112,15 @@ def build_household(stack: Stack, actor: str) -> dict[str, str]:
     hint_id = hinted.json()["hints"][0]["id"]
     # CR-004 O7: la preferenza sulla mappa.
     assert stack.api.put(f"/v1/profiles/{pid}/oral-settings", headers=h, json={"mapAllowed": True}).status_code == 200
-    return {"story_id": story["id"], "concept_id": proposed.json()["grid"]["concepts"][0]["id"],
+    # CR-004 O8: una prova chiusa con memoria, e una condivisione.
+    done = stack.api.post(f"/v1/oral/sessions/{oral_id}/finish", headers=h,
+                          json={"keepText": True, "keepResults": [concept]})
+    assert done.status_code == 200 and done.json()["outcomes"], done.text
+    share_id = str(uuid.uuid4())
+    shared = stack.api.post("/v1/oral/shares", headers=h, json={
+        "id": share_id, "sessionId": oral_id, "audience": "FAMILY", "conceptIds": [concept]})
+    assert shared.status_code == 201, shared.text
+    return {"share_id": share_id, "story_id": story["id"], "concept_id": proposed.json()["grid"]["concepts"][0]["id"],
             "oral_id": oral_id, "turn_id": turn_id, "evidence_id": evidence_id, "question_turn": question_turn,
             "hint_id": hint_id, "segment_id": written["turns"][0]["segments"][0]["id"],
             "capture_id": cap["id"], "item_id": "p1", "question_id": "q1",
@@ -161,7 +169,10 @@ def snapshot(stack: Stack) -> list:
                   (SELECT json_agg(t ORDER BY t.id) FROM app.oral_evidence t),
                   (SELECT json_agg(t ORDER BY t.concept_id) FROM app.oral_outcome t),
                   (SELECT json_agg(t ORDER BY t.id) FROM app.oral_hint t),
-                  (SELECT json_agg(t ORDER BY t.profile_id) FROM app.oral_pref t)"""
+                  (SELECT json_agg(t ORDER BY t.profile_id) FROM app.oral_pref t),
+                  (SELECT json_agg(t ORDER BY t.concept_id) FROM app.oral_result t),
+                  (SELECT json_agg(t ORDER BY t.id) FROM app.oral_agenda t),
+                  (SELECT json_agg(t ORDER BY t.id) FROM app.oral_share t)"""
     return list(owner_query(stack.owner_dsn, q)[0])
 
 
@@ -245,6 +256,12 @@ CALLS: list[tuple[str, str, dict | None, dict[str, str]]] = [
     ("GET", "/v1/profiles/{profile_id}/oral-settings", None, {}),
     ("PUT", "/v1/profiles/{profile_id}/oral-settings", {"mapAllowed": False}, {}),
     ("POST", "/v1/oral/sessions/{oral_id}/tools", {"tool": "MAPPA"}, {}),
+    ("GET", "/v1/profiles/{profile_id}/oral-memory", None, {}),
+    ("GET", "/v1/profiles/{profile_id}/oral-shares", None, {}),
+    ("GET", "/v1/oral/sessions/{oral_id}/review-preview", None, {}),
+    ("GET", "/v1/oral/shares/{share_id}", None, {}),
+    ("PUT", "/v1/oral/shares/{share_id}/revoke", None, {}),
+    ("PUT", "/v1/oral/shares/{share_id}/expiry", {"days": 3}, {}),
     ("GET", "/v1/profiles/{profile_id}/sessions", None, {}),
     ("GET", "/v1/sessions/{session_id}", None, {}),
     ("POST", "/v1/sessions/{session_id}/events",

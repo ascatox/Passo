@@ -790,3 +790,8 @@ button.oral-map-node:hover { background: var(--action-soft); }
 @media (max-width: 640px) {
   .oral-used legend { width: 100%; margin-right: 0; }
 }
+
+/* CR-004 O8: ripasso in agenda e riepiloghi condivisi. */
+.oral-booking, .oral-share { margin-top: 0.75rem; }
+.oral-share .actions { align-items: flex-end; }
+.oral-share .field { margin-bottom: 0; }

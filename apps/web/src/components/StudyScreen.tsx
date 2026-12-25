@@ -395,7 +395,7 @@ export function StudyScreen({ userId, profileId, hasPin = false, start, repeat =
       )}
       {message && <p className="notice" role="alert">{message}</p>}
 
-      {oral && <OralPanel profileId={profileId} start={oralEntry} onClose={closeOral} />}
+      {oral && <OralPanel profileId={profileId} hasPin={hasPin} start={oralEntry} onClose={closeOral} />}
 
       {/* Nascosto e non smontato mentre si ripete: il lavoro aperto resta com'è. */}
       <div hidden={oral}>

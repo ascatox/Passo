@@ -674,3 +674,24 @@ rilanciate in Chromium (39 superate, 3 saltate). Screenshot in `passo/cr-004-o7/
 collegamenti.
 
 **Prossimo passo.** O8 (memoria, ripasso adattivo, ripasso in agenda, condivisione).
+
+## O8 · Memoria e ripasso adattivo (CR-004, 24/12/2026)
+
+Dettagli, scelte e limiti nel [rapporto](Rapporto_CR-004_O8.md); migrazioni nella [guida](Migrazioni_CR-004.md).
+
+**Cosa cambia.** «Da rivedere» e «Ripasso veloce», frase di progresso solo se documentata, «Metti un ripasso in agenda»
+con conferma, riepiloghi condivisi con scadenza e revoca.
+
+**File.** `services/core/src/passo_core/domain/oral_memory.py`, `oral_memory.py`, `oral_quick.py`, `oral_agenda.py`,
+`oral_share.py`, `oral.py`, `oral_ask.py`, `oral_compare.py`, `planning.py`, `app.py`; `packages/contracts`;
+`apps/web/src/components/oral/OralMemory.tsx`, `OralPanel.tsx`, `OralPast.tsx`, `styles.css`.
+
+**Migrazione.** `0025_oral_memory`. Senza, queste funzioni non compaiono.
+
+**Prove.** OR22, OR23, OR24 e demo giorno 1 + 2 superate in Chromium e WebKit (`cr004-o8-memoria.spec.ts`,
+`test_oral_memory.py`). O1–O7 rilanciate: Chromium 44 superate e 3 saltate, WebKit 34 superate e 13 saltate.
+Screenshot in `passo/cr-004-o8/`.
+
+**Limiti.** Nessuna prova su iPad, su Supabase o Render, con voce vera o con uno studente.
+
+**Prossimo passo.** Migrazioni sullo staging, demo lì e prova su iPad (vedi la guida delle migrazioni).

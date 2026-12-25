@@ -1,6 +1,9 @@
 /** Chiamate di «Ripeti con Passo». L'audio parte solo da putSegment, solo dopo «Ho finito». */
 import { api } from "../../api/client";
-import type { OralConfig, OralMaterials, OralMode, OralSessionView } from "../../api/types";
+import type {
+  OralConfig, OralMaterials, OralMemoryView, OralMode, OralReviewLink, OralReviewPreview, OralSessionView, OralShare,
+  OralShareDraft, OralShareSnapshot,
+} from "../../api/types";
 import type { BlockRef, LocalSegment, Selection } from "./model";
 
 const S = "/v1/oral/sessions";
@@ -70,4 +73,19 @@ export const oralApi = {
   useMap: (sessionId: string) =>
     api<OralSessionView>(`${S}/${sessionId}/tools`, { method: "POST", body: { tool: "MAPPA" } }),
   remove: (sessionId: string) => api<void>(`${S}/${sessionId}`, { method: "DELETE" }),
+  // CR-004 O8
+  memory: (profileId: string) => api<OralMemoryView>(`/v1/profiles/${profileId}/oral-memory`),
+  quick: (id: string, profileId: string) =>
+    api<OralSessionView>("/v1/oral/quick", { method: "POST", body: { id, profileId } }),
+  reviewPreview: (sessionId: string) => api<OralReviewPreview>(`${S}/${sessionId}/review-preview`),
+  review: (body: { id: string; sessionId: string; day: string; minutes: number }) =>
+    api<OralReviewLink>("/v1/oral/reviews", { method: "POST", body }),
+  sharePreview: (body: OralShareDraft) =>
+    api<OralShareSnapshot>("/v1/oral/shares/preview", { method: "POST", body }),
+  share: (body: OralShareDraft & { id: string }) => api<OralShare>("/v1/oral/shares", { method: "POST", body }),
+  shares: (profileId: string) => api<OralShare[]>(`/v1/profiles/${profileId}/oral-shares`),
+  shared: (shareId: string) => api<OralShare>(`/v1/oral/shares/${shareId}`),
+  revokeShare: (shareId: string) => api<OralShare>(`/v1/oral/shares/${shareId}/revoke`, { method: "PUT" }),
+  shareExpiry: (shareId: string, days: number) =>
+    api<OralShare>(`/v1/oral/shares/${shareId}/expiry`, { method: "PUT", body: { days } }),
 };

@@ -217,7 +217,9 @@ def store(cur: psycopg.Cursor, settings: Settings, household_id: UUID, session_i
         raise _moved()
 
     envelope = answer.envelope
-    follow_up = pending.only is not None
+    cur.execute("SELECT mode FROM app.oral_session WHERE id = %s", (session_id,))
+    # Nel «Ripasso veloce» la risposta a un punto è la sola su quel punto: non è un «Dopo».
+    follow_up = pending.only is not None and cur.fetchone()["mode"] != "QUICK"
     observed = {o.concept_id: o for o in envelope.output.observations}
     asked = [c.concept_id for c in answer.request.concepts]
     contested = []

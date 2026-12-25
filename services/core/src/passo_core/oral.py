@@ -27,7 +27,7 @@ from passo_contracts.api import (
 from passo_contracts.errors import ErrorCode
 from passo_contracts.speech import MAX_AUDIO_BYTES, MAX_SEGMENT_SECONDS, SpeechMode, SpeechResult
 
-from . import oral_ask, oral_evidence, oral_hint, oral_map, oral_material, oral_review, profiles
+from . import oral_ask, oral_evidence, oral_hint, oral_map, oral_material, oral_memory, oral_review, profiles
 from .db import Database, HouseholdContext, resolve_membership
 from .domain import oral as rules
 from .errors import ApiError
@@ -57,14 +57,16 @@ def ready(cur: psycopg.Cursor) -> bool:
 
 
 def config(settings: Settings, engine: SpeechMode | None, synthetic: bool, materials: bool = False,
-           compare: bool = False, review: bool = False, ask: bool = False, map_tool: bool = False) -> OralConfig:
+           compare: bool = False, review: bool = False, ask: bool = False, map_tool: bool = False,
+           memory: bool = False) -> OralConfig:
     blocked = not synthetic and not settings.oral_real_voice
     stt = "OFF" if engine is None or blocked else engine.value
     modes = [OralMode.LISTEN, *([OralMode.COACH, OralMode.ASK] if ask else [])]
     return OralConfig(stt=stt, destination=None if stt == "OFF" else settings.stt_label, real_voice_blocked=blocked,
                       modes=modes, max_segment_seconds=MAX_SEGMENT_SECONDS,
                       max_segment_bytes=MAX_AUDIO_BYTES, retention_hours=RETENTION_HOURS, keep_days=KEEP_DAYS,
-                      materials=materials, compare=compare, review=review, map_tool=map_tool and ask)
+                      materials=materials, compare=compare, review=review, map_tool=map_tool and ask,
+                      memory=memory and ask)
 
 
 # --- lettura ---------------------------------------------------------------------------------------------------------
@@ -167,6 +169,8 @@ def view(cur: psycopg.Cursor, settings: Settings, session_id: UUID) -> OralSessi
                                               oral_evidence.current(cur, session_id, grid_revision))
                 for r in extra["comparison"]["results"]:
                     r["autonomy"] = helps.get(r["id"]) if r["studentQuotes"] else None
+            if s["state"] == "OPEN" and extra["comparison"] and oral_memory.ready(cur):
+                extra["memory_notes"] = oral_memory.notes(cur, session_id)
             if extra.get("review") and s["state"] == "OPEN":
                 extra["review"]["next"] = oral_ask.following(cur, session_id)
         if s["state"] == "COMPLETED":
@@ -202,6 +206,7 @@ def _tombstone(cur: psycopg.Cursor, session_id: UUID, state: str) -> None:
     if oral_material.ready(cur):
         oral_material.drop_all(cur, session_id)
     oral_review.drop(cur, session_id)
+    oral_memory.forget(cur, session_id)
     cur.execute("UPDATE app.oral_session SET state = %s, subject = '', topic = NULL, plan_id = NULL, "
                 "block_seq = NULL, block_label = NULL, active_seconds = 0, keep_until = NULL, "
                 "revision = revision + 1, expires_at = now() WHERE id = %s", (state, session_id))
@@ -260,6 +265,8 @@ def _block_label(cur: psycopg.Cursor, body: OralSessionCreate) -> str | None:
 def create(cur: psycopg.Cursor, settings: Settings, household_id: UUID,
            body: OralSessionCreate) -> tuple[int, OralSessionView]:
     profiles.get(cur, body.profile_id)
+    if body.mode is OralMode.QUICK:  # nasce solo da /v1/oral/quick
+        raise ApiError(422, ErrorCode.VALIDATION_FAILED, "Il ripasso veloce si avvia dai punti da rivedere")
     if body.mode is not OralMode.LISTEN and not oral_ask.ready(cur):
         raise ApiError(422, ErrorCode.VALIDATION_FAILED, "Questa modalità non è ancora disponibile")
     wanted = (body.profile_id, body.subject, body.topic, body.mode.value, body.plan_id, body.block_seq)
@@ -565,6 +572,8 @@ def finish(cur: psycopg.Cursor, settings: Settings, session_id: UUID, keep_text:
         if keep_results and oral_review.ready(cur):  # prima che il testo (e le prove) se ne vadano
             cur.execute("SELECT household_id FROM app.oral_session WHERE id = %s", (session_id,))
             oral_review.keep(cur, cur.fetchone()["household_id"], session_id, keep_results)
+            if oral_memory.ready(cur):
+                oral_memory.remember(cur, session_id, keep_results)
         if keep_text:
             cur.execute("UPDATE app.oral_segment SET state = 'FAILED', error_code = 'STT_UNAVAILABLE', "
                         "attempt_token = NULL WHERE state IN ('PENDING', 'RUNNING') "
