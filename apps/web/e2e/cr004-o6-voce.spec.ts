@@ -207,6 +207,8 @@ test("OR17 · interrompere e riascoltare: un solo turno, nessun aiuto in più", 
   // Cambiando schermata la voce si ferma.
   await page.getByRole("button", { name: "Ascolta la domanda" }).or(page.getByRole("button", { name: "Riascolta la domanda" }))
     .click();
+  // La lettura dell'indizio si è interrotta e la sua fine è arrivata: ora parla solo la domanda.
+  await expect.poll(async () => (await events(page)).slice(-3)).toEqual(["cancel", "speak", "end"]);
   await page.getByRole("button", { name: "Scrivo la risposta" }).click();
   await expect.poll(async () => (await events(page)).slice(-2)).toEqual(["cancel", "end"]);
 });

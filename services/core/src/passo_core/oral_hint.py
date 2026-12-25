@@ -53,7 +53,20 @@ def autonomy(hints: list[dict], all_turns: dict[str, dict], concept_id: str, tur
     return rules.autonomy(mine)
 
 
+def tools(cur: psycopg.Cursor, session_id: UUID) -> list[str]:
+    """CR-004 O7: gli strumenti consentiti usati nella prova. Senza la 0024, nessuno."""
+    cur.execute("SELECT to_regclass('app.oral_pref') IS NOT NULL AS ready")
+    if not cur.fetchone()["ready"]:
+        return []
+    cur.execute("SELECT tools FROM app.oral_session WHERE id = %s", (session_id,))
+    row = cur.fetchone()
+    return list(row["tools"]) if row else []
+
+
 def by_evidence(cur: psycopg.Cursor, session_id: UUID, evidence: list[dict]) -> dict[UUID, str]:
     """Per ogni prova del confronto, con quali aiuti è arrivata la risposta."""
     hints, all_turns = rows(cur, session_id), turns(cur, session_id)
-    return {e["id"]: autonomy(hints, all_turns, e["concept_id"], [t["turnId"] for t in e["turns"]]) for e in evidence}
+    # Uno strumento consentito non è un aiuto: senza indizi la risposta resta autonoma, «con lo strumento».
+    alone = rules.ALLOWED_TOOLS if tools(cur, session_id) else rules.ALONE
+    out = {e["id"]: autonomy(hints, all_turns, e["concept_id"], [t["turnId"] for t in e["turns"]]) for e in evidence}
+    return {k: alone if v == rules.ALONE else v for k, v in out.items()}

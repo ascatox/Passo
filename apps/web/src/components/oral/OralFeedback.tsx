@@ -18,7 +18,7 @@ function Todo({ title, items }: { title: string; items: OralReviewItem[] }) {
 }
 
 /** La schermata finale (CR-004 O4): si capisce senza aprire niente, con una sola azione principale. */
-export function OralFeedback({ review, mode, busy, pending, onPending, onQuestion, onClose, onCompare, onText }: {
+export function OralFeedback({ review, mode, busy, pending, onPending, onQuestion, onClose, onCompare, onText, onMap, mapLabel }: {
   review: OralReview;
   mode: OralComparison["mode"];
   busy: boolean;
@@ -29,6 +29,9 @@ export function OralFeedback({ review, mode, busy, pending, onPending, onQuestio
   onClose: () => void;
   onCompare: () => void;
   onText: () => void;
+  /** CR-004 O7: la mappa, dopo la prova. */
+  onMap?: () => void;
+  mapLabel?: string;
 }) {
   const partial = review.priorities.filter((p) => (p.after ?? p.first) === "PARTIAL");
   const check = review.priorities.filter((p) => (p.after ?? p.first) !== "PARTIAL");
@@ -61,6 +64,7 @@ export function OralFeedback({ review, mode, busy, pending, onPending, onQuestio
         <button type="button" className={next || pending ? "secondary" : "primary"} disabled={busy} onClick={onClose}>
           Chiudi per oggi</button>
         <button type="button" className="secondary" onClick={onCompare}>Vedi il confronto</button>
+        {onMap && <button type="button" className="secondary" disabled={busy} onClick={onMap}>{mapLabel}</button>}
       </div>
       {review.others.length > 0 && (
         <details className="oral-others" data-testid="oral-others">

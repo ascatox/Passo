@@ -27,7 +27,7 @@ from passo_contracts.api import (
 from passo_contracts.errors import ErrorCode
 from passo_contracts.speech import MAX_AUDIO_BYTES, MAX_SEGMENT_SECONDS, SpeechMode, SpeechResult
 
-from . import oral_ask, oral_evidence, oral_hint, oral_material, oral_review, profiles
+from . import oral_ask, oral_evidence, oral_hint, oral_map, oral_material, oral_review, profiles
 from .db import Database, HouseholdContext, resolve_membership
 from .domain import oral as rules
 from .errors import ApiError
@@ -57,14 +57,14 @@ def ready(cur: psycopg.Cursor) -> bool:
 
 
 def config(settings: Settings, engine: SpeechMode | None, synthetic: bool, materials: bool = False,
-           compare: bool = False, review: bool = False, ask: bool = False) -> OralConfig:
+           compare: bool = False, review: bool = False, ask: bool = False, map_tool: bool = False) -> OralConfig:
     blocked = not synthetic and not settings.oral_real_voice
     stt = "OFF" if engine is None or blocked else engine.value
     modes = [OralMode.LISTEN, *([OralMode.COACH, OralMode.ASK] if ask else [])]
     return OralConfig(stt=stt, destination=None if stt == "OFF" else settings.stt_label, real_voice_blocked=blocked,
                       modes=modes, max_segment_seconds=MAX_SEGMENT_SECONDS,
                       max_segment_bytes=MAX_AUDIO_BYTES, retention_hours=RETENTION_HOURS, keep_days=KEEP_DAYS,
-                      materials=materials, compare=compare, review=review)
+                      materials=materials, compare=compare, review=review, map_tool=map_tool and ask)
 
 
 # --- lettura ---------------------------------------------------------------------------------------------------------
@@ -148,6 +148,9 @@ def view(cur: psycopg.Cursor, settings: Settings, session_id: UUID) -> OralSessi
                 "skipped": asking[str(t["id"])]["skipped"] if asking else False,
                 "segments": segments}))
     extra = oral_material.view_fields(cur, session_id) if oral_material.ready(cur) else {}
+    if oral_material.ready(cur):
+        extra["map_links"] = oral_map.links(cur, session_id)
+    extra["tools"] = oral_hint.tools(cur, session_id)
     if oral_evidence.ready(cur):
         extra["comparison"] = oral_evidence.view(cur, session_id, extra["grid"]["state"])
     if oral_review.ready(cur):
@@ -353,6 +356,14 @@ def remove_point_turn(cur: psycopg.Cursor, settings: Settings, turn_id: UUID) ->
     cur.execute("DELETE FROM app.oral_turn WHERE id = %s", (turn_id,))  # i segmenti seguono (cascade)
     _touch(cur, t["session_id"])
     return view(cur, settings, t["session_id"])
+
+
+def use_map(cur: psycopg.Cursor, settings: Settings, session_id: UUID) -> OralSessionView:
+    """CR-004 O7: la mappa come strumento consentito, prima di iniziare."""
+    _open(cur, session_id)
+    if oral_map.use(cur, session_id):
+        _touch(cur, session_id)
+    return view(cur, settings, session_id)
 
 
 # --- domande e indizi (CR-004 O5) -------------------------------------------------------------------------------------

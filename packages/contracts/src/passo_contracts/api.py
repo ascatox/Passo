@@ -1701,6 +1701,7 @@ class OralConfig(ApiModel):
     materials: bool = Field(default=False, description="Materiale e punti attesi (CR-004 O2, serve la 0020)")
     compare: bool = Field(default=False, description="Confronto con il materiale (CR-004 O3, serve la 0021)")
     review: bool = Field(default=False, description="Riscontro, nuova prova ed esiti conservati (CR-004 O4, 0022)")
+    map_tool: bool = Field(default=False, description="Mappa come strumento consentito (CR-004 O7, serve la 0024)")
 
 
 class OralSessionCreate(ApiModel):
@@ -2012,6 +2013,24 @@ class OralHintPoint(ApiModel):
     levels: int = Field(description="Quanti indizi ci sono in tutto")
 
 
+class OralMapLink(ApiModel):
+    """Un collegamento della mappa sostenuto dalle fonti: i nomi presenti nelle frasi di entrambi i punti."""
+
+    from_id: str
+    to_id: str
+    names: list[str]
+
+
+class OralProfileSettings(ApiModel):
+    """Strumenti che lo studente può usare mentre ripete. Si sceglie e basta: nessun motivo richiesto."""
+
+    map_allowed: bool = False
+
+
+class OralToolUse(ApiModel):
+    tool: Literal["MAPPA"]
+
+
 class OralSessionView(ApiModel):
     id: UUID
     profile_id: UUID
@@ -2041,6 +2060,8 @@ class OralSessionView(ApiModel):
     quiz: OralQuiz | None = Field(default=None, description="Domande (CR-004 O5, serve la 0023)")
     hints: list[OralHintView] = []
     hint_points: list[OralHintPoint] = []
+    map_links: list[OralMapLink] = Field(default=[], description="Collegamenti della mappa (CR-004 O7)")
+    tools: list[Literal["MAPPA"]] = Field(default=[], description="Strumenti consentiti usati nella prova")
 
 
 class OralTurnCreate(ApiModel):

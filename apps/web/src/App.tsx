@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { type AuthSession, currentSession, onSessionChange, signOut } from "./api/auth";
 import { api, ApiError } from "./api/client";
 import type { Me, StudentProfile } from "./api/types";
@@ -34,6 +34,7 @@ export function App() {
   const [repeat, setRepeat] = useState<OralEntry | null>(null); // CR-004: «Ripeti» da Oggi
   // CR-001: «+ Aggiungi» apre un pannello sopra la schermata corrente; i vecchi link a Importa lo aprono.
   const [adding, setAdding] = useState(() => /^#(importa|import|aggiungi)$/.test(window.location.hash));
+  const returnFocus = useRef(false);
   const opener = useRef<HTMLElement | null>(null);
   const [changes, setChanges] = useState(0); // dopo una conferma Oggi e Agenda si rileggono
 
@@ -134,9 +135,17 @@ export function App() {
     if (/^#(importa|import|aggiungi)$/.test(window.location.hash)) {
       history.replaceState(null, "", window.location.pathname + window.location.search);
     }
-    const back = opener.current;
-    requestAnimationFrame(() => (back && document.contains(back) ? back : document.getElementById("page-title"))?.focus());
+    returnFocus.current = true;
   }, []);
+
+  // Il fuoco torna dov'era nello stesso istante in cui il pannello sparisce: più tardi potrebbe toglierlo a un
+  // pulsante che nel frattempo è già stato scelto.
+  useLayoutEffect(() => {
+    if (adding || !returnFocus.current) return;
+    returnFocus.current = false;
+    const back = opener.current;
+    (back && document.contains(back) ? back : document.getElementById("page-title"))?.focus();
+  }, [adding]);
 
   const profile = me?.profiles[0];
   let content;

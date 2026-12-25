@@ -111,7 +111,7 @@ export function OralStart({ subjects, open, done = [], compare, onChoose, onResu
 }
 
 /** Stato «Pronto»: cosa succede all'audio e al testo, prima di accendere il microfono. */
-export function OralReady({ config, correcting, material, modes, asking, onStart, onWrite, onBack }: {
+export function OralReady({ config, correcting, material, modes, asking, onStart, onWrite, onBack, tool }: {
   config: OralConfig;
   correcting: boolean;
   /** CR-004 O2: che cosa si confronterà. Assente senza la migrazione. */
@@ -119,6 +119,8 @@ export function OralReady({ config, correcting, material, modes, asking, onStart
   /** CR-004 O5: scelta della modalità. */
   modes?: ReactNode;
   asking?: boolean;
+  /** CR-004 O7: la mappa come strumento consentito, prima di iniziare. */
+  tool?: ReactNode;
   onStart: () => void;
   onWrite: () => void;
   onBack: () => void;
@@ -131,6 +133,7 @@ export function OralReady({ config, correcting, material, modes, asking, onStart
         solo quando premi «Ho finito».</p>
       {modes}
       {material}
+      {tool}
       <dl className="oral-facts">
         <dt>Dove si trascrive</dt>
         <dd data-testid="oral-destination">{!off ? <>Su {config.destination ?? "questo computer"}. L'audio parte solo

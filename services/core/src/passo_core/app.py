@@ -80,9 +80,11 @@ from passo_contracts.api import (
     OralMaterials,
     OralMaterialsPut,
     OralNext,
+    OralProfileSettings,
     OralSessionCreate,
     OralSessionView,
     OralTextPut,
+    OralToolUse,
     OralTurnClose,
     OralTurnCreate,
     PageLink,
@@ -148,6 +150,7 @@ from . import (
     oral_compare,
     oral_evidence,
     oral_grid,
+    oral_map,
     oral_material,
     oral_review,
     oral_stt,
@@ -720,7 +723,8 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
         engine = jobs.engine() if settings.oral else None
         with oral_tx(p) as (cur, ctx):
             return oral_json(oral.config(settings, engine, ctx.synthetic, oral_material.ready(cur),
-                                         oral_evidence.ready(cur), oral_review.ready(cur), oral_ask.ready(cur)))
+                                         oral_evidence.ready(cur), oral_review.ready(cur), oral_ask.ready(cur),
+                                         oral_map.ready(cur)))
 
     @app.post("/v1/oral/sessions", response_model=OralSessionView, status_code=201, tags=["ripeti"],
               responses=ERRORS)
@@ -885,6 +889,27 @@ def create_public_app(settings: Settings | None = None, db: Database | None = No
             return oral_json(oral.put_hint(cur, settings, turn_id, hint_id, body))
 
     # --- materiale e punti attesi (CR-004 O2): servono la 0020 --------------------------
+
+    @app.get("/v1/profiles/{profile_id}/oral-settings", response_model=OralProfileSettings, tags=["ripeti"],
+             responses=ERRORS)
+    def get_oral_settings(p: Auth, profile_id: UUID) -> JSONResponse:
+        with oral_tx(p) as (cur, _):
+            oral_map.require(cur)
+            return oral_json(oral_map.settings_of(cur, profile_id))
+
+    @app.put("/v1/profiles/{profile_id}/oral-settings", response_model=OralProfileSettings, tags=["ripeti"],
+             responses=ERRORS)
+    def put_oral_settings(p: Auth, profile_id: UUID, body: OralProfileSettings) -> JSONResponse:
+        with oral_tx(p) as (cur, ctx):
+            oral_map.require(cur)
+            return oral_json(oral_map.put_settings(cur, ctx.household_id, profile_id, body))
+
+    @app.post("/v1/oral/sessions/{session_id}/tools", response_model=OralSessionView, tags=["ripeti"],
+              responses=ERRORS)
+    def use_oral_tool(p: Auth, session_id: UUID, body: OralToolUse) -> JSONResponse:
+        with oral_tx(p) as (cur, _):
+            oral_map.require(cur)
+            return oral_json(oral.use_map(cur, settings, session_id))
 
     @app.get("/v1/oral/materials", response_model=OralMaterials, tags=["ripeti"], responses=ERRORS)
     def oral_materials(p: Auth, profile_id: Annotated[UUID, Query(alias="profileId")],

@@ -64,5 +64,10 @@ export const oralApi = {
   finish: (sessionId: string, keepText: boolean, keepResults: string[] = []) =>
     api<unknown>(`${S}/${sessionId}/finish`, { method: "POST", body: { keepText, keepResults } }),
   discard: (sessionId: string) => api<void>(`${S}/${sessionId}/discard`, { method: "POST" }),
+  settings: (profileId: string) => api<{ mapAllowed: boolean }>(`/v1/profiles/${profileId}/oral-settings`),
+  putSettings: (profileId: string, mapAllowed: boolean) =>
+    api<{ mapAllowed: boolean }>(`/v1/profiles/${profileId}/oral-settings`, { method: "PUT", body: { mapAllowed } }),
+  useMap: (sessionId: string) =>
+    api<OralSessionView>(`${S}/${sessionId}/tools`, { method: "POST", body: { tool: "MAPPA" } }),
   remove: (sessionId: string) => api<void>(`${S}/${sessionId}`, { method: "DELETE" }),
 };
