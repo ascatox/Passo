@@ -7,7 +7,7 @@ from enum import StrEnum
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import Field, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 
 from .errors import ApiModel, ErrorCode, StrictModel
 from .extraction import Basis, DraftKind, Due, Evidence, ExtractMeta, IssueCode, PageRange
@@ -1691,7 +1691,7 @@ OralText = Annotated[str, Field(max_length=20000)]
 
 
 class OralConfig(ApiModel):
-    stt: Literal["LOCAL", "REPLAY", "OFF"]
+    stt: Literal["LOCAL", "REPLAY", "REMOTE", "OFF"]
     destination: str | None = Field(description="Dove avviene la trascrizione; null se spenta")
     real_voice_blocked: bool
     modes: list[OralMode]
@@ -1704,6 +1704,8 @@ class OralConfig(ApiModel):
     review: bool = Field(default=False, description="Riscontro, nuova prova ed esiti conservati (CR-004 O4, 0022)")
     map_tool: bool = Field(default=False, description="Mappa come strumento consentito (CR-004 O7, serve la 0024)")
     memory: bool = Field(default=False, description="Memoria, ripasso veloce, agenda e condivisione (CR-004 O8, 0025)")
+    remote_settings: bool = Field(default=False,
+                                  description="Trascrizione con un modello esterno da Profilo (CR-004 O9, 0026)")
 
 
 class OralSessionCreate(ApiModel):
@@ -2220,3 +2222,57 @@ class OralFinish(ApiModel):
     keep_text: bool
     keep_results: Annotated[list[Annotated[str, Field(max_length=60)]], Field(max_length=14)] = Field(
         default=[], description="Punti di cui conservare l'esito (CR-004 O4). Vuoto: nessuno")
+
+
+# --- CR-004 O9 · trascrizione con un modello esterno (/v1/household/oral-stt) ------------------------------------
+
+
+class SttProviderId(StrEnum):
+    OPENROUTER = "OPENROUTER"
+    OPENAI = "OPENAI"
+    GROQ = "GROQ"
+
+
+class OralSttPut(ApiModel):
+    provider: SttProviderId
+    model: Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,119}$")]
+    key: SecretStr | None = Field(default=None, description="Chiave del fornitore. Si omette se il fornitore resta lo "
+                                  "stesso. Non torna mai in nessuna risposta")
+    accept_send: Literal[True]
+
+    @field_validator("key")
+    @classmethod
+    def _key(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is None:
+            return None
+        key = value.get_secret_value().strip()
+        # Solo caratteri stampabili: una chiave va in un'intestazione HTTP.
+        if not 16 <= len(key) <= 400 or any(not "!" <= c <= "~" for c in key):
+            raise ValueError("chiave non valida")
+        return SecretStr(key)
+
+    @field_validator("model")
+    @classmethod
+    def _model(cls, value: str) -> str:
+        if value.startswith(("sk-", "gsk_")):  # una chiave scritta nel campo sbagliato si vedrebbe in chiaro
+            raise ValueError("modello non valido")
+        return value
+
+
+class SttProviderInfo(ApiModel):
+    id: SttProviderId
+    label: str
+    default_model: str
+    models: list[str]
+
+
+class OralSttView(ApiModel):
+    configured: bool
+    provider: SttProviderId | None = None
+    model: str | None = None
+    key_last4: str | None = None
+    updated_at: datetime | None = None
+    needs_key: bool = Field(default=False, description="La chiave salvata non si legge più: va reinserita")
+    real_voice_blocked: bool
+    test_provider: bool = Field(default=False, description="Solo in locale: le richieste vanno a un fornitore finto")
+    providers: list[SttProviderInfo]

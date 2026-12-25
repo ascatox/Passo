@@ -1162,6 +1162,7 @@ name = "passo-core"
 version = "0.1.0"
 source = { editable = "services/core" }
 dependencies = [
+    { name = "cryptography" },
     { name = "fastapi" },
     { name = "httpx" },
     { name = "passo-contracts" },
@@ -1173,6 +1174,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "cryptography" },
     { name = "fastapi", specifier = ">=0.115" },
     { name = "httpx", specifier = ">=0.27" },
     { name = "passo-contracts", editable = "packages/contracts" },

@@ -6,7 +6,8 @@ Descrive le scelte comuni; esiti e limiti stanno in [UX_progress.md](UX_progress
 ## Principi
 
 1. **L'audio non tocca mai disco, database, log o coda offline.** Sta nella memoria della scheda finché si conferma o si
-   scarta, e nella memoria del core solo mentre viene trascritto.
+   scarta, e nella memoria del core solo mentre viene trascritto. La voce resta sul computer che ospita Passo, salvo che
+   un adulto scelga un modello esterno in Profilo (O9): allora va a quel fornitore.
 2. **Nessun risultato finto.** Senza motore di trascrizione restano riascolto e testo scritto a mano. Il replay esiste solo
    con `PASSO_ENV=local|test` e si riconosce nell'interfaccia.
 3. **Il silenzio non chiude nulla.** Un turno finisce solo con «Ho finito».
@@ -24,7 +25,10 @@ Descrive le scelte comuni; esiti e limiti stanno in [UX_progress.md](UX_progress
 | `PASSO_ORAL` | core | attiva solo in locale e nei test | `1` accende la funzione, `0` la spegne ovunque |
 | `PASSO_STT_URL` | core | vuota | indirizzo di passo-stt; vuota = solo riascolto e testo a mano |
 | `PASSO_STT_LABEL` | core | «questo computer» | dove avviene la trascrizione, mostrato prima di registrare |
-| `PASSO_ORAL_REAL_VOICE` | core | `0` | le famiglie vere possono far trascrivere la voce; spenta finché le tutele non sono riviste |
+| `PASSO_ORAL_REAL_VOICE` | core | `0` | le famiglie vere possono far trascrivere la voce (anche con un modello esterno); spenta finché le tutele non sono riviste |
+| `PASSO_SECRETS_KEY` | core | vuota | dal O9: segreto (almeno 32 caratteri) che cifra le chiavi delle famiglie; vuota = si usa `PASSO_URL_SIGNING_SECRET` |
+| `PASSO_STT_REMOTE_TIMEOUT_S` | core | `120` | attesa massima del fornitore esterno di trascrizione |
+| `PASSO_STT_REMOTE_BASE_URL` | core | vuota | solo local/test: fornitore finto per le prove; fuori dal locale si ignora |
 | `PASSO_STT_MODE` | stt | `LOCAL` | `LOCAL` (faster-whisper) oppure `REPLAY` (solo local/test) |
 | `PASSO_STT_MODEL` | stt | `small` | nome o cartella del modello Whisper in formato CTranslate2 |
 | `PASSO_AI_ORAL_LIVE` | ai | `0` | dal O3: confronto con il fornitore a pagamento. Spento, nessuna chiamata |
@@ -41,6 +45,9 @@ Descrive le scelte comuni; esiti e limiti stanno in [UX_progress.md](UX_progress
 - **Core** `passo_core/oral.py` (e moduli `oral_*.py`): stato, permessi, revisioni, citazioni. `domain/oral.py` contiene
   regole pure. La trascrizione parte in un piccolo pool di thread: `PUT` del segmento risponde 202 e il client rilegge la
   sessione. Non si usa pgmq perché il messaggio potrebbe portare solo un ID e l'audio andrebbe salvato da qualche parte.
+- **Trascrizione esterna (O9)**: `passo_core/oral_stt_remote.py` (OpenRouter, OpenAI, Groq, indirizzi fissi, un solo
+  tentativo) e `oral_key.py` (tabella `app.oral_stt`, chiave cifrata AES-GCM). La scelta è della famiglia, precede il
+  motore locale e si imposta in Profilo con la password dell'adulto. La chiamata la fa il core, non passo-ai.
 - **`services/ai`**: dal O2, operazioni `oral_*`. Il motore predefinito è a **regole locali** (`oral_rules.py`), senza
   rete e senza costi, prudente: nel dubbio «Da verificare». `LIVE` è un adattatore facoltativo sopra lo stesso contratto.
 - **Web** `components/oral/*`, `lib/oral/*`: registratore isolato (`recorder.ts`), stato della prova, schermate. `StudyScreen`
@@ -81,3 +88,14 @@ testo si elimina, salvo scelta esplicita «Conserva il testo» (30 giorni, cance
 | O6 | voce del tutor sul dispositivo | OR16–OR18 |
 | O7 | mappa di ripasso e lista equivalente | OR19–OR21 |
 | O8 | «Ripasso veloce», ripasso in agenda, condivisione | OR22–OR24 |
+| O9 | trascrizione con un modello esterno scelto in Profilo | `test_oral_stt*.py`, `cr004-o9-trascrizione` |
+
+## Privacy della trascrizione esterna (O9)
+
+- Parte solo il segmento audio, dopo «Ho finito», senza testi né nomi. Passo non lo conserva.
+- Con OpenRouter si chiedono solo endpoint che dichiarano di non conservare i dati (ZDR) e senza raccolta. Con OpenAI e
+  Groq la conservazione segue le condizioni del fornitore, e la schermata lo dice. È ciò che il fornitore dichiara:
+  Passo non può verificarlo.
+- La voce può contenere nomi e fatti personali. Per le famiglie vere resta spenta finché non si accende
+  `PASSO_ORAL_REAL_VOICE=1`: prima serve l'informativa con il nome del fornitore.
+- Il consenso (chi e quando) resta solo finché c'è la chiave: non è un registro storico come quello dei documenti.

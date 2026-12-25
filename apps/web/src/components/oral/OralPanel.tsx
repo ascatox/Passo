@@ -31,7 +31,7 @@ import { OralPast } from "./OralPast";
 import { OralResults, type PointActions } from "./OralResults";
 import { OralRecord } from "./OralRecord";
 import { OralReview } from "./OralReview";
-import { type Draft, OralManual, OralReady, OralStart } from "./OralSetup";
+import { type Draft, OralManual, OralReady, OralStart, remoteLine } from "./OralSetup";
 import { SpeakControls, useVoice, VoiceContext } from "./OralVoice";
 
 type Step = "home" | "ready" | "record" | "manual" | "turn" | "done" | "material" | "grid" | "results" | "feedback" | "question" | "close" | "past" | "map" | "locked" | "quickdone";
@@ -1029,6 +1029,7 @@ export function OralPanel({ profileId, hasPin = false, start: entry = null, onCl
       {step === "question" && draft?.question && (
         <OralQuestion speakId={askedId} question={draft.question} busy={busy} onSpeak={start}
           why={view?.quiz?.question?.why} moveOn={view?.quiz?.moveOn} help={help}
+          voiceTo={config?.stt === "REMOTE" ? remoteLine(config) : null}
           onWrite={() => { setProblem("CHOSEN"); setStep("manual"); }}
           skipLabel={draft.conceptId && (mode === "ASK" || mode === "QUICK") ? "Salta" : draft.conceptId ? "Non adesso" : "Indietro"}
           onSkip={() => void skip()}

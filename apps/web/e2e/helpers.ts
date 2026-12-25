@@ -97,6 +97,11 @@ export async function token(request: APIRequestContext, actor = "profilo-a"): Pr
   return { Authorization: `Bearer ${(await r.json()).access_token}` };
 }
 
+/** Aspetta che il core veda il motore di trascrizione così: ricorda per 10 secondi se è pronto. */
+export const sttEngine = (request: APIRequestContext, stt: string) =>
+  expect.poll(async () => (await (await request.get("/v1/oral/config", { headers: await token(request) })).json()).stt,
+    { timeout: 20_000, intervals: [1000] }).toBe(stt);
+
 export const shotsDir = path.join(HERE, "..", "test-results", "screens");
 
 /** Sposta indietro di qualche giorno una prova sintetica: serve a provare regole che contano i giorni (CR-003 I9). */

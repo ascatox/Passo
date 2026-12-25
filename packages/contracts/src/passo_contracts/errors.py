@@ -97,6 +97,10 @@ class ErrorCode(StrEnum):
     ORAL_GRID = "ORAL_GRID"  # 409: i punti non si possono proporre, aggiungere o confermare così
     ORAL_GRID_UNAVAILABLE = "ORAL_GRID_UNAVAILABLE"  # 503: non si riescono a proporre i punti adesso
     STT_TIMEOUT = "STT_TIMEOUT"
+    STT_KEY_REJECTED = "STT_KEY_REJECTED"  # il fornitore rifiuta la chiave della famiglia (CR-004 O9)
+    STT_CREDIT = "STT_CREDIT"  # credito finito sul fornitore
+    STT_LIMIT = "STT_LIMIT"  # troppe richieste al fornitore
+    STT_MODEL = "STT_MODEL"  # il modello non c'è o non garantisce che la voce non venga conservata
     ORAL_QUESTION = "ORAL_QUESTION"  # 409: la domanda non si può fare o saltare adesso (CR-004 O5)
     ORAL_HINT = "ORAL_HINT"  # 409: qui non ci sono indizi, o la risposta è già confermata
     ORAL_SHARE_GONE = "ORAL_SHARE_GONE"  # 410: condivisione revocata o scaduta (CR-004 O8)

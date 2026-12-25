@@ -36,6 +36,7 @@ def base_media_type(content_type: str | None) -> str | None:
 class SpeechMode(StrEnum):
     LOCAL = "LOCAL"  # motore vero sul computer che ospita il servizio
     REPLAY = "REPLAY"  # testi registrati, solo in locale e nei test
+    REMOTE = "REMOTE"  # modello esterno con la chiave della famiglia (CR-004 O9)
 
 
 class SpeechRange(StrictModel):

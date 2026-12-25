@@ -3,7 +3,7 @@ import { test as base, expect, type Page, type APIRequestContext } from "@playwr
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { login, resetHousehold, setFault, setStt, shotsDir, token } from "./helpers";
+import { login, resetHousehold, setFault, setStt, shotsDir, sttEngine, token } from "./helpers";
 
 // CR-004 O1 · «Ripeti con Passo», ascolto libero. OR01: 20 secondi di silenzio non chiudono il turno e il testo si
 // riascolta e si corregge. OR02: microfono negato (testo a mano) e motore fermo (riascolto, poi nuovo tentativo).
@@ -35,7 +35,7 @@ test.beforeEach(async ({ page, request }) => {
   setFault(null);
   setStt(SCENARIO);
   resetHousehold("fam-1", true);
-  if (!LOCAL) await engine(request, "REPLAY");
+  if (!LOCAL) await sttEngine(request, "REPLAY");
   // Si contano le richieste di microfono e si tengono le tracce, per vedere che si spengono davvero.
   await page.addInitScript(() => {
     const w = window as unknown as { tracks: MediaStreamTrack[] };
@@ -87,12 +87,6 @@ async function ready(page: Page, topic = "Augusto"): Promise<void> {
   await page.getByRole("button", { name: "Avanti" }).click();
   await expect(page.getByTestId("oral-ready")).toBeVisible();
 }
-
-const config = async (request: APIRequestContext) =>
-  (await (await request.get("/v1/oral/config", { headers: await token(request) })).json()).stt as string;
-/** Il core ricorda per 10 secondi se il motore è pronto. */
-const engine = (request: APIRequestContext, stt: string) =>
-  expect.poll(() => config(request), { timeout: 20_000, intervals: [1000] }).toBe(stt);
 
 async function openSessions(request: APIRequestContext): Promise<unknown[]> {
   const h = await token(request);
@@ -243,7 +237,7 @@ test("Ripresa dopo ricarica dal testo salvato e conflitto di revisione senza per
 test("OR02 · motore fermo: si riascolta, non parte niente, poi si riprova", async ({ page, request, baseURL, browserName }) => {
   needsMic(browserName);
   setStt(null);
-  await engine(request, "OFF");
+  await sttEngine(request, "OFF");
   const posted: string[] = [];
   const outside: string[] = [];
   page.on("request", (r) => {
@@ -265,7 +259,7 @@ test("OR02 · motore fermo: si riascolta, non parte niente, poi si riprova", asy
   expect(posted).toEqual([]);
 
   setStt(SCENARIO);
-  await engine(request, "REPLAY");
+  await sttEngine(request, "REPLAY");
   await page.getByRole("button", { name: "Riprova la trascrizione" }).click();
   await reads(page, "secondo triumvirato");
   await expect(page.getByLabel("Riascolta la parte 1")).toBeVisible();
@@ -275,7 +269,7 @@ test("OR02 · motore fermo: si riascolta, non parte niente, poi si riprova", asy
 test("OR02 · una parte non riuscita si riprova da sola", async ({ page, request, browserName }) => {
   needsMic(browserName);
   setStt({ default: { outcome: "UNAVAILABLE" } });
-  await engine(request, "REPLAY");
+  await sttEngine(request, "REPLAY");
   await study(page);
   await ready(page);
   await page.getByRole("button", { name: "Inizia a ripetere" }).click();
@@ -455,7 +449,7 @@ test("OR01 col motore vero · voce sintetica, 20 secondi di silenzio, testo dal 
   needsMic(browserName);
   test.skip(!LOCAL, "Serve passo-stt in LOCAL con un modello: PASSO_E2E_STT_LOCAL=1");
   test.setTimeout(300_000);
-  await engine(request, "LOCAL");
+  await sttEngine(request, "LOCAL");
   await study(page);
   await ready(page);
   await expect(page.getByTestId("oral-replay")).toHaveCount(0);

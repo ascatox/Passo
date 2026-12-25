@@ -118,11 +118,13 @@ export function HintBox({ hints, points, conceptId, turnId, busy, actions }: {
 }
 
 /** La domanda del tutor: sempre scritta, una alla volta. */
-export function OralQuestion({ speakId, question, why, moveOn, busy, help, onSpeak, onWrite, skipLabel, onSkip, onStop }: {
+export function OralQuestion({ speakId, question, why, moveOn, voiceTo, busy, help, onSpeak, onWrite, skipLabel, onSkip, onStop }: {
   speakId: string;
   question: string;
   why?: OralQuizQuestion["why"];
   moveOn?: string | null;
+  /** CR-004 O9: dove va la voce, se la trascrive un modello esterno. */
+  voiceTo?: string | null;
   busy: boolean;
   help?: React.ReactNode;
   onSpeak: () => void;
@@ -139,6 +141,7 @@ export function OralQuestion({ speakId, question, why, moveOn, busy, help, onSpe
       <SpeakControls id={speakId} text={question} what="la domanda" />
       {why && <p className="hint" data-testid="oral-why">{why}</p>}
       <p>Il microfono è spento. Puoi pensarci quanto vuoi.</p>
+      {voiceTo && <p className="hint" data-testid="oral-voice-to">{voiceTo}</p>}
       <div className="actions">
         <button type="button" className="primary" disabled={busy} onClick={onSpeak}>Rispondi a voce</button>
         <button type="button" className="secondary" disabled={busy} onClick={onWrite}>Scrivo la risposta</button>

@@ -140,7 +140,7 @@ def test_or01_two_segments_review_and_confirm(oral: Oral) -> None:
     assert config == {"stt": "REPLAY", "destination": "questo computer", "realVoiceBlocked": False,
                       "modes": ["LISTEN", "COACH", "ASK"], "maxSegmentSeconds": 600, "maxSegmentBytes": 12582912,
                       "retentionHours": 24, "keepDays": 30, "materials": True, "compare": True, "review": True,
-                      "mapTool": True, "memory": True}
+                      "mapTool": True, "memory": True, "remoteSettings": True}
     assert oral.api.get("/v1/features").json()["oral"] is True
     sid = oral.session()
     tid = oral.turn(sid)

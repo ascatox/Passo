@@ -300,7 +300,7 @@ def test_cr004_from_0018_to_head_in_one_step_and_back_with_data(old_stack: Stack
     assert "oral_" not in erase
     alembic(dsn, "upgrade", "head")
     assert everything(dsn) == before and state() == (200, 200, 200)
-    assert owner_query(dsn, "SELECT version_num FROM alembic_version") == [("0025_oral_memory",)]
+    assert owner_query(dsn, "SELECT version_num FROM alembic_version") == [("0026_oral_stt",)]
 
 
 def test_without_0025_the_new_functions_are_off(old_stack: Stack) -> None:  # noqa: F811

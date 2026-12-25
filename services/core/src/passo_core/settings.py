@@ -88,10 +88,22 @@ class Settings:
     stt_timeout_s: float = field(default_factory=lambda: float(os.environ.get("PASSO_STT_TIMEOUT_S", "600")))
     oral_stt_limit_s: float = field(default_factory=lambda: float(os.environ.get("PASSO_ORAL_STT_LIMIT_S", "900")))
     oral_max_jobs: int = field(default_factory=lambda: int(os.environ.get("PASSO_ORAL_MAX_JOBS", "8")))
+    # CR-004 O9 · trascrizione con un modello esterno, scelto dalla famiglia in Profilo. Le chiavi sono cifrate con un
+    # segreto del server: PASSO_SECRETS_KEY se c'è, altrimenti quello degli URL firmati. L'indirizzo alternativo serve
+    # solo alle prove con un fornitore finto e fuori dal locale si ignora.
+    secrets_key: str = field(default_factory=lambda: os.environ.get("PASSO_SECRETS_KEY", ""), repr=False)
+    stt_remote_timeout_s: float = field(
+        default_factory=lambda: float(os.environ.get("PASSO_STT_REMOTE_TIMEOUT_S", "120")))
+    stt_remote_base_url: str = field(default_factory=lambda: os.environ.get("PASSO_STT_REMOTE_BASE_URL", ""))
 
     @property
     def oral(self) -> bool:
         return self.oral_flag == "1" if self.oral_flag else self.is_local
+
+    @property
+    def stt_fake_url(self) -> str:
+        """Fornitore finto per le prove: vale solo in locale e nei test."""
+        return self.stt_remote_base_url.rstrip("/") if self.is_local else ""
 
     @property
     def household_invites(self) -> frozenset[str]:
@@ -121,6 +133,8 @@ class Settings:
                                "e PASSO_SUPABASE_SECRET_KEY")
         if len(self.url_signing_secret) < 32:
             raise RuntimeError("PASSO_URL_SIGNING_SECRET mancante o più corto di 32 caratteri")
+        if self.secrets_key and len(self.secrets_key) < 32:
+            raise RuntimeError("PASSO_SECRETS_KEY più corto di 32 caratteri")
         if not self.service_token:
             raise RuntimeError("PASSO_SERVICE_TOKEN mancante")
         # Il core non chiama il modello: LIVE (Fase 6b, D2) è controllato da passo-ai, con chiave e tetto di spesa.

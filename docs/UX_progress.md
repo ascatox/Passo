@@ -25,6 +25,7 @@ iterazione aggiunge qui prove, limiti e la prossima.
 | O4 · Riscontro e nuova prova (CR-004) | consegnata (24/12), prova su iPad aperta | sezione O4 qui sotto e [Rapporto_CR-004_O4.md](Rapporto_CR-004_O4.md) |
 | O5 · Domande e indizi (CR-004) | consegnata (24/12), prova su iPad aperta | sezione O5 in fondo e [Rapporto_CR-004_O5.md](Rapporto_CR-004_O5.md) |
 | O6 · Voce del tutor (CR-004) | consegnata (24/12), voce vera e iPad da provare | sezione O6 in fondo e [Rapporto_CR-004_O6.md](Rapporto_CR-004_O6.md) |
+| O9 · Trascrizione con un modello esterno (CR-004) | consegnata (24/12), fornitori veri mai chiamati | sezione O9 in fondo e [Rapporto_CR-004_O9.md](Rapporto_CR-004_O9.md) |
 
 ## CR-001 · prima consegna (21/12/2026)
 
@@ -695,3 +696,24 @@ Screenshot in `passo/cr-004-o8/`.
 **Limiti.** Nessuna prova su iPad, su Supabase o Render, con voce vera o con uno studente.
 
 **Prossimo passo.** Migrazioni sullo staging, demo lì e prova su iPad (vedi la guida delle migrazioni).
+
+## O9 · Trascrizione con un modello esterno (CR-004, 24/12/2026)
+
+Dettagli, scelte e limiti nel [rapporto](Rapporto_CR-004_O9.md); migrazioni nella [guida](Migrazioni_CR-004.md).
+
+**Cosa cambia.** In Profilo un adulto sceglie fornitore (OpenRouter, OpenAI, Groq), modello e chiave. La voce va lì per
+diventare testo. La chiave è cifrata e non si rilegge.
+
+**File.** `services/core/src/passo_core/oral_key.py`, `oral_stt_remote.py`, `oral_stt.py`, `oral.py`, `app.py`,
+`settings.py`; `packages/contracts`; `apps/web/src/components/TranscriptionSettings.tsx`, `ProfileScreen.tsx`,
+`components/oral/OralSetup.tsx`, `OralReview.tsx`, `OralAsk.tsx`, `OralPanel.tsx`; `compose.ci.yaml`.
+
+**Migrazione.** `0026_oral_stt`. Senza, tutto resta come prima.
+
+**Prove.** `test_oral_stt_remote.py`, `test_oral_stt.py`; `cr004-o9-trascrizione.spec.ts` in Chromium e WebKit (la
+registrazione solo in Chromium) con fornitore finto.
+
+**Limiti.** Nessun fornitore vero chiamato. Nessuna prova su iPad, staging o voce vera. La CI con compose non è ancora
+girata.
+
+**Prossimo passo.** Chiave vera con voce sintetica: forma delle risposte, qualità in italiano, webm e mp4.

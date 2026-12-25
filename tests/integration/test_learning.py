@@ -139,7 +139,7 @@ def rows(dsn: str) -> dict[str, list]:
             "('app', 'ingest', 'search', 'lab') AND tablename NOT IN ('learning_goal', 'attempt', 'skill_check', "
             "'training_decision', 'oral_session', 'oral_turn', 'oral_segment', 'oral_source', 'oral_concept', "
             "'oral_evidence', 'oral_outcome', 'oral_hint', 'oral_pref', "
-            "'oral_result', 'oral_agenda', 'oral_share') ORDER BY 1")]
+            "'oral_result', 'oral_agenda', 'oral_share', 'oral_stt') ORDER BY 1")]
         return {t: sorted(str(r) for (r,) in conn.execute(f"SELECT jsonb_strip_nulls(to_jsonb(t)) FROM {t} t"))  # noqa: S608
                 for t in tables}
 

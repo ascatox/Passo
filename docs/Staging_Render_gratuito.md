@@ -91,6 +91,9 @@ PASSO_URL_SIGNING_SECRET=<openssl rand -hex 32>
 PASSO_AI_MODE=REPLAY
 ```
 
+Facoltativa: `PASSO_SECRETS_KEY=<openssl rand -hex 32>` cifra le chiavi della trascrizione che le famiglie scrivono in
+Profilo (senza, si usa `PASSO_URL_SIGNING_SECRET`; se il segreto cambia, le chiavi vanno scritte di nuovo).
+
 Parti con `PASSO_AI_MODE=REPLAY`: indizi registrati, nessuna spesa. Quando lo staging funziona, per l'indizio vero
 (B24b) aggiungi:
 

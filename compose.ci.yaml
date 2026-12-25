@@ -6,6 +6,11 @@ services:
   core:
     environment:
       PASSO_STT_URL: http://stt:8200
+      # CR-004 O9: al posto dei fornitori veri di trascrizione, quello finto che la prova e2e apre sull'host
+      # (porta 8290). Vale solo perché PASSO_ENV è local.
+      PASSO_STT_REMOTE_BASE_URL: http://host.docker.internal:8290
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
 
   stt:
     build:

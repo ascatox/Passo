@@ -13,6 +13,7 @@ import json
 import re
 import uuid
 
+import psycopg
 from fastapi.routing import APIRoute
 
 from .conftest import CANARY, CASE_A, CASE_A2, PROFILE_A, Stack, new_key, owner_query
@@ -120,6 +121,12 @@ def build_household(stack: Stack, actor: str) -> dict[str, str]:
     shared = stack.api.post("/v1/oral/shares", headers=h, json={
         "id": share_id, "sessionId": oral_id, "audience": "FAMILY", "conceptIds": [concept]})
     assert shared.status_code == 201, shared.text
+    # CR-004 O9: la scelta della trascrizione (riga diretta: qui non si chiama nessun fornitore). Non ha ID nei
+    # percorsi; l'isolamento delle rotte /v1/household/oral-stt è in test_oral_stt.py.
+    with psycopg.connect(stack.owner_dsn) as conn:
+        conn.execute("INSERT INTO app.oral_stt (household_id, provider, model, key_cipher, key_last4, consent_at, "
+                     "consent_user) SELECT household_id, 'GROQ', 'm', 'x'::bytea, '0000', now(), gen_random_uuid() "
+                     "FROM app.student_profile WHERE id = %s", (pid,))
     return {"share_id": share_id, "story_id": story["id"], "concept_id": proposed.json()["grid"]["concepts"][0]["id"],
             "oral_id": oral_id, "turn_id": turn_id, "evidence_id": evidence_id, "question_turn": question_turn,
             "hint_id": hint_id, "segment_id": written["turns"][0]["segments"][0]["id"],
@@ -172,7 +179,8 @@ def snapshot(stack: Stack) -> list:
                   (SELECT json_agg(t ORDER BY t.profile_id) FROM app.oral_pref t),
                   (SELECT json_agg(t ORDER BY t.concept_id) FROM app.oral_result t),
                   (SELECT json_agg(t ORDER BY t.id) FROM app.oral_agenda t),
-                  (SELECT json_agg(t ORDER BY t.id) FROM app.oral_share t)"""
+                  (SELECT json_agg(t ORDER BY t.id) FROM app.oral_share t),
+                  (SELECT json_agg(t ORDER BY t.household_id) FROM app.oral_stt t)"""
     return list(owner_query(stack.owner_dsn, q)[0])
 
 

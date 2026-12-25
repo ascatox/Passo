@@ -27,11 +27,22 @@ from passo_contracts.api import (
 from passo_contracts.errors import ErrorCode
 from passo_contracts.speech import MAX_AUDIO_BYTES, MAX_SEGMENT_SECONDS, SpeechMode, SpeechResult
 
-from . import oral_ask, oral_evidence, oral_hint, oral_map, oral_material, oral_memory, oral_review, profiles
+from . import (
+    oral_ask,
+    oral_evidence,
+    oral_hint,
+    oral_key,
+    oral_map,
+    oral_material,
+    oral_memory,
+    oral_review,
+    profiles,
+)
 from .db import Database, HouseholdContext, resolve_membership
 from .domain import oral as rules
 from .errors import ApiError
 from .oral_stt import Job
+from .oral_stt_remote import PROVIDERS
 from .settings import Settings
 
 RETENTION_HOURS = 24
@@ -58,11 +69,20 @@ def ready(cur: psycopg.Cursor) -> bool:
 
 def config(settings: Settings, engine: SpeechMode | None, synthetic: bool, materials: bool = False,
            compare: bool = False, review: bool = False, ask: bool = False, map_tool: bool = False,
-           memory: bool = False) -> OralConfig:
+           memory: bool = False, family: oral_key.Family | None = None,
+           remote_settings: bool = False) -> OralConfig:
     blocked = not synthetic and not settings.oral_real_voice
-    stt = "OFF" if engine is None or blocked else engine.value
+    # La scelta della famiglia ha la precedenza sul motore locale; con una chiave illeggibile la voce non parte.
+    if blocked:
+        stt, destination = "OFF", None
+    elif family is not None:
+        stt = SpeechMode.REMOTE.value if family.usable else "OFF"
+        destination = PROVIDERS[family.provider].label if family.usable else None
+    else:
+        stt = "OFF" if engine is None else engine.value
+        destination = None if engine is None else settings.stt_label
     modes = [OralMode.LISTEN, *([OralMode.COACH, OralMode.ASK] if ask else [])]
-    return OralConfig(stt=stt, destination=None if stt == "OFF" else settings.stt_label, real_voice_blocked=blocked,
+    return OralConfig(stt=stt, destination=destination, real_voice_blocked=blocked, remote_settings=remote_settings,
                       modes=modes, max_segment_seconds=MAX_SEGMENT_SECONDS,
                       max_segment_bytes=MAX_AUDIO_BYTES, retention_hours=RETENTION_HOURS, keep_days=KEEP_DAYS,
                       materials=materials, compare=compare, review=review, map_tool=map_tool and ask,
@@ -422,7 +442,7 @@ def check_turn(cur: psycopg.Cursor, turn_id: UUID) -> None:
 
 def start_segment(cur: psycopg.Cursor, settings: Settings, ctx: HouseholdContext, turn_id: UUID, segment_id: UUID, *,
                   ord_: int, started_ms: int, duration_ms: int, mime: str, sha256: str, engine: SpeechMode | None,
-                  reserve) -> tuple[UUID, UUID | None]:
+                  reserve, family: oral_key.Family | None = None) -> tuple[UUID, UUID | None]:
     """Registra il segmento. Ritorna (prova, token del nuovo tentativo); token None se non serve lavoro nuovo."""
     t = _turn(cur, turn_id)
     sid = t["session_id"]
@@ -439,7 +459,7 @@ def start_segment(cur: psycopg.Cursor, settings: Settings, ctx: HouseholdContext
         raise ApiError(409, ErrorCode.ORAL_SEGMENT_CONFLICT, "Questo segmento è diverso da quello già inviato")
     elif old["state"] != rules.FAILED:
         return sid, None  # in lavorazione o già scritto: nessun secondo lavoro
-    if config(settings, engine, ctx.synthetic).stt == "OFF":
+    if config(settings, engine, ctx.synthetic, family=family).stt == "OFF":
         raise ApiError(503, ErrorCode.STT_UNAVAILABLE, "La trascrizione non è disponibile: puoi scrivere il testo")
     if not reserve():
         raise ApiError(503, ErrorCode.ORAL_BUSY, "Sto trascrivendo altre parti: riprova tra poco")
