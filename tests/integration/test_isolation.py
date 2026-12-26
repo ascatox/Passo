@@ -102,9 +102,12 @@ def test_runtime_roles_do_not_bypass_rls(owner_dsn: str) -> None:
 
 
 def test_s1_09_default_privileges(owner_dsn: str) -> None:
-    """Nessun oggetto di app, ingest, lab, search è accessibile a PUBLIC, anon o authenticated."""
+    """Nessun oggetto di app, ingest, lab, search è accessibile a PUBLIC, anon o authenticated.
+
+    Su un Postgres senza i ruoli di Supabase (Neon) resta il controllo su PUBLIC."""
     leaks = owner_query(owner_dsn, """
-        WITH roles(r) AS (VALUES ('anon'), ('authenticated'), ('public_probe'))
+        WITH roles(r) AS (SELECT rolname::text FROM pg_roles WHERE rolname IN ('anon', 'authenticated')
+                          UNION ALL SELECT 'public_probe')
         SELECT 'table', n.nspname || '.' || c.relname, r FROM pg_class c
           JOIN pg_namespace n ON n.oid = c.relnamespace, roles
          WHERE n.nspname IN ('app', 'ingest', 'lab', 'search') AND c.relkind IN ('r', 'v', 'S')

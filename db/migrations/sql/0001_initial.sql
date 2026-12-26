@@ -5,9 +5,7 @@
 -- non hanno BYPASSRLS, e vedono solo ciò che le policy e le funzioni concedono.
 
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
-CREATE EXTENSION IF NOT EXISTS pgmq;
--- Lo script di estensione di pgmq lascia search_path vuoto nella sessione: lo ripristiniamo.
-RESET search_path;
+-- pgmq la installa 0001_initial.py prima di questo file: estensione se il server la offre, altrimenti SQL.
 
 CREATE SCHEMA app;
 CREATE SCHEMA ingest;

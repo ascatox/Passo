@@ -1269,7 +1269,7 @@ class DeletionImpact(ApiModel):
 
 # --- Documenti veri con consenso (Fase 7b, decisione D6) ------------------------------
 
-DOCUMENTS_NOTICE_VERSION = "2026-12-22.1"
+DOCUMENTS_NOTICE_VERSION = "2026-12-26.1"
 DOCUMENTS_RETENTION_DAYS = 30
 
 

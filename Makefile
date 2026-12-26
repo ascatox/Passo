@@ -13,7 +13,7 @@ ATTEMPT ?= *
 
 .PHONY: help up down migrate seed check test test-unit e2e eval eval-live contracts reset-trials demo-fault demo-fault-clear \
         eval-oral voce voce-misura \
-        logs ps ipad ipad-offline db-up clean c1 staging-migrate staging-seed staging-smoke
+        logs ps ipad ipad-offline db-up clean c1 staging-migrate staging-seed staging-smoke prova-neon
 
 help: ## Elenca i comandi
 	@grep -hE '^[a-zA-Z0-9_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
@@ -105,6 +105,9 @@ staging-seed: $(STAGING_ENV) ## B22: bucket privato, dati e account sintetici ne
 
 staging-smoke: ## B22: prova di fumo contro lo staging: make staging-smoke URL=https://... [ARGS="--hint --load 30"]
 	PASSO_STAGING_URL=$(URL) uv run python scripts/staging_smoke.py $(ARGS)
+
+prova-neon: ## Staging completo in locale con un Postgres come Neon e un archivio S3 (solo Linux)
+	scripts/prova_neon.sh
 
 contracts: ## Rigenera gli snapshot dei contratti e dell'OpenAPI dopo una modifica voluta
 	uv run python -m passo_contracts.snapshot --write

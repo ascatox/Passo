@@ -52,6 +52,11 @@ class Settings:
     blob_backend: str = field(default_factory=lambda: os.environ.get("PASSO_BLOB_BACKEND", "local"))
     supabase_url: str = field(default_factory=lambda: os.environ.get("PASSO_SUPABASE_URL", ""))
     supabase_secret_key: str = field(default_factory=lambda: os.environ.get("PASSO_SUPABASE_SECRET_KEY", ""))
+    # "s3": archivio compatibile con S3 (Neon Object Storage), con credenziali che restano nel core.
+    s3_endpoint: str = field(default_factory=lambda: os.environ.get("PASSO_S3_ENDPOINT", ""))
+    s3_region: str = field(default_factory=lambda: os.environ.get("PASSO_S3_REGION", ""))
+    s3_access_key_id: str = field(default_factory=lambda: os.environ.get("PASSO_S3_ACCESS_KEY_ID", ""))
+    s3_secret_access_key: str = field(default_factory=lambda: os.environ.get("PASSO_S3_SECRET_ACCESS_KEY", ""))
     storage_bucket: str = field(default_factory=lambda: os.environ.get("PASSO_STORAGE_BUCKET", "sources"))
     url_signing_secret: str = field(default_factory=lambda: os.environ.get("PASSO_URL_SIGNING_SECRET", ""))
     upload_url_ttl_s: int = field(default_factory=lambda: int(os.environ.get("PASSO_UPLOAD_URL_TTL_S", "600")))
@@ -119,14 +124,20 @@ class Settings:
 
     def validate(self) -> None:
         if self.auth_jwks_url:
-            if not self.auth_jwks_url.startswith("https://") and not self.is_local:
+            # http solo verso lo stesso container (Supabase Auth integrato nello staging): non esce dalla macchina.
+            if not self.auth_jwks_url.startswith(("https://", "http://127.0.0.1:")) and not self.is_local:
                 raise RuntimeError("PASSO_AUTH_JWKS_URL deve essere https fuori dal locale")
         elif not self.is_local:
             raise RuntimeError("Fuori dal locale serve PASSO_AUTH_JWKS_URL: HS256 con segreto condiviso solo in locale")
         elif len(self.auth_jwt_secret) < 32:
             raise RuntimeError("PASSO_AUTH_JWT_SECRET mancante o più corto di 32 caratteri")
-        if self.blob_backend not in {"local", "supabase"}:
-            raise RuntimeError("PASSO_BLOB_BACKEND ammessi: local, supabase")
+        if self.blob_backend not in {"local", "supabase", "s3"}:
+            raise RuntimeError("PASSO_BLOB_BACKEND ammessi: local, supabase, s3")
+        s3_scheme_ok = self.s3_endpoint.startswith("https://") or (self.is_local and bool(self.s3_endpoint))
+        if self.blob_backend == "s3" and not (s3_scheme_ok and self.s3_region and self.s3_access_key_id
+                                              and self.s3_secret_access_key):
+            raise RuntimeError("PASSO_BLOB_BACKEND=s3 richiede PASSO_S3_ENDPOINT (https), PASSO_S3_REGION, "
+                               "PASSO_S3_ACCESS_KEY_ID e PASSO_S3_SECRET_ACCESS_KEY")
         supabase_ok = self.supabase_url.startswith("https://") and bool(self.supabase_secret_key)
         if self.blob_backend == "supabase" and not supabase_ok:
             raise RuntimeError("PASSO_BLOB_BACKEND=supabase richiede PASSO_SUPABASE_URL (https) "

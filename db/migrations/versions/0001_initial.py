@@ -18,14 +18,30 @@ branch_labels = None
 depends_on = None
 
 SQL = Path(__file__).resolve().parent.parent / "sql" / "0001_initial.sql"
+PGMQ_SQL = SQL.parent / "vendor" / "pgmq-1.5.1.sql"
 
 
 def _literal(value: str) -> str:
     return "'" + value.replace("'", "''") + "'"
 
 
+def _install_pgmq(bind) -> None:
+    """Estensione dove c'è (Supabase, immagine locale). Neon non la offre: stesse funzioni e tabelle dallo script
+    SQL ufficiale, nello schema `pgmq` di proprietà del ruolo di migrazione."""
+    offered = bind.exec_driver_sql("SELECT 1 FROM pg_available_extensions WHERE name = 'pgmq'").first()
+    if offered:
+        bind.exec_driver_sql("CREATE EXTENSION IF NOT EXISTS pgmq")
+    elif bind.exec_driver_sql("SELECT to_regclass('pgmq.meta')").scalar() is None:
+        bind.exec_driver_sql(PGMQ_SQL.read_text(encoding="utf-8").replace("%", "%%"))
+        bind.exec_driver_sql("REVOKE ALL ON SCHEMA pgmq FROM PUBLIC")
+        bind.exec_driver_sql("REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA pgmq FROM PUBLIC")
+    # Lo script di estensione di pgmq lascia search_path vuoto nella sessione: lo ripristiniamo.
+    bind.exec_driver_sql("RESET search_path")
+
+
 def upgrade() -> None:
     bind = op.get_bind()
+    _install_pgmq(bind)
     # Lo script contiene %ROWTYPE: il driver richiede di raddoppiare i simboli di percentuale.
     bind.exec_driver_sql(SQL.read_text(encoding="utf-8").replace("%", "%%"))
     # Password dei ruoli runtime: solo da ambiente, mai nel codice di produzione.

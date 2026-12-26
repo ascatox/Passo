@@ -1,5 +1,8 @@
 # Staging sul piano gratuito di Render · guida
 
+> Dal 26 dicembre 2026 database, file e login passano a Neon: segui [Staging_Neon.md](Staging_Neon.md). Qui restano
+> valide le parti su Render, AI, sveglia e famiglia vera.
+
 21 dicembre 2026 · Variante senza carta di credito della guida `docs/Staging_Render.md`. Il piano gratuito di Render
 offre solo web service pubblici: niente servizi privati, worker né dischi, e i servizi gratuiti non ricevono
 traffico dalla rete interna. Per questo lo staging gratuito è **un solo web service** con quattro processi nello

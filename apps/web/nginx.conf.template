@@ -4,6 +4,13 @@
 # con la chiave pubblicabile nell'header apikey (vuota in locale: nginx non manda un header vuoto).
 log_format passo '$remote_addr "$request_method $uri" $status $request_time';
 
+# Dietro Cloudflare (Render) l'indirizzo vero di chi chiama; altrove quello della connessione. Serve ai limiti sui
+# tentativi di accesso quando Supabase Auth è nel nostro container.
+map $http_cf_connecting_ip $passo_client_ip {
+  default $http_cf_connecting_ip;
+  "" $remote_addr;
+}
+
 server {
   listen ${PASSO_WEB_PORT};
   server_name _;
@@ -18,12 +25,15 @@ server {
     proxy_read_timeout 30s;
   }
 
+  include /etc/nginx/passo.d/*.conf;  # solo staging: percorsi chiusi al pubblico
+
   # Supabase Auth: GoTrue in locale, il progetto ospitato in staging. Stesso percorso (/auth/v1).
   location /auth/v1/ {
     proxy_pass ${PASSO_AUTH_UPSTREAM};
     proxy_ssl_server_name on;
     proxy_set_header Host ${PASSO_AUTH_HOST};
     proxy_set_header apikey "${PASSO_AUTH_APIKEY}";
+    proxy_set_header X-Passo-Client-Ip $passo_client_ip;
     proxy_read_timeout 30s;
   }
 

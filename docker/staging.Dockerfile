@@ -1,5 +1,6 @@
 # Passo · staging su un solo web service gratuito di Render (Fase 6b). Un container con quattro processi:
 # nginx (unico ingresso, porta $PORT), passo-core, passo-ai e passo-worker, che si parlano su 127.0.0.1.
+# Con PASSO_AUTH_SECRET (database su Neon) se ne aggiunge un quinto: Supabase Auth (GoTrue), stessa versione di compose.
 # Né l'API interna del core né passo-ai sono raggiungibili da fuori. Se un processo termina, termina il container
 # e Render lo riavvia. Variabili e passi: docs/Staging_Render_gratuito.md.
 #   docker build -f docker/staging.Dockerfile -t passo/staging .
@@ -40,6 +41,9 @@ COPY --chown=root:root synthetic /app/synthetic
 COPY --from=web /web/dist /usr/share/nginx/html
 COPY apps/web/nginx.conf.template /etc/passo/site.conf.template
 COPY docker/staging/nginx.conf /etc/passo/nginx.conf
+COPY docker/staging/auth-admin.conf /etc/nginx/passo.d/auth-admin.conf
+COPY --from=supabase/gotrue:v2.186.0 /usr/local/bin/auth /usr/local/bin/gotrue
+COPY --from=supabase/gotrue:v2.186.0 /usr/local/etc/auth/migrations /usr/local/etc/auth/migrations
 COPY docker/staging/start.sh /usr/local/bin/passo-staging
 USER passo
 ENTRYPOINT []

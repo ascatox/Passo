@@ -128,3 +128,10 @@ jobs:
           curl -fsS http://127.0.0.1:10000/ | grep -q '<html'
           test "$(docker inspect -f '{{.State.Running}}' st)" = true
           docker logs st 2>&1 | tail -20
+          docker rm -f st
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.11.32"
+      - run: uv sync --frozen
+      - name: Prova completa con un Postgres come Neon, login nel container e archivio S3
+        run: IMAGE=passo/staging:ci scripts/prova_neon.sh

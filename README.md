@@ -119,7 +119,7 @@ Passo è pensato per minorenni, quindi le regole sui dati fanno parte del prodot
 - **Si può cancellare tutto** dal Profilo: agenda, piani, sessioni, note e materiali. Restano l’account, le
   impostazioni e il registro dei consensi.
 
-Durante la prova i dati sono conservati a Londra, nel Regno Unito. Prima di aprire Passo ad altre famiglie servirà una
+Durante la prova i dati sono conservati a Francoforte, in Germania. Prima di aprire Passo ad altre famiglie servirà una
 valutazione specifica sulla protezione dei dati dei minori.
 
 ## A che punto siamo
